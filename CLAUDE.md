@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP)**. Prova de conceito do terminal pronta (xterm.js + node-pty); a seguir, o Kanban conversando com o terminal pelo MCP local.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução e modo foco. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -11,7 +11,9 @@ Fase atual: **1 (MVP)**. Prova de conceito do terminal pronta (xterm.js + node-p
 - CSS puro com design tokens em `src/renderer/src/styles/tokens.css`
 - Fontes locais via `@fontsource`: Inter (interface) e JetBrains Mono (código e terminal)
 - Terminal: `@xterm/xterm` + `@xterm/addon-fit` no renderer, `node-pty` no main (N-API, já vem compilado para Windows; não precisa de electron-rebuild)
-- Planejado para as próximas fases: `@modelcontextprotocol/sdk`, SQLite (better-sqlite3 + Drizzle), Zustand, dnd-kit
+- MCP: `@modelcontextprotocol/sdk` (HTTP sem estado) + `zod` para os esquemas das ferramentas
+- Banco: `node:sqlite` (`DatabaseSync`, embutido no Node do Electron; sem módulo nativo), migrações por `PRAGMA user_version` em `src/main/banco.ts`
+- Arrastar e soltar nativo do HTML (sem dnd-kit); estado com hooks do React (sem Zustand)
 
 ## Comandos
 
@@ -30,12 +32,21 @@ Rode `npm run build` antes de commitar. Ele precisa passar sem erro.
 ```
 src/
   main/        processo principal (Node): janela, IPC, segurança, terminal (node-pty)
+    banco.ts       SQLite e migrações
+    kanban.ts      cards, subtarefas, eventos e projetos (toda validação de domínio)
+    mcp.ts         servidor local: /mcp (ferramentas do Kanban) e /hooks (status da IA)
+    ia.ts          estado das sessões do Claude Code a partir dos hooks
+    contexto.ts    leitura e escrita de CLAUDE.md, regras e agentes dos projetos
+    evolucao.ts    XP e evidências a partir dos cards forjados
+    ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
   shared/      tipos e nomes de canais IPC usados pelos dois lados
   renderer/    interface React (sem acesso ao Node)
-    src/components/  componentes base (Logo, Icon, Brasa, Sidebar, TopBar, PainelTerminal)
-    src/screens/     telas (Home, Sprint, Workspace)
-    src/styles/      tokens.css (design tokens) e global.css
+    src/components/  componentes (Sidebar, TopBar, PainelTerminal, PainelCard, Paleta, ModoFoco...)
+    src/screens/     telas (Home, Sprint, Workspace, Contexto, Evolucao, Configuracoes)
+    src/dados.ts     hooks que leem o main e assinam as mudanças
+    src/contexto.ts  avaliação do CLAUDE.md, diff e formato dos agentes (puro, sem IPC)
+    src/styles/      tokens.css, global.css e componentes.css
 ```
 
 ## Segurança (inegociável)
@@ -74,6 +85,14 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Nomes de domínio em português (`Tela`, `Brasa`, `coluna`); APIs de bibliotecas como estão.
 - Um componente por arquivo, em PascalCase.
 - Comentários explicam o porquê, não o quê.
+
+## Armadilhas conhecidas
+
+- Overlays com `position: fixed` (painel do card, diálogos, faíscas) vão por `createPortal` para o `body`: a animação de entrada da `.tela` usa `transform` e prende o `fixed` dentro dela.
+- Updaters de `setState` não podem ter efeito colateral (o StrictMode chama duas vezes). Gere ids fora do updater.
+- Claude Code: `--mcp-config` expande `${VAR}` na URL e nos headers; hooks HTTP só expandem `$VAR` nos headers listados em `allowedEnvVars`, e a URL do hook não é expandida (vai literal no arquivo).
+- O hook `SessionStart` por HTTP não chega; o evento de sessão é registrado quando o botão abre o Claude.
+- Sessões abertas pela Bigorna usam `--permission-mode default`, para nunca herdar um modo automático do usuário.
 
 ## Git
 
