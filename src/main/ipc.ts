@@ -3,12 +3,14 @@ import {
   IPC,
   type Card,
   type CardDetalhe,
+  type ContextoProjeto,
   type EdicaoCard,
   type NovoCard,
   type Projeto,
   type ResumoEvolucao,
   type SessaoIa
 } from '../shared/api'
+import { lerContexto, salvarContexto } from './contexto'
 import { resumoEvolucao } from './evolucao'
 import { listarSessoes, mudancasIa } from './ia'
 import {
@@ -107,6 +109,8 @@ export function registrarIpcKanban(): void {
 
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
   handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())
+  handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
+  handle(IPC.contextoSalvar, (projetoId, caminho, conteudo): void => salvarContexto(projetoId, caminho, conteudo))
 
   mudancas.on('cards', () => paraTodas(IPC.kanbanMudou))
   mudancas.on('projetos', () => paraTodas(IPC.projetosMudou))

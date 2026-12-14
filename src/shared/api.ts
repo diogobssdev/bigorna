@@ -148,6 +148,44 @@ export interface IaApi {
   aoMudar: (ouvinte: (sessoes: SessaoIa[]) => void) => Desinscrever
 }
 
+/* ───────────────────────── Contexto da IA ───────────────────────── */
+
+/** Um arquivo de contexto do Claude Code dentro do projeto. */
+export interface ArquivoContexto {
+  /** Caminho relativo à pasta do projeto, sempre com barras normais. */
+  caminho: string
+  conteudo: string
+  existe: boolean
+}
+
+/** O que a Bigorna achou no projeto para sugerir Stack e Comandos. */
+export interface DeteccaoProjeto {
+  stack: string[]
+  /** Comandos prontos, como "npm run build". */
+  comandos: string[]
+}
+
+export interface ContextoProjeto {
+  projeto: Projeto
+  /** CLAUDE.md, .claude/CLAUDE.md e CLAUDE.local.md, existindo ou não. */
+  principais: ArquivoContexto[]
+  regras: ArquivoContexto[]
+  agentes: ArquivoContexto[]
+  deteccao: DeteccaoProjeto
+}
+
+export const LIMITES_CONTEXTO = {
+  /** Contexto maior que isso já é problema de contexto, não de editor. */
+  bytesPorArquivo: 256 * 1024,
+  nomeArquivo: /^[a-z0-9][a-z0-9-]{0,63}$/
+} as const
+
+export interface ContextoApi {
+  ler: (projetoId: string) => Promise<ContextoProjeto>
+  /** Só caminhos de contexto conhecidos; o main recusa qualquer outro. */
+  salvar: (projetoId: string, caminho: string, conteudo: string) => Promise<void>
+}
+
 /* ───────────────────────── Evolução ───────────────────────── */
 
 /** Um card forjado e o que ele diz sobre como você trabalhou. */
@@ -221,6 +259,7 @@ export interface BigornaApi {
   projetos: ProjetosApi
   ia: IaApi
   evolucao: EvolucaoApi
+  contexto: ContextoApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -247,6 +286,8 @@ export const IPC = {
   projetosRemover: 'projetos:remover',
   iaListar: 'ia:listar',
   evolucaoResumo: 'evolucao:resumo',
+  contextoLer: 'contexto:ler',
+  contextoSalvar: 'contexto:salvar',
   // main → renderer
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',

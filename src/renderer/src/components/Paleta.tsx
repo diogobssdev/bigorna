@@ -37,8 +37,9 @@ export function Paleta({ onFechar, onNavegar, onVerCard, onComecar, onNovoTermin
       { id: 'ir-home', rotulo: 'Ir para Home', detalhe: 'Ctrl+1', icone: 'home', executar: () => onNavegar('home') },
       { id: 'ir-sprint', rotulo: 'Ir para Sprint', detalhe: 'Ctrl+2', icone: 'sprint', executar: () => onNavegar('sprint') },
       { id: 'ir-terminal', rotulo: 'Ir para Terminal', detalhe: 'Ctrl+3', icone: 'terminal', executar: () => onNavegar('workspace') },
-      { id: 'ir-evolucao', rotulo: 'Ir para Evolução', detalhe: 'Ctrl+4', icone: 'evolucao', executar: () => onNavegar('evolucao') },
-      { id: 'ir-config', rotulo: 'Ir para Configurações', detalhe: 'Ctrl+5', icone: 'config', executar: () => onNavegar('config') },
+      { id: 'ir-contexto', rotulo: 'Ir para Contexto da IA', detalhe: 'Ctrl+4', icone: 'contexto', executar: () => onNavegar('contexto') },
+      { id: 'ir-evolucao', rotulo: 'Ir para Evolução', detalhe: 'Ctrl+5', icone: 'evolucao', executar: () => onNavegar('evolucao') },
+      { id: 'ir-config', rotulo: 'Ir para Configurações', detalhe: 'Ctrl+6', icone: 'config', executar: () => onNavegar('config') },
       { id: 'novo-terminal', rotulo: 'Novo terminal', icone: 'terminal', executar: onNovoTerminal },
       {
         id: 'novo-projeto',

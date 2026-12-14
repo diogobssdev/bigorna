@@ -12,8 +12,15 @@ export type NomeIcone =
   | 'pasta'
   | 'check'
   | 'escudo'
+  | 'contexto'
 
 const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
+  contexto: (
+    <>
+      <path d="M5 2.5h6.5L15 6v11a.5.5 0 0 1-.5.5h-9.5A.5.5 0 0 1 4.5 17V3a.5.5 0 0 1 .5-.5z" />
+      <path d="M11 2.5V6.5h4M7.5 10h5M7.5 13h3.5" />
+    </>
+  ),
   home: <path d="M3 10.5 10 4l7 6.5V17a1 1 0 0 1-1 1h-3.5v-4.5h-5V18H4a1 1 0 0 1-1-1z" />,
   sprint: (
     <>
