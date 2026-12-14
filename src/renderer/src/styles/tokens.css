@@ -27,6 +27,25 @@
   --cor-erro: #e5605a;
   --cor-info: #7aa2d4;
 
+  /* Terminal: paleta ANSI quente, lida pelo xterm.js em tempo de execução */
+  --ansi-preto: #2b2621;
+  --ansi-vermelho: #e5605a;
+  --ansi-verde: #7bc47f;
+  --ansi-amarelo: #f59e0b;
+  --ansi-azul: #7aa2d4;
+  --ansi-magenta: #c792c7;
+  --ansi-ciano: #6fbfb4;
+  --ansi-branco: #d9cfc3;
+  --ansi-preto-claro: #7d7268;
+  --ansi-vermelho-claro: #f08a84;
+  --ansi-verde-claro: #9fd8a2;
+  --ansi-amarelo-claro: #fbbf24;
+  --ansi-azul-claro: #a3c1e6;
+  --ansi-magenta-claro: #ddb2dd;
+  --ansi-ciano-claro: #96d6cd;
+  --ansi-branco-claro: #ede6dd;
+  --terminal-selecao: rgb(245 158 11 / 28%);
+
   /* Tipografia */
   --fonte-ui: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --fonte-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
@@ -36,6 +55,7 @@
   --texto-medio: 16px;
   --texto-titulo: 22px;
   --texto-destaque: 40px;
+  --texto-terminal: 13.5px;
   --entrelinha: 1.5;
   --entrelinha-codigo: 1.45;
 

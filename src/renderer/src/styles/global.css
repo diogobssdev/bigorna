@@ -541,7 +541,7 @@ kbd {
   font-size: var(--texto-pequeno);
 }
 
-/* Terminal (placeholder) */
+/* Terminal */
 .terminal {
   overflow: hidden;
   border: 1px solid var(--cor-borda);
@@ -577,51 +577,93 @@ kbd {
   letter-spacing: 0.08em;
 }
 
-.terminal-corpo {
-  min-height: 360px;
-  margin: 0;
-  padding: var(--espaco-5);
-  font-family: var(--fonte-mono);
-  font-size: 13.5px;
-  line-height: var(--entrelinha-codigo);
-  font-feature-settings: 'calt' 1, 'liga' 1;
+.terminal-acoes {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+/* A tela do terminal ocupa a altura toda: o xterm.js mede o espaço que sobra. */
+.conteudo-terminal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: var(--espaco-8);
+}
+
+.conteudo-terminal[hidden] {
+  display: none;
+}
+
+.tela-terminal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.terminal-vivo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.terminal-area {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Padding no próprio .xterm: o addon de ajuste desconta esse e só esse. */
+.terminal-area .xterm {
+  height: 100%;
+  padding: var(--espaco-3) var(--espaco-4);
+}
+
+.terminal-area .xterm-viewport {
+  background-color: var(--cor-terminal) !important;
+}
+
+/* Botões */
+.botao {
+  padding: 4px var(--espaco-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-elevada);
   color: var(--cor-texto);
-  user-select: text;
+  font-size: var(--texto-pequeno);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    transform var(--duracao-rapida) var(--curva-saida),
+    opacity var(--duracao-rapida) var(--curva-saida);
 }
 
-.t-prompt {
-  color: var(--cor-brasa);
+.botao:hover {
+  transform: translateY(-1px);
 }
 
-.t-apagado {
-  color: var(--cor-texto-apagado);
+.botao:active {
+  transform: translateY(0);
+  opacity: 0.85;
 }
 
-.cursor {
-  display: inline-block;
-  width: 8px;
-  height: 1.15em;
-  margin-left: 4px;
-  vertical-align: text-bottom;
+.botao-brasa {
+  border-color: transparent;
   background: var(--cor-brasa);
-  animation: piscar 1.2s steps(2, jump-none) infinite;
-}
-
-@keyframes piscar {
-  50% {
-    opacity: 0;
-  }
+  color: var(--cor-sobre-brasa);
 }
 
 /* Movimento reduzido: nada em loop. */
 @media (prefers-reduced-motion: reduce) {
-  .cursor,
   .brasa[data-estado='trabalhando'] .brasa-ponto,
   .brasa-ponto[data-estado='trabalhando'] {
     animation: none;
   }
 
-  .cartao:hover {
+  .cartao:hover,
+  .botao:hover {
     transform: none;
   }
 }

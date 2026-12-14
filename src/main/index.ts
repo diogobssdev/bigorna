@@ -1,7 +1,8 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
 import { IPC, type AppInfo } from '../shared/api'
-import { isAppUrl } from './security'
+import { assertTrustedSender, isAppUrl } from './security'
+import { registrarTerminal } from './terminal'
 
 const isDev = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL)
 
@@ -48,19 +49,12 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-/** Só aceita IPC vindo de páginas do próprio app. */
-function assertTrustedSender(event: IpcMainInvokeEvent): void {
-  const url = event.senderFrame?.url ?? ''
-  if (!isAppUrl(url, process.env.ELECTRON_RENDERER_URL)) {
-    throw new Error(`IPC recusado de origem não confiável: ${url}`)
-  }
-}
-
 function registerIpc(): void {
   ipcMain.handle(IPC.appInfo, (event): AppInfo => {
     assertTrustedSender(event)
     return { name: app.getName(), version: app.getVersion(), platform: process.platform }
   })
+  registrarTerminal()
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -78,7 +72,12 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform === 'win32') app.setAppUserModelId('dev.bigorna.app')
 
     // Nenhuma permissão do navegador (câmera, microfone, notificações...) por padrão.
-    session.defaultSession.setPermissionRequestHandler((_wc, _perm, callback) => callback(false))
+    // Exceção: escrever na área de transferência, para o Ctrl+C do terminal copiar.
+    // Ler continua negado: colar passa pelo evento de paste, que o usuário dispara.
+    session.defaultSession.setPermissionRequestHandler((wc, permissao, callback) => {
+      const doApp = isAppUrl(wc.getURL(), process.env.ELECTRON_RENDERER_URL)
+      callback(doApp && permissao === 'clipboard-sanitized-write')
+    })
 
     registerIpc()
     createWindow()
