@@ -58,6 +58,9 @@ const api: BigornaApi = {
       ipcRenderer.on(IPC.iaMudou, repassar)
       return () => ipcRenderer.removeListener(IPC.iaMudou, repassar)
     }
+  },
+  evolucao: {
+    resumo: () => ipcRenderer.invoke(IPC.evolucaoResumo)
   }
 }
 

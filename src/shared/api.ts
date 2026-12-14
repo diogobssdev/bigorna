@@ -148,6 +148,34 @@ export interface IaApi {
   aoMudar: (ouvinte: (sessoes: SessaoIa[]) => void) => Desinscrever
 }
 
+/* ───────────────────────── Evolução ───────────────────────── */
+
+/** Um card forjado e o que ele diz sobre como você trabalhou. */
+export interface Evidencia {
+  cardId: string
+  titulo: string
+  stack: string[]
+  tamanho: Tamanho
+  xp: number
+  concluidoEm: string
+  comCriterios: boolean
+  comPlano: boolean
+  comIa: boolean
+  comProgresso: boolean
+}
+
+export interface ResumoEvolucao {
+  xpTotal: number
+  porStack: { stack: string; xp: number; cards: number }[]
+  /** Cards forjados por semana, da mais antiga (8 semanas atrás) até esta. */
+  semanas: number[]
+  evidencias: Evidencia[]
+}
+
+export interface EvolucaoApi {
+  resumo: () => Promise<ResumoEvolucao>
+}
+
 /* ───────────────────────── Terminal ───────────────────────── */
 
 /** Tamanho do terminal em células, medido pelo xterm.js no renderer. */
@@ -192,6 +220,7 @@ export interface BigornaApi {
   kanban: KanbanApi
   projetos: ProjetosApi
   ia: IaApi
+  evolucao: EvolucaoApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -217,6 +246,7 @@ export const IPC = {
   projetosAdicionar: 'projetos:adicionar',
   projetosRemover: 'projetos:remover',
   iaListar: 'ia:listar',
+  evolucaoResumo: 'evolucao:resumo',
   // main → renderer
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',

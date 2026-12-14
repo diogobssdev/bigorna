@@ -3,11 +3,12 @@ import { Paleta } from './components/Paleta'
 import { Sidebar, type Tela } from './components/Sidebar'
 import { EVENTO_PALETA } from './components/TopBar'
 import { Configuracoes } from './screens/Configuracoes'
+import { Evolucao } from './screens/Evolucao'
 import { Home } from './screens/Home'
 import { Sprint } from './screens/Sprint'
 import { Workspace, type Aba } from './screens/Workspace'
 
-const ATALHOS: Record<string, Tela> = { '1': 'home', '2': 'sprint', '3': 'workspace', '4': 'config' }
+const ATALHOS: Record<string, Tela> = { '1': 'home', '2': 'sprint', '3': 'workspace', '4': 'evolucao', '5': 'config' }
 /** O main recusa mais que isso por janela; aqui o limite fica visível antes. */
 const MAX_ABAS = 8
 
@@ -109,6 +110,7 @@ export function App(): React.JSX.Element {
         {tela === 'sprint' && (
           <Sprint selecionado={cardAberto} onSelecionar={setCardAberto} onComecar={comecarNoTerminal} />
         )}
+        {tela === 'evolucao' && <Evolucao />}
         {tela === 'config' && <Configuracoes />}
       </main>
       {/* Os terminais nunca desmontam: sair da tela não pode matar a sessão do Claude. */}

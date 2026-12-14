@@ -3,18 +3,18 @@ import { Brasa } from './Brasa'
 import { Icon, type NomeIcone } from './Icon'
 import { Logo } from './Logo'
 
-export type Tela = 'home' | 'sprint' | 'workspace' | 'config'
+export type Tela = 'home' | 'sprint' | 'workspace' | 'evolucao' | 'config'
 
 const ITENS: { id: Tela; rotulo: string; icone: NomeIcone; atalho: string }[] = [
   { id: 'home', rotulo: 'Home', icone: 'home', atalho: '1' },
   { id: 'sprint', rotulo: 'Sprint', icone: 'sprint', atalho: '2' },
   { id: 'workspace', rotulo: 'Terminal', icone: 'terminal', atalho: '3' },
-  { id: 'config', rotulo: 'Configurações', icone: 'config', atalho: '4' }
+  { id: 'evolucao', rotulo: 'Evolução', icone: 'evolucao', atalho: '4' },
+  { id: 'config', rotulo: 'Configurações', icone: 'config', atalho: '5' }
 ]
 
 const EM_BREVE: { rotulo: string; icone: NomeIcone }[] = [
-  { rotulo: 'Agentes', icone: 'escudo' },
-  { rotulo: 'Evolução', icone: 'evolucao' }
+  { rotulo: 'Automações', icone: 'escudo' }
 ]
 
 interface SidebarProps {

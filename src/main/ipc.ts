@@ -1,5 +1,15 @@
 import { BrowserWindow, dialog, ipcMain, webContents } from 'electron'
-import { IPC, type Card, type CardDetalhe, type EdicaoCard, type NovoCard, type Projeto, type SessaoIa } from '../shared/api'
+import {
+  IPC,
+  type Card,
+  type CardDetalhe,
+  type EdicaoCard,
+  type NovoCard,
+  type Projeto,
+  type ResumoEvolucao,
+  type SessaoIa
+} from '../shared/api'
+import { resumoEvolucao } from './evolucao'
 import { listarSessoes, mudancasIa } from './ia'
 import {
   ErroKanban,
@@ -96,6 +106,7 @@ export function registrarIpcKanban(): void {
   handle(IPC.projetosRemover, (id): void => removerProjeto(id))
 
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
+  handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())
 
   mudancas.on('cards', () => paraTodas(IPC.kanbanMudou))
   mudancas.on('projetos', () => paraTodas(IPC.projetosMudou))

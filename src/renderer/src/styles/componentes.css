@@ -1073,3 +1073,169 @@ h4 .contador {
   flex: none;
   white-space: nowrap;
 }
+
+/* ───────────── Evolução ───────────── */
+
+.numero {
+  font-variant-numeric: tabular-nums;
+}
+
+.evolucao-hero {
+  justify-content: space-between;
+}
+
+.evolucao-nivel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  max-width: 420px;
+}
+
+.medidor {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-elevada);
+}
+
+.medidor span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--cor-brasa);
+  transform-origin: left;
+  transition: transform var(--duracao-painel) var(--curva-saida);
+}
+
+.medidor-grande {
+  flex: none;
+  height: 8px;
+  margin-top: var(--espaco-3);
+}
+
+.semanas {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--espaco-1);
+  height: 96px;
+  padding-bottom: var(--espaco-5);
+  position: relative;
+}
+
+.semanas small {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.semana {
+  position: relative;
+  width: 14px;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-elevada);
+}
+
+.semana span {
+  position: absolute;
+  inset: 0;
+  background: var(--cor-brasa);
+  transform-origin: bottom;
+  transition: transform var(--duracao-painel) var(--curva-saida);
+}
+
+.semana span[data-vazia] {
+  opacity: 0;
+}
+
+.stacks,
+.habitos,
+.evidencias {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: 0;
+  list-style: none;
+}
+
+.stacks li,
+.habito {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  font-size: var(--texto-pequeno);
+}
+
+.stack-nome {
+  width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.habito-texto {
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+}
+
+.habito-texto span {
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.habito-numero {
+  width: 56px;
+  color: var(--cor-texto-secundario);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-mini);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.evidencias {
+  gap: var(--espaco-2);
+}
+
+.evidencias li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  font-size: var(--texto-pequeno);
+}
+
+.evidencia-titulo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evidencia-selos {
+  display: flex;
+  gap: var(--espaco-1);
+}
+
+.evidencias .numero {
+  color: var(--cor-brasa-clara);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-mini);
+}
+
+.evidencias time {
+  width: 64px;
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+  text-align: right;
+}

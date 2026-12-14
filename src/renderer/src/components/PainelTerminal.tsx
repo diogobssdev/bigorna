@@ -20,7 +20,7 @@ interface PainelTerminalProps {
   estadoIa?: EstadoIa | null
 }
 
-const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', 'k', 'K', 'Tab'])
+const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', 'k', 'K', 'Tab'])
 
 function token(nome: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
