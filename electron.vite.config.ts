@@ -11,6 +11,11 @@ export default defineConfig({
         '@renderer': resolve('src/renderer/src')
       }
     },
-    plugins: [react()]
+    plugins: [react()],
+    build: {
+      // Fontes pequenas viravam data: URI e a CSP (font-src 'self') bloqueava.
+      // Melhor servir tudo como arquivo do que afrouxar a CSP.
+      assetsInlineLimit: 0
+    }
   }
 })

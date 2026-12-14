@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from 'react'
+import { Terminal, type ITheme } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import '@xterm/xterm/css/xterm.css'
+
+type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
+
+interface PainelTerminalProps {
+  /** Se a tela do terminal está visível: ao aparecer, o foco vai para o shell. */
+  ativo: boolean
+}
+
+const ATALHOS_DO_APP = new Set(['1', '2', '3'])
+
+function token(nome: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
+}
+
+/** O xterm.js não entende var(--...): a paleta sai dos tokens na hora de abrir. */
+function temaDosTokens(): ITheme {
+  return {
+    background: token('--cor-terminal'),
+    foreground: token('--cor-texto'),
+    cursor: token('--cor-brasa'),
+    cursorAccent: token('--cor-terminal'),
+    selectionBackground: token('--terminal-selecao'),
+    black: token('--ansi-preto'),
+    red: token('--ansi-vermelho'),
+    green: token('--ansi-verde'),
+    yellow: token('--ansi-amarelo'),
+    blue: token('--ansi-azul'),
+    magenta: token('--ansi-magenta'),
+    cyan: token('--ansi-ciano'),
+    white: token('--ansi-branco'),
+    brightBlack: token('--ansi-preto-claro'),
+    brightRed: token('--ansi-vermelho-claro'),
+    brightGreen: token('--ansi-verde-claro'),
+    brightYellow: token('--ansi-amarelo-claro'),
+    brightBlue: token('--ansi-azul-claro'),
+    brightMagenta: token('--ansi-magenta-claro'),
+    brightCyan: token('--ansi-ciano-claro'),
+    brightWhite: token('--ansi-branco-claro')
+  }
+}
+
+/** Terminal de verdade: xterm.js aqui, shell (node-pty) no processo principal. */
+export function PainelTerminal({ ativo }: PainelTerminalProps): React.JSX.Element {
+  const areaRef = useRef<HTMLDivElement>(null)
+  const termRef = useRef<Terminal | null>(null)
+  const idRef = useRef<number | undefined>(undefined)
+  const [estado, setEstado] = useState<Estado>('abrindo')
+  const [shell, setShell] = useState('Terminal')
+  const [codigoSaida, setCodigoSaida] = useState<number>()
+  // Incrementar reabre o shell do zero.
+  const [geracao, setGeracao] = useState(0)
+
+  useEffect(() => {
+    const area = areaRef.current
+    if (!area) return
+    const api = window.bigorna.terminal
+    let cancelado = false
+    const desfazer: (() => void)[] = []
+
+    const tamanhoFonte = Number.parseFloat(token('--texto-terminal')) || 13.5
+    const term = new Terminal({
+      fontFamily: token('--fonte-mono'),
+      fontSize: tamanhoFonte,
+      lineHeight: 1.2,
+      cursorStyle: 'block',
+      // Nada pisca em loop: só a brasa da IA respira.
+      cursorBlink: false,
+      scrollback: 5000,
+      theme: temaDosTokens()
+    })
+    const ajuste = new FitAddon()
+    term.loadAddon(ajuste)
+    termRef.current = term
+
+    // Ctrl+C com seleção copia (como no Windows Terminal); sem seleção, interrompe.
+    // Ctrl+1/2/3 ficam com o app, para trocar de tela.
+    term.attachCustomKeyEventHandler((evento) => {
+      if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
+      if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
+      if (evento.key === 'c' && term.hasSelection()) {
+        void navigator.clipboard.writeText(term.getSelection())
+        term.clearSelection()
+        return false
+      }
+      return true
+    })
+
+    const ajustar = (): void => {
+      // Escondido (outra tela ativa) não tem tamanho: medir agora daria 0 colunas.
+      if (area.offsetWidth > 0 && area.offsetHeight > 0) ajuste.fit()
+    }
+
+    const iniciar = async (): Promise<void> => {
+      // Medir antes da fonte carregar deixa as células com a largura errada.
+      await document.fonts.load(`${tamanhoFonte}px "JetBrains Mono"`).catch(() => [])
+      if (cancelado) return
+      term.open(area)
+      ajustar()
+
+      const sessao = await api.abrir({ cols: term.cols, rows: term.rows })
+      if (cancelado) {
+        api.fechar(sessao.id)
+        return
+      }
+      idRef.current = sessao.id
+      setShell(sessao.shell)
+      setEstado('vivo')
+
+      desfazer.push(
+        api.aoReceber((id, dados) => {
+          if (id === sessao.id) term.write(dados)
+        }),
+        api.aoSair((id, codigo) => {
+          if (id !== sessao.id) return
+          idRef.current = undefined
+          setCodigoSaida(codigo)
+          setEstado('encerrado')
+        })
+      )
+      const entrada = term.onData((dados) => api.escrever(sessao.id, dados))
+      const redimensionamento = term.onResize((tamanho) => api.redimensionar(sessao.id, tamanho))
+      desfazer.push(
+        () => entrada.dispose(),
+        () => redimensionamento.dispose()
+      )
+      term.focus()
+    }
+
+    let quadro = 0
+    const observador = new ResizeObserver(() => {
+      cancelAnimationFrame(quadro)
+      quadro = requestAnimationFrame(ajustar)
+    })
+    observador.observe(area)
+
+    iniciar().catch(() => {
+      if (!cancelado) setEstado('erro')
+    })
+
+    return () => {
+      cancelado = true
+      observador.disconnect()
+      cancelAnimationFrame(quadro)
+      for (const fn of desfazer) fn()
+      if (idRef.current !== undefined) api.fechar(idRef.current)
+      idRef.current = undefined
+      termRef.current = null
+      term.dispose()
+    }
+  }, [geracao])
+
+  useEffect(() => {
+    if (ativo && estado === 'vivo') termRef.current?.focus()
+  }, [ativo, estado])
+
+  const abrirClaude = (): void => {
+    if (idRef.current === undefined) return
+    window.bigorna.terminal.escrever(idRef.current, 'claude\r')
+    termRef.current?.focus()
+  }
+
+  const reabrir = (): void => {
+    setEstado('abrindo')
+    setCodigoSaida(undefined)
+    setGeracao((g) => g + 1)
+  }
+
+  return (
+    <div className="terminal terminal-vivo">
+      <div className="terminal-abas">
+        <span className="terminal-aba" aria-current="true">
+          {/* A brasa só acende quando soubermos que a IA está trabalhando (hooks, Fase 1). */}
+          <span className="brasa-ponto" data-estado="apagada" aria-hidden="true" />
+          {shell}
+        </span>
+        <div className="terminal-acoes">
+          {estado === 'vivo' && (
+            <button type="button" className="botao botao-brasa" onClick={abrirClaude}>
+              Abrir Claude Code
+            </button>
+          )}
+          {(estado === 'encerrado' || estado === 'erro') && (
+            <>
+              <span className="terminal-dica" role="status">
+                {estado === 'erro'
+                  ? 'Não consegui abrir o shell'
+                  : `Sessão encerrada (código ${codigoSaida ?? '?'})`}
+              </span>
+              <button type="button" className="botao" onClick={reabrir}>
+                Reabrir
+              </button>
+            </>
+          )}
+          {estado === 'abrindo' && <span className="terminal-dica">acendendo…</span>}
+        </div>
+      </div>
+      <div className="terminal-area" ref={areaRef} />
+    </div>
+  )
+}

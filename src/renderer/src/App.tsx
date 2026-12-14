@@ -34,10 +34,14 @@ export function App(): React.JSX.Element {
     <div className="app">
       <Sidebar atual={tela} onNavegar={setTela} versao={versao} />
       {/* A key reinicia a animação de entrada a cada troca de tela. */}
-      <main className="conteudo" key={tela}>
+      <main className="conteudo" key={tela} hidden={tela === 'workspace'}>
         {tela === 'home' && <Home />}
         {tela === 'sprint' && <Sprint />}
-        {tela === 'workspace' && <Workspace />}
+      </main>
+      {/* O terminal nunca desmonta: sair da tela não pode matar a sessão do Claude.
+          Voltar de display:none já reinicia a animação de entrada. */}
+      <main className="conteudo conteudo-terminal" hidden={tela !== 'workspace'}>
+        <Workspace ativo={tela === 'workspace'} />
       </main>
     </div>
   )

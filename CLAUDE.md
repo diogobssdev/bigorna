@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **0 (fundação)**. O terminal e o Kanban de verdade chegam na Fase 1.
+Fase atual: **1 (MVP)**. Prova de conceito do terminal pronta (xterm.js + node-pty); a seguir, o Kanban conversando com o terminal pelo MCP local.
 
 ## Stack
 
@@ -10,12 +10,13 @@ Fase atual: **0 (fundação)**. O terminal e o Kanban de verdade chegam na Fase 
 - React 19 + TypeScript (strict)
 - CSS puro com design tokens em `src/renderer/src/styles/tokens.css`
 - Fontes locais via `@fontsource`: Inter (interface) e JetBrains Mono (código e terminal)
-- Planejado para as próximas fases: xterm.js + node-pty, `@modelcontextprotocol/sdk`, SQLite (better-sqlite3 + Drizzle), Zustand, dnd-kit
+- Terminal: `@xterm/xterm` + `@xterm/addon-fit` no renderer, `node-pty` no main (N-API, já vem compilado para Windows; não precisa de electron-rebuild)
+- Planejado para as próximas fases: `@modelcontextprotocol/sdk`, SQLite (better-sqlite3 + Drizzle), Zustand, dnd-kit
 
 ## Comandos
 
 ```bash
-npm install          # instalar dependências (Node 22 ou mais novo)
+npm install          # instalar dependências (Node 22 ou mais novo); o postinstall baixa o Electron
 npm run dev          # abrir o app com recarga automática
 npm run typecheck    # checar tipos do main/preload e do renderer
 npm run build        # typecheck + build de produção em out/
@@ -28,11 +29,11 @@ Rode `npm run build` antes de commitar. Ele precisa passar sem erro.
 
 ```
 src/
-  main/        processo principal (Node): janela, IPC, segurança
+  main/        processo principal (Node): janela, IPC, segurança, terminal (node-pty)
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
   shared/      tipos e nomes de canais IPC usados pelos dois lados
   renderer/    interface React (sem acesso ao Node)
-    src/components/  componentes base (Logo, Icon, Brasa, Sidebar, TopBar)
+    src/components/  componentes base (Logo, Icon, Brasa, Sidebar, TopBar, PainelTerminal)
     src/screens/     telas (Home, Sprint, Workspace)
     src/styles/      tokens.css (design tokens) e global.css
 ```
@@ -44,7 +45,8 @@ A Bigorna roda agentes que executam comandos na máquina de quem usa. Tudo come�
 - `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webviewTag: false` em toda janela.
 - O renderer nunca importa `electron` nem módulos do Node. Tudo passa pelo preload.
 - Canal IPC novo exige três passos: tipo e nome em `src/shared/api.ts`, handler no main que valida o remetente com `assertTrustedSender` e os argumentos, e exposição de uma função específica no preload.
-- Nunca expor `ipcRenderer` inteiro, `require` ou `process` para o renderer.
+- Nunca expor `ipcRenderer` inteiro, `require` ou `process` para o renderer. Ouvintes do preload nunca repassam o objeto do evento.
+- O main escolhe o que o terminal executa (shell, pasta, ambiente). O renderer só manda teclas e tamanho, e só para sessões que ele mesmo abriu.
 - A CSP em `src/renderer/index.html` é restrita. Afrouxar exige justificar no PR.
 - Links externos abrem no navegador do sistema; o renderer não navega para fora do app.
 - Servidores locais (MCP, receptor de hooks) ouvem só em `127.0.0.1` e exigem token gerado a cada início.
