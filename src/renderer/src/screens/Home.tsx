@@ -1,6 +1,10 @@
+import { useMemo } from 'react'
 import { Brasa } from '../components/Brasa'
+import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
+import type { Tela } from '../components/Sidebar'
 import { TopBar } from '../components/TopBar'
+import { ROTULO_IA, estadoDoCard, quando, useCards, useSessoesIa } from '../dados'
 
 function saudacao(agora: Date): string {
   const hora = agora.getHours()
@@ -10,15 +14,40 @@ function saudacao(agora: Date): string {
   return 'Boa noite'
 }
 
-const ROTEIRO = [
-  { fase: 'Fase 1', titulo: 'Terminal com Claude Code', texto: 'O Claude Code oficial num PowerShell embutido, com o seu próprio login.' },
-  { fase: 'Fase 1', titulo: 'Kanban que a IA enxerga', texto: 'Cards locais que o Claude Code lê e move por um servidor MCP só em localhost.' },
-  { fase: 'Fase 6', titulo: 'Trilha de evolução', texto: 'Cada card forjado vira evidência do caminho de júnior para pleno.' }
-]
+interface HomeProps {
+  onVerCard: (cardId: string) => void
+  onComecar: (cardId: string) => void
+  onNavegar: (tela: Tela) => void
+}
 
-export function Home(): React.JSX.Element {
+const SETE_DIAS = 7 * 24 * 60 * 60 * 1000
+
+export function Home({ onVerCard, onComecar, onNavegar }: HomeProps): React.JSX.Element {
   const agora = new Date()
   const data = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const cards = useCards()
+  const sessoes = useSessoesIa()
+
+  // Foco de hoje: o que já está em andamento primeiro, depois o topo do A fazer.
+  const foco = useMemo(() => {
+    const lista = cards ?? []
+    return [...lista.filter((c) => c.coluna === 'Em progresso'), ...lista.filter((c) => c.coluna === 'A fazer')].slice(0, 3)
+  }, [cards])
+
+  const forjadosSemana = useMemo(
+    () =>
+      (cards ?? [])
+        .filter((c) => c.coluna === 'Feito' && c.concluidoEm && Date.now() - new Date(c.concluidoEm).getTime() < SETE_DIAS)
+        .sort((a, b) => (b.concluidoEm ?? '').localeCompare(a.concluidoEm ?? '')),
+    [cards]
+  )
+
+  const emRevisao = (cards ?? []).filter((c) => c.coluna === 'Em revisão').length
+  const tituloDe = (id: string | null): string => {
+    if (!id) return 'Terminal livre'
+    const card = cards?.find((c) => c.id === id)
+    return card ? `${card.id} · ${card.titulo}` : id
+  }
 
   return (
     <section className="tela">
@@ -30,7 +59,11 @@ export function Home(): React.JSX.Element {
         <div>
           <p className="hero-sobre">Bem-vindo à oficina</p>
           <h2 className="hero-titulo">Bigorna</h2>
-          <p className="hero-texto">Onde o dev trabalha e se forja, de júnior a pleno.</p>
+          <p className="hero-texto">
+            {forjadosSemana.length > 0
+              ? `${forjadosSemana.length} ${forjadosSemana.length === 1 ? 'peça forjada' : 'peças forjadas'} nos últimos 7 dias.${emRevisao ? ` ${emRevisao} em revisão.` : ''}`
+              : 'Onde o dev trabalha e se forja, de júnior a pleno.'}
+          </p>
         </div>
       </div>
 
@@ -38,13 +71,40 @@ export function Home(): React.JSX.Element {
         <article className="painel">
           <header className="painel-cabecalho">
             <h3>Foco de hoje</h3>
-            <span className="contador">0 de 3</span>
+            <span className="contador">{`${foco.length} de 3`}</span>
           </header>
           <ol className="foco">
-            {[1, 2, 3].map((n) => (
-              <li key={n} className="foco-vazio">
-                <span className="foco-numero">{n}</span>
-                Escolha um card da sprint
+            {foco.map((card, i) => {
+              const estado = estadoDoCard(sessoes, card.id)
+              return (
+                <li key={card.id} className="foco-card">
+                  <span className="foco-numero">{i + 1}</span>
+                  <button type="button" className="foco-titulo" onClick={() => onVerCard(card.id)}>
+                    <span className="kcard-id">{card.id}</span>
+                    {card.titulo}
+                  </button>
+                  {estado ? (
+                    <span className="brasa-ponto" data-estado={estado === 'terminou' ? 'apagada' : estado} title={ROTULO_IA[estado]} />
+                  ) : (
+                    <button
+                      type="button"
+                      className="icone-botao"
+                      onClick={() => onComecar(card.id)}
+                      aria-label={`Começar ${card.id} no terminal`}
+                      title="Começar no terminal"
+                    >
+                      <Icon nome="play" tamanho={14} />
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+            {Array.from({ length: 3 - foco.length }, (_, i) => (
+              <li key={`vazio-${i}`} className="foco-vazio">
+                <span className="foco-numero">{foco.length + i + 1}</span>
+                <button type="button" className="link-discreto" onClick={() => onNavegar('sprint')}>
+                  Escolha um card da sprint
+                </button>
               </li>
             ))}
           </ol>
@@ -53,31 +113,40 @@ export function Home(): React.JSX.Element {
         <article className="painel">
           <header className="painel-cabecalho">
             <h3>Sessões de IA</h3>
+            {sessoes.length > 0 && <span className="contador">{sessoes.length}</span>}
           </header>
-          <ul className="sessoes">
-            <li>
-              <Brasa estado="trabalhando" rotulo="Exemplo: trabalhando num card" />
-            </li>
-            <li>
-              <Brasa estado="esperando" rotulo="Exemplo: esperando você" />
-            </li>
-            <li>
-              <Brasa estado="apagada" rotulo="Exemplo: terminou" />
-            </li>
-          </ul>
+          {sessoes.length === 0 ? (
+            <p className="painel-vazio">Nenhum Claude Code aberto pela Bigorna agora.</p>
+          ) : (
+            <ul className="sessoes">
+              {sessoes.map((s) => (
+                <li key={s.terminalId}>
+                  <Brasa
+                    estado={s.estado === 'terminou' ? 'apagada' : s.estado}
+                    rotulo={`${ROTULO_IA[s.estado]} · ${tituloDe(s.cardId)}`}
+                  />
+                  <span className="sessao-desde">{quando(s.desde)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </article>
       </div>
 
-      <h3 className="secao-titulo">O que vem por aí</h3>
-      <div className="grade">
-        {ROTEIRO.map((item) => (
-          <article key={item.titulo} className="cartao">
-            <span className="selo">{item.fase}</span>
-            <h4>{item.titulo}</h4>
-            <p>{item.texto}</p>
-          </article>
-        ))}
-      </div>
+      <h3 className="secao-titulo">Forjados na semana</h3>
+      {forjadosSemana.length === 0 ? (
+        <p className="painel-vazio">Quando um card chegar em Feito, ele aparece aqui.</p>
+      ) : (
+        <div className="grade">
+          {forjadosSemana.slice(0, 6).map((card) => (
+            <button key={card.id} type="button" className="cartao cartao-botao" onClick={() => onVerCard(card.id)}>
+              <span className="selo">Forjado {quando(card.concluidoEm ?? card.atualizadoEm)}</span>
+              <h4>{card.titulo}</h4>
+              <p>{card.stack.length ? card.stack.join(' · ') : card.id}</p>
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

@@ -1,15 +1,24 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC, type BigornaApi } from '../shared/api'
+import { IPC, type BigornaApi, type Desinscrever, type SessaoIa } from '../shared/api'
+
+/** Ouvinte sem argumentos: o objeto do evento nunca chega ao renderer. */
+function ouvir(canal: string, ouvinte: () => void): Desinscrever {
+  const repassar = (): void => ouvinte()
+  ipcRenderer.on(canal, repassar)
+  return () => ipcRenderer.removeListener(canal, repassar)
+}
 
 // Expõe só funções específicas. Nunca expor ipcRenderer inteiro, e os
 // ouvintes nunca recebem o objeto do evento (ele carrega o ipcRenderer).
 const api: BigornaApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC.appInfo),
+  servidorLocal: () => ipcRenderer.invoke(IPC.servidorLocal),
   terminal: {
-    abrir: (tamanho) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho),
+    abrir: (tamanho, cardId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId),
     escrever: (id, dados) => ipcRenderer.send(IPC.terminalEscrever, id, dados),
     redimensionar: (id, tamanho) => ipcRenderer.send(IPC.terminalRedimensionar, id, tamanho),
     fechar: (id) => ipcRenderer.send(IPC.terminalFechar, id),
+    abrirClaude: (id) => ipcRenderer.send(IPC.terminalAbrirClaude, id),
     aoReceber: (ouvinte) => {
       const repassar = (_evento: IpcRendererEvent, id: number, dados: string): void =>
         ouvinte(id, dados)
@@ -22,6 +31,40 @@ const api: BigornaApi = {
       ipcRenderer.on(IPC.terminalSaiu, repassar)
       return () => ipcRenderer.removeListener(IPC.terminalSaiu, repassar)
     }
+  },
+  kanban: {
+    listar: () => ipcRenderer.invoke(IPC.kanbanListar),
+    ler: (id) => ipcRenderer.invoke(IPC.kanbanLer, id),
+    criar: (novo) => ipcRenderer.invoke(IPC.kanbanCriar, novo),
+    editar: (id, edicao) => ipcRenderer.invoke(IPC.kanbanEditar, id, edicao),
+    mover: (id, coluna, indice) => ipcRenderer.invoke(IPC.kanbanMover, id, coluna, indice),
+    comentar: (id, texto) => ipcRenderer.invoke(IPC.kanbanComentar, id, texto),
+    criarSubtarefa: (id, titulo) => ipcRenderer.invoke(IPC.kanbanSubtarefaCriar, id, titulo),
+    marcarSubtarefa: (subtarefaId, feita) => ipcRenderer.invoke(IPC.kanbanSubtarefaMarcar, subtarefaId, feita),
+    removerSubtarefa: (subtarefaId) => ipcRenderer.invoke(IPC.kanbanSubtarefaRemover, subtarefaId),
+    excluir: (id) => ipcRenderer.invoke(IPC.kanbanExcluir, id),
+    aoMudar: (ouvinte) => ouvir(IPC.kanbanMudou, ouvinte)
+  },
+  projetos: {
+    listar: () => ipcRenderer.invoke(IPC.projetosListar),
+    adicionar: () => ipcRenderer.invoke(IPC.projetosAdicionar),
+    remover: (id) => ipcRenderer.invoke(IPC.projetosRemover, id),
+    aoMudar: (ouvinte) => ouvir(IPC.projetosMudou, ouvinte)
+  },
+  ia: {
+    listar: () => ipcRenderer.invoke(IPC.iaListar),
+    aoMudar: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, sessoes: SessaoIa[]): void => ouvinte(sessoes)
+      ipcRenderer.on(IPC.iaMudou, repassar)
+      return () => ipcRenderer.removeListener(IPC.iaMudou, repassar)
+    }
+  },
+  evolucao: {
+    resumo: () => ipcRenderer.invoke(IPC.evolucaoResumo)
+  },
+  contexto: {
+    ler: (projetoId) => ipcRenderer.invoke(IPC.contextoLer, projetoId),
+    salvar: (projetoId, caminho, conteudo) => ipcRenderer.invoke(IPC.contextoSalvar, projetoId, caminho, conteudo)
   }
 }
 

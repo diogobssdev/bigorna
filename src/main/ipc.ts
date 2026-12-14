@@ -1,0 +1,118 @@
+import { BrowserWindow, dialog, ipcMain, webContents } from 'electron'
+import {
+  IPC,
+  type Card,
+  type CardDetalhe,
+  type ContextoProjeto,
+  type EdicaoCard,
+  type NovoCard,
+  type Projeto,
+  type ResumoEvolucao,
+  type SessaoIa
+} from '../shared/api'
+import { lerContexto, salvarContexto } from './contexto'
+import { resumoEvolucao } from './evolucao'
+import { listarSessoes, mudancasIa } from './ia'
+import {
+  ErroKanban,
+  adicionarProjeto,
+  coluna,
+  comentarCard,
+  criarCard,
+  criarSubtarefa,
+  editarCard,
+  excluirCard,
+  idCard,
+  lerCard,
+  listarCards,
+  listarProjetos,
+  marcarSubtarefa,
+  moverCard,
+  mudancas,
+  removerProjeto,
+  removerSubtarefa
+} from './kanban'
+import { assertTrustedSender } from './security'
+
+/** Só copia os campos conhecidos: nada extra que venha do renderer passa adiante. */
+function objeto(valor: unknown): Record<string, unknown> {
+  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) throw new ErroKanban('Dados inválidos')
+  return valor as Record<string, unknown>
+}
+
+function lerNovoCard(valor: unknown): NovoCard {
+  const o = objeto(valor)
+  return {
+    titulo: o.titulo as string,
+    descricao: o.descricao as string | undefined,
+    criterios: o.criterios as string | undefined,
+    coluna: o.coluna === undefined ? undefined : coluna(o.coluna),
+    stack: o.stack as string[] | undefined,
+    tamanho: o.tamanho as NovoCard['tamanho'],
+    projetoId: o.projetoId as string | null | undefined
+  }
+}
+
+function lerEdicao(valor: unknown): EdicaoCard {
+  const o = objeto(valor)
+  const edicao: EdicaoCard = {}
+  if ('titulo' in o) edicao.titulo = o.titulo as string
+  if ('descricao' in o) edicao.descricao = o.descricao as string
+  if ('criterios' in o) edicao.criterios = o.criterios as string
+  if ('stack' in o) edicao.stack = o.stack as string[]
+  if ('tamanho' in o) edicao.tamanho = o.tamanho as EdicaoCard['tamanho']
+  if ('projetoId' in o) edicao.projetoId = o.projetoId as string | null
+  return edicao
+}
+
+function paraTodas(canal: string, ...args: unknown[]): void {
+  for (const wc of webContents.getAllWebContents()) {
+    if (!wc.isDestroyed() && wc.getType() === 'window') wc.send(canal, ...args)
+  }
+}
+
+export function registrarIpcKanban(): void {
+  const handle = <T>(canal: string, trabalho: (...args: unknown[]) => T): void => {
+    ipcMain.handle(canal, (event, ...args: unknown[]) => {
+      assertTrustedSender(event)
+      return trabalho(...args)
+    })
+  }
+
+  handle(IPC.kanbanListar, (): Card[] => listarCards())
+  handle(IPC.kanbanLer, (id): CardDetalhe | null => lerCard(idCard(id)))
+  handle(IPC.kanbanCriar, (novo): Card => criarCard(lerNovoCard(novo), 'voce'))
+  handle(IPC.kanbanEditar, (id, edicao): Card => editarCard(idCard(id), lerEdicao(edicao), 'voce'))
+  handle(IPC.kanbanMover, (id, destino, indice): void => {
+    if (typeof indice !== 'number') throw new ErroKanban('Posição inválida')
+    moverCard(idCard(id), coluna(destino), indice, 'voce')
+  })
+  handle(IPC.kanbanComentar, (id, texto): void => comentarCard(idCard(id), texto, 'voce'))
+  handle(IPC.kanbanSubtarefaCriar, (id, titulo): void => {
+    criarSubtarefa(idCard(id), titulo, 'voce')
+  })
+  handle(IPC.kanbanSubtarefaMarcar, (subtarefaId, feita): void => marcarSubtarefa(subtarefaId, feita, 'voce'))
+  handle(IPC.kanbanSubtarefaRemover, (subtarefaId): void => removerSubtarefa(subtarefaId))
+  handle(IPC.kanbanExcluir, (id): void => excluirCard(idCard(id)))
+
+  handle(IPC.projetosListar, (): Projeto[] => listarProjetos())
+  ipcMain.handle(IPC.projetosAdicionar, async (event): Promise<Projeto | null> => {
+    assertTrustedSender(event)
+    // Quem escolhe a pasta é o seletor do Windows, nunca um caminho vindo do renderer.
+    const janela = BrowserWindow.fromWebContents(event.sender)
+    const opcoes = { title: 'Escolha a pasta do projeto', properties: ['openDirectory' as const] }
+    const escolha = janela ? await dialog.showOpenDialog(janela, opcoes) : await dialog.showOpenDialog(opcoes)
+    const [pasta] = escolha.filePaths
+    return escolha.canceled || !pasta ? null : adicionarProjeto(pasta)
+  })
+  handle(IPC.projetosRemover, (id): void => removerProjeto(id))
+
+  handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
+  handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())
+  handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
+  handle(IPC.contextoSalvar, (projetoId, caminho, conteudo): void => salvarContexto(projetoId, caminho, conteudo))
+
+  mudancas.on('cards', () => paraTodas(IPC.kanbanMudou))
+  mudancas.on('projetos', () => paraTodas(IPC.projetosMudou))
+  mudancasIa.on('sessoes', (sessoes: SessaoIa[]) => paraTodas(IPC.iaMudou, sessoes))
+}

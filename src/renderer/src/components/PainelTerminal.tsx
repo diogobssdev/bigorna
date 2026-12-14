@@ -2,15 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
+import type { EstadoIa } from '../../../shared/api'
+import { ROTULO_IA } from '../dados'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
 
 interface PainelTerminalProps {
-  /** Se a tela do terminal está visível: ao aparecer, o foco vai para o shell. */
+  /** Se este terminal está visível: ao aparecer, o foco vai para o shell. */
   ativo: boolean
+  /** Card desta aba: o shell abre na pasta do projeto dele. */
+  cardId?: string | null
+  /** Roda o Claude Code assim que o shell estiver pronto. */
+  iniciarClaude?: boolean
+  /** Avisa qual sessão do main ficou ligada a esta aba (para mostrar o status da IA). */
+  onSessao?: (terminalId: number | null) => void
+  /** Status da IA nesta aba, vindo dos hooks do Claude Code. */
+  estadoIa?: EstadoIa | null
 }
 
-const ATALHOS_DO_APP = new Set(['1', '2', '3'])
+const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', 'k', 'K', 'Tab'])
 
 function token(nome: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
@@ -44,13 +54,24 @@ function temaDosTokens(): ITheme {
 }
 
 /** Terminal de verdade: xterm.js aqui, shell (node-pty) no processo principal. */
-export function PainelTerminal({ ativo }: PainelTerminalProps): React.JSX.Element {
+export function PainelTerminal({
+  ativo,
+  cardId = null,
+  iniciarClaude = false,
+  onSessao,
+  estadoIa = null
+}: PainelTerminalProps): React.JSX.Element {
   const areaRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const idRef = useRef<number | undefined>(undefined)
   const [estado, setEstado] = useState<Estado>('abrindo')
   const [shell, setShell] = useState('Terminal')
   const [codigoSaida, setCodigoSaida] = useState<number>()
+  const [pasta, setPasta] = useState('')
+  // Só a primeira abertura da aba roda o Claude sozinho; reabrir o shell, não.
+  const claudePendente = useRef(iniciarClaude)
+  const avisarSessao = useRef(onSessao)
+  avisarSessao.current = onSessao
   // Incrementar reabre o shell do zero.
   const [geracao, setGeracao] = useState(0)
 
@@ -81,6 +102,7 @@ export function PainelTerminal({ ativo }: PainelTerminalProps): React.JSX.Elemen
     term.attachCustomKeyEventHandler((evento) => {
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
+      if (evento.shiftKey && evento.key.toLowerCase() === 'f') return false
       if (evento.key === 'c' && term.hasSelection()) {
         void navigator.clipboard.writeText(term.getSelection())
         term.clearSelection()
@@ -101,22 +123,34 @@ export function PainelTerminal({ ativo }: PainelTerminalProps): React.JSX.Elemen
       term.open(area)
       ajustar()
 
-      const sessao = await api.abrir({ cols: term.cols, rows: term.rows })
+      const sessao = await api.abrir({ cols: term.cols, rows: term.rows }, cardId ?? undefined)
       if (cancelado) {
         api.fechar(sessao.id)
         return
       }
       idRef.current = sessao.id
       setShell(sessao.shell)
+      setPasta(sessao.pasta)
       setEstado('vivo')
+      avisarSessao.current?.(sessao.id)
 
       desfazer.push(
         api.aoReceber((id, dados) => {
-          if (id === sessao.id) term.write(dados)
+          if (id !== sessao.id) return
+          term.write(dados)
+          // Espera o shell desenhar o prompt antes de digitar: o PowerShell
+          // descarta o que chega antes de terminar de carregar.
+          if (claudePendente.current) {
+            claudePendente.current = false
+            window.setTimeout(() => {
+              if (idRef.current === sessao.id) api.abrirClaude(sessao.id)
+            }, 400)
+          }
         }),
         api.aoSair((id, codigo) => {
           if (id !== sessao.id) return
           idRef.current = undefined
+          avisarSessao.current?.(null)
           setCodigoSaida(codigo)
           setEstado('encerrado')
         })
@@ -148,10 +182,11 @@ export function PainelTerminal({ ativo }: PainelTerminalProps): React.JSX.Elemen
       for (const fn of desfazer) fn()
       if (idRef.current !== undefined) api.fechar(idRef.current)
       idRef.current = undefined
+      avisarSessao.current?.(null)
       termRef.current = null
       term.dispose()
     }
-  }, [geracao])
+  }, [geracao, cardId])
 
   useEffect(() => {
     if (ativo && estado === 'vivo') termRef.current?.focus()
@@ -159,7 +194,7 @@ export function PainelTerminal({ ativo }: PainelTerminalProps): React.JSX.Elemen
 
   const abrirClaude = (): void => {
     if (idRef.current === undefined) return
-    window.bigorna.terminal.escrever(idRef.current, 'claude\r')
+    window.bigorna.terminal.abrirClaude(idRef.current)
     termRef.current?.focus()
   }
 
@@ -173,10 +208,20 @@ export function PainelTerminal({ ativo }: PainelTerminalProps): React.JSX.Elemen
     <div className="terminal terminal-vivo">
       <div className="terminal-abas">
         <span className="terminal-aba" aria-current="true">
-          {/* A brasa só acende quando soubermos que a IA está trabalhando (hooks, Fase 1). */}
-          <span className="brasa-ponto" data-estado="apagada" aria-hidden="true" />
+          {/* A brasa acende com os hooks do Claude Code: respira trabalhando, laranja esperando. */}
+          <span
+            className="brasa-ponto"
+            data-estado={estadoIa === 'trabalhando' || estadoIa === 'esperando' ? estadoIa : 'apagada'}
+            title={estadoIa ? ROTULO_IA[estadoIa] : 'Nenhum Claude Code com status aqui'}
+            aria-hidden="true"
+          />
           {shell}
         </span>
+        {pasta && (
+          <span className="terminal-pasta" title={pasta}>
+            {pasta}
+          </span>
+        )}
         <div className="terminal-acoes">
           {estado === 'vivo' && (
             <button type="button" className="botao botao-brasa" onClick={abrirClaude}>
