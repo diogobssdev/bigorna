@@ -1,14 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Paleta } from './components/Paleta'
 import { Sidebar, type Tela } from './components/Sidebar'
+import { EVENTO_PALETA } from './components/TopBar'
+import { Configuracoes } from './screens/Configuracoes'
 import { Home } from './screens/Home'
 import { Sprint } from './screens/Sprint'
-import { Workspace } from './screens/Workspace'
+import { Workspace, type Aba } from './screens/Workspace'
 
-const ATALHOS: Record<string, Tela> = { '1': 'home', '2': 'sprint', '3': 'workspace' }
+const ATALHOS: Record<string, Tela> = { '1': 'home', '2': 'sprint', '3': 'workspace', '4': 'config' }
+/** O main recusa mais que isso por janela; aqui o limite fica visível antes. */
+const MAX_ABAS = 8
 
 export function App(): React.JSX.Element {
   const [tela, setTela] = useState<Tela>('home')
   const [versao, setVersao] = useState<string>()
+  const [cardAberto, setCardAberto] = useState<string | null>(null)
+  // Abas e aba ativa num estado só: mudam juntas, sem efeito colateral no meio.
+  const [terminais, setTerminais] = useState<{ abas: Aba[]; ativa: number | null }>({
+    abas: [{ chave: 1, cardId: null, iniciarClaude: false }],
+    ativa: 1
+  })
+  const { abas, ativa: abaAtiva } = terminais
+  const [paletaAberta, setPaletaAberta] = useState(false)
+  const proximaChave = useRef(2)
+
+  const setAbaAtiva = useCallback((chave: number) => setTerminais((t) => ({ ...t, ativa: chave })), [])
 
   useEffect(() => {
     window.bigorna
@@ -17,32 +33,99 @@ export function App(): React.JSX.Element {
       .catch(() => setVersao(undefined))
   }, [])
 
-  // Teclado primeiro: Ctrl+1, Ctrl+2 e Ctrl+3 trocam de tela.
+  const abrirAba = useCallback((cardId: string | null, iniciarClaude: boolean): void => {
+    // A chave sai antes do updater: o StrictMode chama updaters duas vezes.
+    const nova = proximaChave.current++
+    setTerminais((t) => {
+      // Um card tem no máximo uma aba: voltar a ele reaproveita a sessão.
+      const existente = cardId ? t.abas.find((a) => a.cardId === cardId) : undefined
+      if (existente) return { ...t, ativa: existente.chave }
+      if (t.abas.length >= MAX_ABAS) return t
+      return { abas: [...t.abas, { chave: nova, cardId, iniciarClaude }], ativa: nova }
+    })
+    setTela('workspace')
+  }, [])
+
+  const fecharAba = useCallback((chave: number): void => {
+    setTerminais((t) => {
+      const resto = t.abas.filter((a) => a.chave !== chave)
+      return { abas: resto, ativa: t.ativa === chave ? (resto.at(-1)?.chave ?? null) : t.ativa }
+    })
+  }, [])
+
+  const comecarNoTerminal = useCallback((cardId: string) => abrirAba(cardId, true), [abrirAba])
+
+  const verCard = useCallback((cardId: string) => {
+    setCardAberto(cardId)
+    setTela('sprint')
+  }, [])
+
+  useEffect(() => {
+    const abrir = (): void => setPaletaAberta(true)
+    window.addEventListener(EVENTO_PALETA, abrir)
+    return () => window.removeEventListener(EVENTO_PALETA, abrir)
+  }, [])
+
+  // Teclado primeiro: Ctrl+1..4 trocam de tela, Ctrl+K abre a paleta,
+  // Ctrl+Tab passa pelas abas do terminal.
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent): void => {
+      if (!evento.ctrlKey || evento.altKey) return
       const destino = ATALHOS[evento.key]
-      if (evento.ctrlKey && !evento.altKey && !evento.shiftKey && destino) {
+      if (!evento.shiftKey && destino) {
         evento.preventDefault()
         setTela(destino)
+        return
+      }
+      if (evento.key.toLowerCase() === 'k' && !evento.shiftKey) {
+        evento.preventDefault()
+        setPaletaAberta((aberta) => !aberta)
+        return
+      }
+      if (evento.key === 'Tab' && abas.length > 1) {
+        evento.preventDefault()
+        const posicao = abas.findIndex((a) => a.chave === abaAtiva)
+        const passo = evento.shiftKey ? -1 : 1
+        setAbaAtiva(abas[(posicao + passo + abas.length) % abas.length].chave)
+        setTela('workspace')
       }
     }
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)
-  }, [])
+  }, [abas, abaAtiva])
 
   return (
     <div className="app">
       <Sidebar atual={tela} onNavegar={setTela} versao={versao} />
       {/* A key reinicia a animação de entrada a cada troca de tela. */}
       <main className="conteudo" key={tela} hidden={tela === 'workspace'}>
-        {tela === 'home' && <Home />}
-        {tela === 'sprint' && <Sprint />}
+        {tela === 'home' && <Home onVerCard={verCard} onComecar={comecarNoTerminal} onNavegar={setTela} />}
+        {tela === 'sprint' && (
+          <Sprint selecionado={cardAberto} onSelecionar={setCardAberto} onComecar={comecarNoTerminal} />
+        )}
+        {tela === 'config' && <Configuracoes />}
       </main>
-      {/* O terminal nunca desmonta: sair da tela não pode matar a sessão do Claude.
-          Voltar de display:none já reinicia a animação de entrada. */}
+      {/* Os terminais nunca desmontam: sair da tela não pode matar a sessão do Claude. */}
       <main className="conteudo conteudo-terminal" hidden={tela !== 'workspace'}>
-        <Workspace ativo={tela === 'workspace'} />
+        <Workspace
+          ativo={tela === 'workspace' && !paletaAberta}
+          abas={abas}
+          abaAtiva={abaAtiva}
+          onAtivar={setAbaAtiva}
+          onFechar={fecharAba}
+          onNova={() => abrirAba(null, false)}
+          onVerCard={verCard}
+        />
       </main>
+      {paletaAberta && (
+        <Paleta
+          onFechar={() => setPaletaAberta(false)}
+          onNavegar={setTela}
+          onVerCard={verCard}
+          onComecar={comecarNoTerminal}
+          onNovoTerminal={() => abrirAba(null, false)}
+        />
+      )}
     </div>
   )
 }

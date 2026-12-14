@@ -1,0 +1,107 @@
+import { DatabaseSync } from 'node:sqlite'
+
+/**
+ * Banco local da Bigorna. Usa o SQLite que já vem no Node do Electron
+ * (node:sqlite), então não há módulo nativo extra para compilar.
+ * Cada migração roda uma vez, controlada pelo user_version do SQLite.
+ */
+
+const MIGRACOES: string[] = [
+  `
+  CREATE TABLE projetos (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    pasta TEXT NOT NULL UNIQUE,
+    criado_em TEXT NOT NULL
+  );
+
+  CREATE TABLE cards (
+    id TEXT PRIMARY KEY,
+    titulo TEXT NOT NULL,
+    descricao TEXT NOT NULL DEFAULT '',
+    criterios TEXT NOT NULL DEFAULT '',
+    coluna TEXT NOT NULL,
+    stack TEXT NOT NULL DEFAULT '[]',
+    tamanho TEXT NOT NULL DEFAULT 'M',
+    projeto_id TEXT REFERENCES projetos(id) ON DELETE SET NULL,
+    ordem INTEGER NOT NULL DEFAULT 0,
+    criado_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL,
+    concluido_em TEXT
+  );
+
+  CREATE TABLE subtarefas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    titulo TEXT NOT NULL,
+    feita INTEGER NOT NULL DEFAULT 0,
+    ordem INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE eventos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    tipo TEXT NOT NULL,
+    autor TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    criado_em TEXT NOT NULL
+  );
+
+  CREATE INDEX eventos_por_card ON eventos(card_id, id);
+  CREATE INDEX subtarefas_por_card ON subtarefas(card_id, ordem);
+
+  CREATE TABLE contadores (
+    nome TEXT PRIMARY KEY,
+    valor INTEGER NOT NULL
+  );
+  `
+]
+
+let db: DatabaseSync | null = null
+
+export function abrirBanco(arquivo: string): { db: DatabaseSync; novo: boolean } {
+  const conexao = new DatabaseSync(arquivo)
+  conexao.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+
+  const { user_version: versao } = conexao.prepare('PRAGMA user_version').get() as {
+    user_version: number
+  }
+  for (let i = versao; i < MIGRACOES.length; i++) {
+    conexao.exec('BEGIN')
+    try {
+      conexao.exec(MIGRACOES[i])
+      conexao.exec(`PRAGMA user_version = ${i + 1}`)
+      conexao.exec('COMMIT')
+    } catch (erro) {
+      conexao.exec('ROLLBACK')
+      throw erro
+    }
+  }
+
+  db = conexao
+  return { db: conexao, novo: versao === 0 }
+}
+
+export function banco(): DatabaseSync {
+  if (!db) throw new Error('Banco ainda não foi aberto')
+  return db
+}
+
+export function fecharBanco(): void {
+  db?.close()
+  db = null
+}
+
+/** Roda várias escritas como uma só: ou tudo entra, ou nada. */
+export function transacao<T>(trabalho: () => T): T {
+  const conexao = banco()
+  conexao.exec('BEGIN')
+  try {
+    const resultado = trabalho()
+    conexao.exec('COMMIT')
+    return resultado
+  } catch (erro) {
+    conexao.exec('ROLLBACK')
+    throw erro
+  }
+}

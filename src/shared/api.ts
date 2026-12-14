@@ -9,6 +9,147 @@ export interface AppInfo {
   platform: string
 }
 
+/* ───────────────────────── Kanban ───────────────────────── */
+
+export const COLUNAS = ['A fazer', 'Em progresso', 'Em revisão', 'Feito'] as const
+export type Coluna = (typeof COLUNAS)[number]
+
+export const TAMANHOS = ['P', 'M', 'G'] as const
+export type Tamanho = (typeof TAMANHOS)[number]
+
+export interface Card {
+  id: string
+  titulo: string
+  descricao: string
+  /** Critérios de aceite, um por linha. */
+  criterios: string
+  coluna: Coluna
+  stack: string[]
+  tamanho: Tamanho
+  projetoId: string | null
+  ordem: number
+  criadoEm: string
+  atualizadoEm: string
+  concluidoEm: string | null
+}
+
+export interface Subtarefa {
+  id: number
+  cardId: string
+  titulo: string
+  feita: boolean
+}
+
+export type TipoEvento =
+  | 'criado'
+  | 'editado'
+  | 'movido'
+  | 'comentario'
+  | 'progresso'
+  | 'subtarefa'
+  | 'comando'
+  | 'arquivo'
+  | 'sessao'
+
+export type Autor = 'voce' | 'ia' | 'sistema'
+
+/** Linha do tempo do card: tudo que aconteceu com ele, de quem quer que seja. */
+export interface EventoCard {
+  id: number
+  cardId: string
+  tipo: TipoEvento
+  autor: Autor
+  texto: string
+  criadoEm: string
+}
+
+export interface CardDetalhe {
+  card: Card
+  subtarefas: Subtarefa[]
+  eventos: EventoCard[]
+}
+
+export interface NovoCard {
+  titulo: string
+  descricao?: string
+  criterios?: string
+  coluna?: Coluna
+  stack?: string[]
+  tamanho?: Tamanho
+  projetoId?: string | null
+}
+
+export interface EdicaoCard {
+  titulo?: string
+  descricao?: string
+  criterios?: string
+  stack?: string[]
+  tamanho?: Tamanho
+  projetoId?: string | null
+}
+
+/** Limites que o main impõe a tudo que chega sobre cards (do renderer ou do MCP). */
+export const LIMITES_CARD = {
+  titulo: 200,
+  descricao: 20_000,
+  criterios: 10_000,
+  comentario: 10_000,
+  subtarefa: 300,
+  stackItens: 12,
+  stackItem: 40
+} as const
+
+export interface KanbanApi {
+  listar: () => Promise<Card[]>
+  ler: (id: string) => Promise<CardDetalhe | null>
+  criar: (novo: NovoCard) => Promise<Card>
+  editar: (id: string, edicao: EdicaoCard) => Promise<Card>
+  mover: (id: string, coluna: Coluna, indice: number) => Promise<void>
+  comentar: (id: string, texto: string) => Promise<void>
+  criarSubtarefa: (id: string, titulo: string) => Promise<void>
+  marcarSubtarefa: (subtarefaId: number, feita: boolean) => Promise<void>
+  removerSubtarefa: (subtarefaId: number) => Promise<void>
+  excluir: (id: string) => Promise<void>
+  /** Avisa quando qualquer card muda (pelo app ou pela IA). */
+  aoMudar: (ouvinte: () => void) => Desinscrever
+}
+
+/* ───────────────────────── Projetos ───────────────────────── */
+
+/** Pasta de código onde o Claude Code abre quando o card é deste projeto. */
+export interface Projeto {
+  id: string
+  nome: string
+  pasta: string
+}
+
+export interface ProjetosApi {
+  listar: () => Promise<Projeto[]>
+  /** O main abre o seletor de pasta do Windows; o renderer nunca manda um caminho. */
+  adicionar: () => Promise<Projeto | null>
+  remover: (id: string) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
+}
+
+/* ───────────────────────── Sessões de IA ───────────────────────── */
+
+export type EstadoIa = 'trabalhando' | 'esperando' | 'terminou'
+
+/** Status de um Claude Code aberto pela Bigorna, vindo dos hooks dele. */
+export interface SessaoIa {
+  terminalId: number
+  cardId: string | null
+  estado: EstadoIa
+  desde: string
+}
+
+export interface IaApi {
+  listar: () => Promise<SessaoIa[]>
+  aoMudar: (ouvinte: (sessoes: SessaoIa[]) => void) => Desinscrever
+}
+
+/* ───────────────────────── Terminal ───────────────────────── */
+
 /** Tamanho do terminal em células, medido pelo xterm.js no renderer. */
 export interface TamanhoTerminal {
   cols: number
@@ -20,34 +161,68 @@ export interface SessaoTerminal {
   id: number
   /** Nome amigável do shell, para a aba (ex.: "PowerShell 7"). */
   shell: string
+  /** Pasta onde o shell abriu (a do projeto do card, ou a do usuário). */
+  pasta: string
 }
 
 export type Desinscrever = () => void
 
 export interface TerminalApi {
-  abrir: (tamanho: TamanhoTerminal) => Promise<SessaoTerminal>
+  /** Com cardId, o shell abre na pasta do projeto do card e sabe de qual card é. */
+  abrir: (tamanho: TamanhoTerminal, cardId?: string) => Promise<SessaoTerminal>
   escrever: (id: number, dados: string) => void
   redimensionar: (id: number, tamanho: TamanhoTerminal) => void
   fechar: (id: number) => void
+  /** Pede ao main que rode o Claude Code na sessão, já ligado ao MCP e aos hooks. */
+  abrirClaude: (id: number) => void
   aoReceber: (ouvinte: (id: number, dados: string) => void) => Desinscrever
   aoSair: (ouvinte: (id: number, codigo: number) => void) => Desinscrever
 }
 
+export interface ServidorLocalInfo {
+  ativo: boolean
+  /** Só host e porta; o token nunca sai do main. */
+  endereco: string | null
+}
+
 export interface BigornaApi {
   getAppInfo: () => Promise<AppInfo>
+  servidorLocal: () => Promise<ServidorLocalInfo>
   terminal: TerminalApi
+  kanban: KanbanApi
+  projetos: ProjetosApi
+  ia: IaApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
 export const IPC = {
   appInfo: 'app:info',
+  servidorLocal: 'app:servidor-local',
   terminalAbrir: 'terminal:abrir',
   terminalEscrever: 'terminal:escrever',
   terminalRedimensionar: 'terminal:redimensionar',
   terminalFechar: 'terminal:fechar',
+  terminalAbrirClaude: 'terminal:abrir-claude',
+  kanbanListar: 'kanban:listar',
+  kanbanLer: 'kanban:ler',
+  kanbanCriar: 'kanban:criar',
+  kanbanEditar: 'kanban:editar',
+  kanbanMover: 'kanban:mover',
+  kanbanComentar: 'kanban:comentar',
+  kanbanSubtarefaCriar: 'kanban:subtarefa-criar',
+  kanbanSubtarefaMarcar: 'kanban:subtarefa-marcar',
+  kanbanSubtarefaRemover: 'kanban:subtarefa-remover',
+  kanbanExcluir: 'kanban:excluir',
+  projetosListar: 'projetos:listar',
+  projetosAdicionar: 'projetos:adicionar',
+  projetosRemover: 'projetos:remover',
+  iaListar: 'ia:listar',
   // main → renderer
   terminalDados: 'terminal:dados',
-  terminalSaiu: 'terminal:saiu'
+  terminalSaiu: 'terminal:saiu',
+  kanbanMudou: 'kanban:mudou',
+  projetosMudou: 'projetos:mudou',
+  iaMudou: 'ia:mudou'
 } as const
 
 /** Limites que o main impõe a tudo que chega do renderer. */

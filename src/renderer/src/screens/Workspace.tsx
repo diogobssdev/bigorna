@@ -1,19 +1,207 @@
+import { useState } from 'react'
+import type { EstadoIa } from '../../../shared/api'
+import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
-import { TopBar } from '../components/TopBar'
+import { ROTULO_IA, quando, useCard, useCards, useSessoesIa } from '../dados'
+
+export interface Aba {
+  chave: number
+  cardId: string | null
+  /** Roda o Claude Code assim que o shell abrir (veio do botão Começar no terminal). */
+  iniciarClaude: boolean
+}
 
 interface WorkspaceProps {
   ativo: boolean
+  abas: Aba[]
+  abaAtiva: number | null
+  onAtivar: (chave: number) => void
+  onFechar: (chave: number) => void
+  onNova: () => void
+  onVerCard: (cardId: string) => void
 }
 
-/** Tela do terminal. Fica montada mesmo escondida, para o shell não morrer ao trocar de tela. */
-export function Workspace({ ativo }: WorkspaceProps): React.JSX.Element {
+/**
+ * A tela onde o dev passa o dia: o card à esquerda e o terminal à direita.
+ * Todas as abas ficam montadas, para nenhum shell morrer ao trocar de aba.
+ */
+export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, onVerCard }: WorkspaceProps): React.JSX.Element {
+  const cards = useCards()
+  const sessoes = useSessoesIa()
+  // Aba → sessão do main, para casar com o status que chega dos hooks.
+  const [terminais, setTerminais] = useState<Record<number, number | null>>({})
+
+  const estadoDaAba = (chave: number): EstadoIa | null => {
+    const terminal = terminais[chave]
+    if (terminal === undefined || terminal === null) return null
+    return sessoes.find((s) => s.terminalId === terminal)?.estado ?? null
+  }
+
+  const ativa = abas.find((a) => a.chave === abaAtiva) ?? null
+
   return (
-    <section className="tela tela-terminal">
-      <TopBar
-        titulo="Terminal"
-        subtitulo="O Claude Code oficial roda aqui. O login é dele, e a Bigorna nunca toca nas suas credenciais."
-      />
-      <PainelTerminal ativo={ativo} />
+    <section className="tela tela-terminal tela-larga">
+      <header className="workspace-topo">
+        <div className="workspace-abas" role="tablist" aria-label="Terminais">
+          {abas.map((aba) => {
+            const card = aba.cardId ? cards?.find((c) => c.id === aba.cardId) : undefined
+            const estado = estadoDaAba(aba.chave)
+            return (
+              <div key={aba.chave} className="workspace-aba" data-ativa={aba.chave === abaAtiva || undefined}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={aba.chave === abaAtiva}
+                  className="workspace-aba-botao"
+                  onClick={() => onAtivar(aba.chave)}
+                  title={card ? `${card.id}: ${card.titulo}` : 'Terminal livre'}
+                >
+                  <span
+                    className="brasa-ponto"
+                    data-estado={estado === 'trabalhando' || estado === 'esperando' ? estado : 'apagada'}
+                    aria-hidden="true"
+                  />
+                  <span className="workspace-aba-rotulo">{card ? `${card.id} · ${card.titulo}` : 'Terminal'}</span>
+                  {estado && <span className="sr-only">{ROTULO_IA[estado]}</span>}
+                </button>
+                <button
+                  type="button"
+                  className="icone-botao icone-botao-mini"
+                  onClick={() => onFechar(aba.chave)}
+                  aria-label="Fechar aba e encerrar o shell"
+                  title="Fechar aba (encerra o shell)"
+                >
+                  <Icon nome="fechar" tamanho={12} />
+                </button>
+              </div>
+            )
+          })}
+          <button type="button" className="icone-botao" onClick={onNova} aria-label="Novo terminal" title="Novo terminal">
+            <Icon nome="mais" tamanho={16} />
+          </button>
+        </div>
+      </header>
+
+      {abas.length === 0 && (
+        <div className="workspace-vazio">
+          <Icon nome="terminal" tamanho={32} />
+          <h2>Nenhum terminal aberto</h2>
+          <p>Abra um card no Sprint e aperte Começar no terminal, ou abra um terminal livre.</p>
+          <button type="button" className="botao botao-brasa" onClick={onNova}>
+            Abrir terminal
+          </button>
+        </div>
+      )}
+
+      <div className="workspace-corpo" data-com-card={Boolean(ativa?.cardId) || undefined}>
+        {ativa?.cardId && <ResumoCard cardId={ativa.cardId} estado={estadoDaAba(ativa.chave)} onVerCard={onVerCard} />}
+        <div className="workspace-terminais">
+          {abas.map((aba) => (
+            <div key={aba.chave} className="workspace-terminal" hidden={aba.chave !== abaAtiva}>
+              <PainelTerminal
+                ativo={ativo && aba.chave === abaAtiva}
+                cardId={aba.cardId}
+                iniciarClaude={aba.iniciarClaude}
+                estadoIa={estadoDaAba(aba.chave)}
+                onSessao={(terminal) => setTerminais((atual) => ({ ...atual, [aba.chave]: terminal }))}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
+  )
+}
+
+interface ResumoCardProps {
+  cardId: string
+  estado: EstadoIa | null
+  onVerCard: (cardId: string) => void
+}
+
+/** O card ao lado do terminal: o que importa para trabalhar, sem sair da tela. */
+function ResumoCard({ cardId, estado, onVerCard }: ResumoCardProps): React.JSX.Element {
+  const { detalhe } = useCard(cardId)
+  if (!detalhe) return <aside className="resumo-card" />
+  const { card, subtarefas, eventos } = detalhe
+  const criterios = card.criterios.split('\n').filter(Boolean)
+  const ultimoProgresso = [...eventos].reverse().find((e) => e.tipo === 'progresso')
+  const atividade = eventos.filter((e) => e.tipo === 'comando' || e.tipo === 'arquivo').slice(-6)
+
+  return (
+    <aside className="resumo-card" aria-label="Card desta aba">
+      <header>
+        <span className="kcard-id">{card.id}</span>
+        <span className="chip">{card.coluna}</span>
+      </header>
+      <h2>{card.titulo}</h2>
+      {estado && (
+        <span className="brasa" data-estado={estado === 'terminou' ? 'apagada' : estado}>
+          <span className="brasa-ponto" aria-hidden="true" />
+          <span>{ROTULO_IA[estado]}</span>
+        </span>
+      )}
+
+      {criterios.length > 0 && (
+        <section>
+          <h4>Critérios de aceite</h4>
+          <ul className="resumo-lista">
+            {criterios.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {subtarefas.length > 0 && (
+        <section>
+          <h4>
+            Subtarefas <span className="contador">{`${subtarefas.filter((s) => s.feita).length} de ${subtarefas.length}`}</span>
+          </h4>
+          <ul className="subtarefas">
+            {subtarefas.map((s) => (
+              <li key={s.id} data-feita={s.feita || undefined}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={s.feita}
+                    onChange={(e) => void window.bigorna.kanban.marcarSubtarefa(s.id, e.target.checked)}
+                  />
+                  <span>{s.titulo}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {ultimoProgresso && (
+        <section>
+          <h4>Último progresso</h4>
+          <p className="resumo-progresso">
+            {ultimoProgresso.texto}
+            <time dateTime={ultimoProgresso.criadoEm}>{quando(ultimoProgresso.criadoEm)}</time>
+          </p>
+        </section>
+      )}
+
+      {atividade.length > 0 && (
+        <section>
+          <h4>O que a IA fez</h4>
+          <ol className="linha-tempo">
+            {atividade.map((e) => (
+              <li key={e.id} className="lt-codigo">
+                <span className="lt-codigo-rotulo">{e.tipo === 'comando' ? '$' : '✎'}</span>
+                <code>{e.texto}</code>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <button type="button" className="botao" onClick={() => onVerCard(card.id)}>
+        Abrir card no Sprint
+      </button>
+    </aside>
   )
 }

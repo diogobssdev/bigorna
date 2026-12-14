@@ -1,18 +1,20 @@
+import { ROTULO_IA, useSessoesIa } from '../dados'
 import { Brasa } from './Brasa'
 import { Icon, type NomeIcone } from './Icon'
 import { Logo } from './Logo'
 
-export type Tela = 'home' | 'sprint' | 'workspace'
+export type Tela = 'home' | 'sprint' | 'workspace' | 'config'
 
 const ITENS: { id: Tela; rotulo: string; icone: NomeIcone; atalho: string }[] = [
   { id: 'home', rotulo: 'Home', icone: 'home', atalho: '1' },
   { id: 'sprint', rotulo: 'Sprint', icone: 'sprint', atalho: '2' },
-  { id: 'workspace', rotulo: 'Terminal', icone: 'terminal', atalho: '3' }
+  { id: 'workspace', rotulo: 'Terminal', icone: 'terminal', atalho: '3' },
+  { id: 'config', rotulo: 'Configurações', icone: 'config', atalho: '4' }
 ]
 
 const EM_BREVE: { rotulo: string; icone: NomeIcone }[] = [
-  { rotulo: 'Evolução', icone: 'evolucao' },
-  { rotulo: 'Configurações', icone: 'config' }
+  { rotulo: 'Agentes', icone: 'escudo' },
+  { rotulo: 'Evolução', icone: 'evolucao' }
 ]
 
 interface SidebarProps {
@@ -21,7 +23,18 @@ interface SidebarProps {
   versao?: string
 }
 
+function resumoIa(estados: string[]): { estado: 'trabalhando' | 'esperando' | 'apagada'; rotulo: string } {
+  if (estados.length === 0) return { estado: 'apagada', rotulo: 'Nenhuma sessão de IA' }
+  const esperando = estados.filter((e) => e === 'esperando').length
+  const trabalhando = estados.filter((e) => e === 'trabalhando').length
+  if (esperando) return { estado: 'esperando', rotulo: esperando === 1 ? ROTULO_IA.esperando : `${esperando} esperando você` }
+  if (trabalhando) return { estado: 'trabalhando', rotulo: trabalhando === 1 ? ROTULO_IA.trabalhando : `${trabalhando} IAs trabalhando` }
+  return { estado: 'apagada', rotulo: estados.length === 1 ? ROTULO_IA.terminou : `${estados.length} sessões paradas` }
+}
+
 export function Sidebar({ atual, onNavegar, versao }: SidebarProps): React.JSX.Element {
+  const sessoes = useSessoesIa()
+  const ia = resumoIa(sessoes.map((s) => s.estado))
   return (
     <nav className="sidebar" aria-label="Navegação principal">
       <div className="marca">
@@ -57,7 +70,9 @@ export function Sidebar({ atual, onNavegar, versao }: SidebarProps): React.JSX.E
       </div>
 
       <div className="sidebar-rodape">
-        <Brasa estado="apagada" rotulo="Nenhuma sessão de IA" />
+        <button type="button" className="sidebar-ia" onClick={() => onNavegar('workspace')} title="Ir para o terminal">
+          <Brasa estado={ia.estado} rotulo={ia.rotulo} />
+        </button>
         <span className="versao">{versao ? `v${versao}` : ' '}</span>
       </div>
     </nav>

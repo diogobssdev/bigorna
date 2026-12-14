@@ -1,6 +1,10 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
-import { IPC, type AppInfo } from '../shared/api'
+import { IPC, type AppInfo, type ServidorLocalInfo } from '../shared/api'
+import { abrirBanco, fecharBanco } from './banco'
+import { registrarIpcKanban } from './ipc'
+import { semearBoasVindas } from './kanban'
+import { conexaoLocal, iniciarServidorLocal, pararServidorLocal } from './mcp'
 import { assertTrustedSender, isAppUrl } from './security'
 import { registrarTerminal } from './terminal'
 
@@ -54,7 +58,13 @@ function registerIpc(): void {
     assertTrustedSender(event)
     return { name: app.getName(), version: app.getVersion(), platform: process.platform }
   })
+  ipcMain.handle(IPC.servidorLocal, (event): ServidorLocalInfo => {
+    assertTrustedSender(event)
+    const local = conexaoLocal()
+    return { ativo: Boolean(local), endereco: local ? new URL(local.url).host : null }
+  })
   registrarTerminal()
+  registrarIpcKanban()
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -68,7 +78,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   })
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     if (process.platform === 'win32') app.setAppUserModelId('dev.bigorna.app')
 
     // Nenhuma permissão do navegador (câmera, microfone, notificações...) por padrão.
@@ -78,6 +88,18 @@ if (!app.requestSingleInstanceLock()) {
       const doApp = isAppUrl(wc.getURL(), process.env.ELECTRON_RENDERER_URL)
       callback(doApp && permissao === 'clipboard-sanitized-write')
     })
+
+    // O Kanban mora num SQLite na pasta de dados do app, só nesta máquina.
+    const { novo } = abrirBanco(join(app.getPath('userData'), 'bigorna.db'))
+    if (novo) semearBoasVindas()
+
+    // Sobe antes da janela: o primeiro terminal já nasce com o endereço do MCP.
+    // Se falhar, o app abre do mesmo jeito e o Claude Code roda sem o Kanban.
+    try {
+      await iniciarServidorLocal()
+    } catch (erro) {
+      console.error('Não consegui iniciar o servidor local da Bigorna', erro)
+    }
 
     registerIpc()
     createWindow()
@@ -90,6 +112,11 @@ if (!app.requestSingleInstanceLock()) {
   // Nenhuma janela pode criar <webview>.
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-attach-webview', (event) => event.preventDefault())
+  })
+
+  app.on('will-quit', () => {
+    pararServidorLocal()
+    fecharBanco()
   })
 
   app.on('window-all-closed', () => {

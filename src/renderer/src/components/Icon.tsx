@@ -1,4 +1,17 @@
-export type NomeIcone = 'home' | 'sprint' | 'terminal' | 'evolucao' | 'config' | 'busca'
+export type NomeIcone =
+  | 'home'
+  | 'sprint'
+  | 'terminal'
+  | 'evolucao'
+  | 'config'
+  | 'busca'
+  | 'mais'
+  | 'fechar'
+  | 'lixeira'
+  | 'play'
+  | 'pasta'
+  | 'check'
+  | 'escudo'
 
 const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
   home: <path d="M3 10.5 10 4l7 6.5V17a1 1 0 0 1-1 1h-3.5v-4.5h-5V18H4a1 1 0 0 1-1-1z" />,
@@ -27,7 +40,14 @@ const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
       <circle cx="9" cy="9" r="5" />
       <path d="m16.5 16.5-3.8-3.8" />
     </>
-  )
+  ),
+  mais: <path d="M10 4.5v11M4.5 10h11" />,
+  fechar: <path d="m5.5 5.5 9 9M14.5 5.5l-9 9" />,
+  lixeira: <path d="M4 6h12M8 6V4.5h4V6M5.5 6l.8 10a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.8-10" />,
+  play: <path d="M6.5 4.5v11l9-5.5z" />,
+  pasta: <path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z" />,
+  check: <path d="m4.5 10.5 3.5 3.5 7.5-8" />,
+  escudo: <path d="M10 2.5 16 5v4.5c0 3.8-2.6 6.6-6 8-3.4-1.4-6-4.2-6-8V5z" />
 }
 
 interface IconProps {

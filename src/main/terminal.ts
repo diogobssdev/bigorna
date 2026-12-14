@@ -4,10 +4,15 @@ import { delimiter, join } from 'node:path'
 import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
 import { IPC, LIMITES_TERMINAL, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
+import { esquecerTerminalIa, registrarTerminalIa } from './ia'
+import { idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
+import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
 
 interface Sessao {
   pty: IPty
+  shell: Shell
+  cardId: string | null
   dono: number
   pendente: string
   agendado: NodeJS.Timeout | null
@@ -17,6 +22,8 @@ interface Shell {
   arquivo: string
   args: string[]
   nome: string
+  /** Define como montar a linha de comando que o main digita no shell. */
+  tipo: 'powershell' | 'posix'
 }
 
 const sessoes = new Map<number, Sessao>()
@@ -41,23 +48,24 @@ function escolherShell(): Shell {
   if (process.platform === 'win32') {
     const pwshPadrao = join(process.env.ProgramFiles ?? 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe')
     const pwsh = acharNoPath('pwsh.exe') ?? (existsSync(pwshPadrao) ? pwshPadrao : undefined)
-    if (pwsh) return { arquivo: pwsh, args: ['-NoLogo'], nome: 'PowerShell 7' }
+    if (pwsh) return { arquivo: pwsh, args: ['-NoLogo'], nome: 'PowerShell 7', tipo: 'powershell' }
 
     const sistema = process.env.SystemRoot ?? 'C:\\Windows'
     return {
       arquivo: join(sistema, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       args: ['-NoLogo'],
-      nome: 'Windows PowerShell'
+      nome: 'Windows PowerShell',
+      tipo: 'powershell'
     }
   }
 
   // Fora do Windows só para desenvolver o próprio app.
   const shell = process.env.SHELL || '/bin/bash'
-  return { arquivo: shell, args: ['-l'], nome: shell.split('/').pop() ?? 'shell' }
+  return { arquivo: shell, args: ['-l'], nome: shell.split('/').pop() ?? 'shell', tipo: 'posix' }
 }
 
 /** Ambiente do shell sem as variáveis internas do Electron, que confundem o Node de lá. */
-function ambienteDoShell(): Record<string, string> {
+function ambienteDoShell(terminalId: number, cardId: string | null): Record<string, string> {
   const ambiente: Record<string, string> = {}
   for (const [chave, valor] of Object.entries(process.env)) {
     if (valor === undefined || chave.startsWith('ELECTRON_')) continue
@@ -66,7 +74,55 @@ function ambienteDoShell(): Record<string, string> {
   ambiente.COLORTERM = 'truecolor'
   ambiente.TERM_PROGRAM = 'Bigorna'
   ambiente.TERM_PROGRAM_VERSION = app.getVersion()
+
+  // O Claude Code expande essas variáveis no arquivo de config do MCP. Assim o
+  // token fica só na memória do app e no ambiente dos shells que ele abriu.
+  const local = conexaoLocal()
+  if (local) {
+    ambiente.BIGORNA_MCP_URL = local.url
+    ambiente.BIGORNA_MCP_TOKEN = local.token
+  }
+  // Os hooks mandam este número de volta, e o main sabe de qual card ele é.
+  ambiente.BIGORNA_TERMINAL_ID = String(terminalId)
+  if (cardId) ambiente.BIGORNA_CARD_ID = cardId
   return ambiente
+}
+
+/** Aspas simples nos dois shells: nada dentro delas é interpretado. */
+function citar(valor: string, tipo: Shell['tipo']): string {
+  return tipo === 'powershell'
+    ? `'${valor.replaceAll("'", "''")}'`
+    : `'${valor.replaceAll("'", "'\\''")}'`
+}
+
+/** O main monta o comando; o renderer só pede "abra o Claude Code". */
+function comandoClaude(sessao: Sessao): string {
+  const local = conexaoLocal()
+  if (!local) return 'claude\r'
+  const partes = [
+    'claude',
+    // Fase 1 do plano: a sessão aberta pela Bigorna sempre pede antes de editar
+    // arquivos e rodar comandos, mesmo que o padrão do usuário seja outro.
+    '--permission-mode',
+    'default',
+    '--mcp-config',
+    citar(local.arquivoMcp, sessao.shell.tipo),
+    '--settings',
+    citar(local.arquivoSettings, sessao.shell.tipo)
+  ]
+  // Só o id vai no comando: o conteúdo do card a IA lê pelo MCP. Assim nenhum
+  // texto escrito no card chega ao shell como comando.
+  if (sessao.cardId) partes.push(citar(promptDoCard(sessao.cardId), sessao.shell.tipo))
+  return `${partes.join(' ')}\r`
+}
+
+function promptDoCard(cardId: string): string {
+  return (
+    `Vamos trabalhar no card ${cardId} da Bigorna. ` +
+    'Leia o card com a ferramenta ler_card do MCP bigorna e mova para Em progresso. ' +
+    'Antes de mudar arquivos, me mostre um plano curto e crie as subtarefas no card. ' +
+    'Registre o progresso nos marcos importantes e, ao terminar, mova para Em revisão.'
+  )
 }
 
 function inteiroEntre(valor: unknown, min: number, max: number): number | undefined {
@@ -117,6 +173,7 @@ function encerrar(id: number): void {
   const sessao = sessoes.get(id)
   if (!sessao) return
   sessoes.delete(id)
+  esquecerTerminalIa(id)
   if (sessao.agendado) clearTimeout(sessao.agendado)
   try {
     sessao.pty.kill()
@@ -143,24 +200,35 @@ function observarJanela(janela: WebContents): void {
   })
 }
 
-function abrir(janela: WebContents, tamanho: TamanhoTerminal): SessaoTerminal {
+/** Pasta do projeto do card, se ela ainda existir; senão a pasta do usuário. */
+function pastaDoCard(cardId: string | null): string {
+  if (cardId) {
+    const projeto = projetoDoCard(cardId)
+    if (projeto && existsSync(projeto.pasta)) return projeto.pasta
+  }
+  return homedir()
+}
+
+function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | null): SessaoTerminal {
   const abertas = [...sessoes.values()].filter((s) => s.dono === janela.id).length
   if (abertas >= LIMITES_TERMINAL.sessoesPorJanela) {
     throw new Error('Limite de terminais abertos nesta janela')
   }
 
+  const id = proximoId++
   const shell = escolherShell()
+  const pasta = pastaDoCard(cardId)
   const pty = spawn(shell.arquivo, shell.args, {
     name: 'xterm-256color',
     cols: tamanho.cols,
     rows: tamanho.rows,
-    cwd: homedir(),
-    env: ambienteDoShell()
+    cwd: pasta,
+    env: ambienteDoShell(id, cardId)
   })
 
-  const id = proximoId++
-  const sessao: Sessao = { pty, dono: janela.id, pendente: '', agendado: null }
+  const sessao: Sessao = { pty, shell, cardId, dono: janela.id, pendente: '', agendado: null }
   sessoes.set(id, sessao)
+  registrarTerminalIa(id, cardId)
   observarJanela(janela)
 
   pty.onData((dados) => {
@@ -172,18 +240,24 @@ function abrir(janela: WebContents, tamanho: TamanhoTerminal): SessaoTerminal {
     if (!sessoes.has(id)) return
     descarregar(id, sessao)
     sessoes.delete(id)
+    esquecerTerminalIa(id)
     enviar(sessao.dono, IPC.terminalSaiu, id, exitCode)
   })
 
-  return { id, shell: shell.nome }
+  return { id, shell: shell.nome, pasta }
 }
 
 export function registrarTerminal(): void {
-  ipcMain.handle(IPC.terminalAbrir, (event, tamanho: unknown): SessaoTerminal => {
+  ipcMain.handle(IPC.terminalAbrir, (event, tamanho: unknown, cardId: unknown): SessaoTerminal => {
     assertTrustedSender(event)
     const valido = lerTamanho(tamanho)
     if (!valido) throw new Error('Tamanho de terminal inválido')
-    return abrir(event.sender, valido)
+    let card: string | null = null
+    if (cardId !== undefined && cardId !== null) {
+      card = idCard(cardId)
+      if (!lerCard(card)) throw new Error('Card não encontrado')
+    }
+    return abrir(event.sender, valido, card)
   })
 
   ipcMain.on(IPC.terminalEscrever, (event, id: unknown, dados: unknown) => {
@@ -199,6 +273,14 @@ export function registrarTerminal(): void {
     const sessao = sessaoDe(event.sender, id)
     const valido = lerTamanho(tamanho)
     if (sessao && valido) sessao.pty.resize(valido.cols, valido.rows)
+  })
+
+  ipcMain.on(IPC.terminalAbrirClaude, (event, id: unknown) => {
+    if (!confiavel(event)) return
+    const sessao = sessaoDe(event.sender, id)
+    if (!sessao) return
+    sessao.pty.write(comandoClaude(sessao))
+    if (sessao.cardId) registrarEventoExterno(sessao.cardId, 'sessao', 'sistema', 'Claude Code aberto neste card')
   })
 
   ipcMain.on(IPC.terminalFechar, (event, id: unknown) => {
