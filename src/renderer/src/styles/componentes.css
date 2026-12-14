@@ -854,6 +854,7 @@ input[type='checkbox'] {
   inset: 0;
   z-index: 40;
   display: flex;
+  align-items: flex-start;
   justify-content: center;
   padding-top: 14vh;
   background: rgb(10 8 6 / 55%);
@@ -899,6 +900,11 @@ input[type='checkbox'] {
   color: var(--cor-texto);
   font: inherit;
   font-size: var(--texto-base);
+}
+
+.paleta-busca input:focus-visible {
+  box-shadow: none;
+  outline: none;
 }
 
 .paleta-busca input::placeholder {
@@ -1050,3 +1056,20 @@ input[type='checkbox'] {
 }
 .painel-card:focus { outline: none; }
 .campo-texto[rows='1'] { resize: none; }
+
+.subtarefas,
+.linha-tempo {
+  padding: 0;
+}
+
+h4 .contador {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.lt-sistema time,
+.lt-mensagem time {
+  flex: none;
+  white-space: nowrap;
+}

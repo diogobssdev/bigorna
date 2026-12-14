@@ -53,7 +53,13 @@ export function App(): React.JSX.Element {
     })
   }, [])
 
-  const comecarNoTerminal = useCallback((cardId: string) => abrirAba(cardId, true), [abrirAba])
+  const comecarNoTerminal = useCallback(
+    (cardId: string) => {
+      setCardAberto(null)
+      abrirAba(cardId, true)
+    },
+    [abrirAba]
+  )
 
   const verCard = useCallback((cardId: string) => {
     setCardAberto(cardId)
