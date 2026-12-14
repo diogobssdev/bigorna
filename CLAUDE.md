@@ -1,0 +1,94 @@
+# Bigorna
+
+App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
+
+Fase atual: **0 (fundação)**. O terminal e o Kanban de verdade chegam na Fase 1.
+
+## Stack
+
+- Electron + electron-vite + Vite
+- React 19 + TypeScript (strict)
+- CSS puro com design tokens em `src/renderer/src/styles/tokens.css`
+- Fontes locais via `@fontsource`: Inter (interface) e JetBrains Mono (código e terminal)
+- Planejado para as próximas fases: xterm.js + node-pty, `@modelcontextprotocol/sdk`, SQLite (better-sqlite3 + Drizzle), Zustand, dnd-kit
+
+## Comandos
+
+```bash
+npm install          # instalar dependências (Node 22 ou mais novo)
+npm run dev          # abrir o app com recarga automática
+npm run typecheck    # checar tipos do main/preload e do renderer
+npm run build        # typecheck + build de produção em out/
+npm run preview      # abrir o build de produção
+```
+
+Rode `npm run build` antes de commitar. Ele precisa passar sem erro.
+
+## Estrutura
+
+```
+src/
+  main/        processo principal (Node): janela, IPC, segurança
+  preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
+  shared/      tipos e nomes de canais IPC usados pelos dois lados
+  renderer/    interface React (sem acesso ao Node)
+    src/components/  componentes base (Logo, Icon, Brasa, Sidebar, TopBar)
+    src/screens/     telas (Home, Sprint, Workspace)
+    src/styles/      tokens.css (design tokens) e global.css
+```
+
+## Segurança (inegociável)
+
+A Bigorna roda agentes que executam comandos na máquina de quem usa. Tudo começa no modo mais seguro.
+
+- `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webviewTag: false` em toda janela.
+- O renderer nunca importa `electron` nem módulos do Node. Tudo passa pelo preload.
+- Canal IPC novo exige três passos: tipo e nome em `src/shared/api.ts`, handler no main que valida o remetente com `assertTrustedSender` e os argumentos, e exposição de uma função específica no preload.
+- Nunca expor `ipcRenderer` inteiro, `require` ou `process` para o renderer.
+- A CSP em `src/renderer/index.html` é restrita. Afrouxar exige justificar no PR.
+- Links externos abrem no navegador do sistema; o renderer não navega para fora do app.
+- Servidores locais (MCP, receptor de hooks) ouvem só em `127.0.0.1` e exigem token gerado a cada início.
+- Segredos (tokens de Azure DevOps, Jira, MCPs) só via `safeStorage`. Nunca em texto puro, log ou SQLite sem criptografia.
+- A Bigorna nunca lê, guarda ou repassa credenciais do Claude. O login é do próprio Claude Code (`/login`).
+- Nenhuma telemetria sem opt-in explícito.
+
+## Design
+
+O visual é prioridade: o app precisa ser bonito e confortável para um dia inteiro de uso.
+
+- Tema: oficina noturna. Grafite quente (`--cor-fundo` #1A1714) e brasa âmbar (`--cor-brasa` #F59E0B) só no que importa: ação principal, foco e IA trabalhando.
+- Use sempre os tokens de `tokens.css` (cor, espaço, raio, sombra, movimento). Nada de cor ou tamanho solto em componente.
+- Grade de 8 px. No máximo três tamanhos de texto por tela. Hierarquia por peso e tamanho, não por cor.
+- Interface em Inter; código, terminal e títulos de tela em JetBrains Mono.
+- Movimento: animar só `transform` e `opacity`. Hover 120 a 180 ms, painéis 200 a 280 ms, curva `--curva-saida`.
+- Nada em loop além do status da IA (a brasa respirando). Respeitar `prefers-reduced-motion`.
+- Foco de teclado sempre visível, com o halo âmbar (`--halo-foco`).
+- Tom do texto: direto e caloroso, tema em pequenas doses ("Forjado" no lugar de "Concluído"). Sem trocadilho em toda tela.
+
+## Convenções de código
+
+- TypeScript strict. Sem `any`; prefira tipos explícitos nas fronteiras (IPC, props).
+- Componentes React como funções nomeadas com tipo de retorno `React.JSX.Element`.
+- Nomes de domínio em português (`Tela`, `Brasa`, `coluna`); APIs de bibliotecas como estão.
+- Um componente por arquivo, em PascalCase.
+- Comentários explicam o porquê, não o quê.
+
+## Git
+
+- Branches: `feat/...`, `fix/...`, `chore/...`, `docs/...`.
+- Commits no estilo Conventional Commits, em português: `feat: adiciona coluna do Kanban`.
+- Mudanças entram por pull request na `main`.
+
+## Sempre
+
+- Rodar `npm run build` antes de commitar.
+- Manter este arquivo abaixo de 200 linhas; regras específicas de uma pasta vão em `.claude/rules/`.
+- Perguntar antes de adicionar uma dependência nova e dizer por que ela é necessária.
+- Testar no Windows (PowerShell 7) tudo que mexer com terminal, caminhos ou janela.
+
+## Nunca
+
+- Desligar `contextIsolation` ou `sandbox`, ou ligar `nodeIntegration`.
+- Carregar conteúdo remoto na janela principal.
+- Commitar `.env`, tokens ou credenciais.
+- Implementar fases futuras sem pedido: o maior risco do projeto é tentar fazer tudo junto.

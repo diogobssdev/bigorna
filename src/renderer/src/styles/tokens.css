@@ -1,0 +1,81 @@
+/*
+ * Design tokens da Bigorna: a única fonte de cor, tipografia, espaço,
+ * raio, sombra e movimento. Componentes usam só var(--...).
+ * Tema principal: oficina noturna (grafite quente e luz de brasa).
+ */
+:root {
+  color-scheme: dark;
+
+  /* Cor */
+  --cor-fundo: #1a1714;
+  --cor-superficie: #221e1a;
+  --cor-superficie-elevada: #2b2621;
+  --cor-superficie-hover: #332d27;
+  --cor-terminal: #14110f;
+  --cor-borda: #3a332c;
+  --cor-borda-suave: #2e2924;
+  --cor-texto: #ede6dd;
+  --cor-texto-secundario: #b3a89b;
+  --cor-texto-apagado: #7d7268;
+  --cor-brasa: #f59e0b;
+  --cor-brasa-clara: #fbbf24;
+  --cor-brasa-brilho: rgb(245 158 11 / 18%);
+  --cor-brasa-tenue: rgb(245 158 11 / 8%);
+  --cor-sobre-brasa: #1a1714;
+  --cor-sucesso: #7bc47f;
+  --cor-atencao: #f0883e;
+  --cor-erro: #e5605a;
+  --cor-info: #7aa2d4;
+
+  /* Tipografia */
+  --fonte-ui: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --fonte-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  --texto-mini: 11px;
+  --texto-pequeno: 12px;
+  --texto-base: 14px;
+  --texto-medio: 16px;
+  --texto-titulo: 22px;
+  --texto-destaque: 40px;
+  --entrelinha: 1.5;
+  --entrelinha-codigo: 1.45;
+
+  /* Espaço: grade de 8 px */
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-3: 12px;
+  --espaco-4: 16px;
+  --espaco-5: 20px;
+  --espaco-6: 24px;
+  --espaco-8: 32px;
+  --espaco-10: 40px;
+  --espaco-12: 48px;
+
+  /* Raio */
+  --raio-pequeno: 6px;
+  --raio: 8px;
+  --raio-grande: 12px;
+  --raio-pilula: 999px;
+
+  /* Sombra: luz quente, nunca preto puro */
+  --sombra-1: 0 1px 2px rgb(10 8 6 / 40%);
+  --sombra-2: 0 4px 12px rgb(10 8 6 / 35%), 0 1px 2px rgb(10 8 6 / 40%);
+  --sombra-3: 0 12px 32px rgb(10 8 6 / 45%), 0 2px 6px rgb(10 8 6 / 35%);
+  --halo-foco: 0 0 0 1px var(--cor-brasa), 0 0 0 4px var(--cor-brasa-brilho);
+
+  /* Movimento */
+  --duracao-rapida: 150ms;
+  --duracao-painel: 240ms;
+  --duracao-respiro: 2400ms;
+  --curva-saida: cubic-bezier(0.16, 1, 0.3, 1);
+  --curva-suave: cubic-bezier(0.4, 0, 0.2, 1);
+  --deslocamento-entrada: 6px;
+}
+
+/* Quem pede menos animação no Windows recebe a interface parada. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duracao-rapida: 0ms;
+    --duracao-painel: 0ms;
+    --deslocamento-entrada: 0px;
+  }
+}

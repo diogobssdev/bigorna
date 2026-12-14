@@ -1,0 +1,28 @@
+# Dependências
+node_modules/
+
+# Build
+out/
+dist/
+release/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Ambiente e segredos (nunca versionar)
+.env
+.env.*
+!.env.example
+
+# Claude Code: notas locais de cada dev
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
