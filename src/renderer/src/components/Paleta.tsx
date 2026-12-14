@@ -9,6 +9,8 @@ interface PaletaProps {
   onVerCard: (cardId: string) => void
   onComecar: (cardId: string) => void
   onNovoTerminal: () => void
+  focoAtivo: boolean
+  onAlternarFoco: () => void
 }
 
 interface Acao {
@@ -25,7 +27,7 @@ function normalizar(texto: string): string {
 }
 
 /** Paleta de comandos (Ctrl+K): tudo do app a um teclado de distância. */
-export function Paleta({ onFechar, onNavegar, onVerCard, onComecar, onNovoTerminal }: PaletaProps): React.JSX.Element {
+export function Paleta({ onFechar, onNavegar, onVerCard, onComecar, onNovoTerminal, focoAtivo, onAlternarFoco }: PaletaProps): React.JSX.Element {
   const cards = useCards()
   const [busca, setBusca] = useState('')
   const [indice, setIndice] = useState(0)
@@ -41,6 +43,13 @@ export function Paleta({ onFechar, onNavegar, onVerCard, onComecar, onNovoTermin
       { id: 'ir-evolucao', rotulo: 'Ir para Evolução', detalhe: 'Ctrl+5', icone: 'evolucao', executar: () => onNavegar('evolucao') },
       { id: 'ir-config', rotulo: 'Ir para Configurações', detalhe: 'Ctrl+6', icone: 'config', executar: () => onNavegar('config') },
       { id: 'novo-terminal', rotulo: 'Novo terminal', icone: 'terminal', executar: onNovoTerminal },
+      {
+        id: 'modo-foco',
+        rotulo: focoAtivo ? 'Sair do modo foco' : 'Entrar no modo foco (25 + 5 min)',
+        detalhe: 'Ctrl+Shift+F',
+        icone: 'play',
+        executar: onAlternarFoco
+      },
       {
         id: 'novo-projeto',
         rotulo: 'Adicionar pasta de projeto',
@@ -86,7 +95,7 @@ export function Paleta({ onFechar, onNavegar, onVerCard, onComecar, onNovoTermin
       termo ? normalizar(`${a.rotulo} ${a.detalhe ?? ''}`).includes(termo) : !a.id.startsWith('comecar-')
     )
     return [...filtradas.slice(0, 40), ...criar]
-  }, [cards, busca, onNavegar, onNovoTerminal, onVerCard, onComecar])
+  }, [cards, busca, onNavegar, onNovoTerminal, onVerCard, onComecar, focoAtivo, onAlternarFoco])
 
   useEffect(() => setIndice(0), [busca])
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ModoFoco, iniciarFoco, type EstadoFoco } from './components/ModoFoco'
 import { Paleta } from './components/Paleta'
 import { Sidebar, type Tela } from './components/Sidebar'
 import { EVENTO_PALETA } from './components/TopBar'
@@ -24,6 +25,7 @@ export function App(): React.JSX.Element {
   })
   const { abas, ativa: abaAtiva } = terminais
   const [paletaAberta, setPaletaAberta] = useState(false)
+  const [foco, setFoco] = useState<EstadoFoco | null>(null)
   const proximaChave = useRef(2)
 
   const setAbaAtiva = useCallback((chave: number) => setTerminais((t) => ({ ...t, ativa: chave })), [])
@@ -63,6 +65,12 @@ export function App(): React.JSX.Element {
     [abrirAba]
   )
 
+  // Modo foco: some a navegação, fica o terminal e o relógio do pomodoro.
+  const alternarFoco = useCallback((): void => {
+    setFoco((atual) => (atual ? null : iniciarFoco()))
+    setTela('workspace')
+  }, [])
+
   const verCard = useCallback((cardId: string) => {
     setCardAberto(cardId)
     setTela('sprint')
@@ -75,7 +83,7 @@ export function App(): React.JSX.Element {
   }, [])
 
   // Teclado primeiro: Ctrl+1..6 trocam de tela, Ctrl+K abre a paleta,
-  // Ctrl+Tab passa pelas abas do terminal.
+  // Ctrl+Tab passa pelas abas do terminal e Ctrl+Shift+F liga o modo foco.
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent): void => {
       if (!evento.ctrlKey || evento.altKey) return
@@ -90,6 +98,11 @@ export function App(): React.JSX.Element {
         setPaletaAberta((aberta) => !aberta)
         return
       }
+      if (evento.key.toLowerCase() === 'f' && evento.shiftKey) {
+        evento.preventDefault()
+        alternarFoco()
+        return
+      }
       if (evento.key === 'Tab' && abas.length > 1) {
         evento.preventDefault()
         const posicao = abas.findIndex((a) => a.chave === abaAtiva)
@@ -100,11 +113,11 @@ export function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)
-  }, [abas, abaAtiva])
+  }, [abas, abaAtiva, alternarFoco])
 
   return (
-    <div className="app">
-      <Sidebar atual={tela} onNavegar={setTela} versao={versao} />
+    <div className="app" data-foco={foco ? '' : undefined}>
+      {!foco && <Sidebar atual={tela} onNavegar={setTela} versao={versao} />}
       {/* A key reinicia a animação de entrada a cada troca de tela. */}
       <main className="conteudo" key={tela} hidden={tela === 'workspace'}>
         {tela === 'home' && <Home onVerCard={verCard} onComecar={comecarNoTerminal} onNavegar={setTela} />}
@@ -127,6 +140,7 @@ export function App(): React.JSX.Element {
           onVerCard={verCard}
         />
       </main>
+      {foco && <ModoFoco estado={foco} onMudar={setFoco} onSair={() => setFoco(null)} />}
       {paletaAberta && (
         <Paleta
           onFechar={() => setPaletaAberta(false)}
@@ -134,6 +148,8 @@ export function App(): React.JSX.Element {
           onVerCard={verCard}
           onComecar={comecarNoTerminal}
           onNovoTerminal={() => abrirAba(null, false)}
+          focoAtivo={foco !== null}
+          onAlternarFoco={alternarFoco}
         />
       )}
     </div>

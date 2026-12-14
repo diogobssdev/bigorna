@@ -1767,3 +1767,60 @@ h4 .contador {
     grid-column: 1 / -1;
   }
 }
+
+/* ───────────── Modo foco ───────────── */
+
+.app[data-foco] {
+  grid-template-columns: 1fr;
+}
+
+.modo-foco {
+  position: fixed;
+  top: var(--espaco-8);
+  right: var(--espaco-12);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-1) var(--espaco-1) var(--espaco-1) var(--espaco-4);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-2);
+  animation: foco-entra var(--duracao-painel) var(--curva-saida);
+}
+
+.modo-foco-fase {
+  color: var(--cor-brasa);
+  font-size: var(--texto-mini);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.modo-foco[data-fase='pausa'] .modo-foco-fase {
+  color: var(--cor-sucesso);
+}
+
+.modo-foco-tempo {
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-medio);
+  font-weight: 600;
+}
+
+.modo-foco .medidor {
+  flex: none;
+  width: 96px;
+  background: var(--cor-borda);
+}
+
+.modo-foco[data-fase='pausa'] .medidor span {
+  background: var(--cor-sucesso);
+}
+
+@keyframes foco-entra {
+  from {
+    opacity: 0;
+    transform: translateY(var(--deslocamento-entrada));
+  }
+}

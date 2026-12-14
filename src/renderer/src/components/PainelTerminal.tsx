@@ -102,6 +102,7 @@ export function PainelTerminal({
     term.attachCustomKeyEventHandler((evento) => {
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
+      if (evento.shiftKey && evento.key.toLowerCase() === 'f') return false
       if (evento.key === 'c' && term.hasSelection()) {
         void navigator.clipboard.writeText(term.getSelection())
         term.clearSelection()
