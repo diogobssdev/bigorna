@@ -76,6 +76,10 @@
   --raio-grande: 12px;
   --raio-pilula: 999px;
 
+  /* Ilustrações de estado vazio (traço, fundo transparente) */
+  --tamanho-ilustracao: 96px;
+  --tamanho-ilustracao-grande: 160px;
+
   /* Sombra: luz quente, nunca preto puro */
   --sombra-1: 0 1px 2px rgb(10 8 6 / 40%);
   --sombra-2: 0 4px 12px rgb(10 8 6 / 35%), 0 1px 2px rgb(10 8 6 / 40%);

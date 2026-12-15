@@ -10,6 +10,7 @@ import {
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import { mensagemDeErro, quando, useAutomacoes, useProjetos } from '../dados'
+import { Ilustracao } from '../components/Ilustracao'
 
 const QUEM: Record<QuemMoveu, string> = { qualquer: 'qualquer um', voce: 'você', ia: 'a IA' }
 
@@ -94,6 +95,7 @@ export function Automacoes({ onVerCard }: AutomacoesProps): React.JSX.Element {
         </header>
         {automacoes.length === 0 ? (
           <div className="automacao-vazia">
+            <Ilustracao nome="engrenagens" />
             <p className="painel-vazio">Nenhuma regra ainda.</p>
             <button type="button" className="botao" onClick={() => setNova(SUGERIDA)}>
               <Icon nome="raio" tamanho={14} /> Usar a sugerida: revisor mentor em Em revisão

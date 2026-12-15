@@ -4,6 +4,7 @@ import type { EstadoIa, SessaoIa } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
 import { ROTULO_IA, quando, useCard, useCards, usePerfis, useSessoesIa } from '../dados'
+import { Ilustracao } from '../components/Ilustracao'
 
 export interface Aba {
   chave: number
@@ -108,7 +109,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
 
       {abas.length === 0 && (
         <div className="workspace-vazio">
-          <Icon nome="terminal" tamanho={32} />
+          <Ilustracao nome="forja" tamanho="grande" />
           <h2>Nenhum terminal aberto</h2>
           <p>Abra um card no Sprint e aperte Começar no terminal, ou abra um terminal livre.</p>
           <button type="button" className="botao botao-brasa" onClick={onNova}>

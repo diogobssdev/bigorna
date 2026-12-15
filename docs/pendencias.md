@@ -58,7 +58,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [x] **Instalador do Windows** (`npm run dist`, CARD-21): NSIS x64 por usuário, `node-pty` em `app.asar.unpacked` (o binário de `prebuilds/win32-x64`, sem recompilar), sem os binários de macOS, ARM e `.pdb`. Testado: instalação silenciosa, terminal no app instalado com o `conpty.node` do pacote e desinstalação limpa.
 - [ ] **Certificado de assinatura de código.** Sem ele o SmartScreen avisa. Comprar (ou usar o Azure Trusted Signing) é decisão sua; a configuração já lê `CSC_LINK` e `CSC_KEY_PASSWORD`.
 - [ ] **Atualização automática.** Precisa de um lugar para publicar as versões (ex.: Releases do GitHub) e do `electron-updater`, que é dependência nova. Como checar atualização fala com a internet, deve ser opção ligada por você, não padrão.
-- [ ] **Ícone próprio.** O instalador usa o ícone padrão do Electron; falta um `build/icon.ico` com a bigorna.
+- [x] **Ícone próprio.** `build/icon.ico` (16 a 256 px) no app e no instalador, `resources/icon.png` na janela do `npm run dev` e a lateral do instalador em `build/instalador-lateral.bmp`.
 
 ## Para você decidir ou fazer
 

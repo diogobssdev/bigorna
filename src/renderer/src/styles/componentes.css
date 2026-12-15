@@ -133,6 +133,26 @@
   font-size: var(--texto-pequeno);
 }
 
+/* Estados vazios com desenho: o traço já é cinza quente e funciona nos dois temas. */
+.ilustracao {
+  width: auto;
+  height: var(--tamanho-ilustracao);
+  user-select: none;
+}
+
+.ilustracao[data-tamanho='grande'] {
+  height: var(--tamanho-ilustracao-grande);
+}
+
+.vazio-ilustrado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4) 0;
+  text-align: center;
+}
+
 /* ───────────── Kanban ───────────── */
 
 .kanban {

@@ -5,6 +5,7 @@ import { Logo } from '../components/Logo'
 import type { Tela } from '../components/Sidebar'
 import { TopBar } from '../components/TopBar'
 import { ROTULO_IA, estadoDoCard, limitesPorConta, quando, renovacao, resumoUso, useCards, useSessoesIa } from '../dados'
+import { Ilustracao } from '../components/Ilustracao'
 
 function saudacao(agora: Date): string {
   const hora = agora.getHours()
@@ -164,7 +165,10 @@ export function Home({ onVerCard, onComecar, onNavegar }: HomeProps): React.JSX.
 
       <h3 className="secao-titulo">Forjados na semana</h3>
       {forjadosSemana.length === 0 ? (
-        <p className="painel-vazio">Quando um card chegar em Feito, ele aparece aqui.</p>
+        <div className="vazio-ilustrado">
+          <Ilustracao nome="bigorna-brasa" />
+          <p className="painel-vazio">Quando um card chegar em Feito, ele aparece aqui.</p>
+        </div>
       ) : (
         <div className="grade">
           {forjadosSemana.slice(0, 6).map((card) => (

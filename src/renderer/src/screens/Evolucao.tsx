@@ -3,6 +3,7 @@ import type { CriterioMatriz, EixoDaMatriz, EstadoCriterio, ResumoEvolucao } fro
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import { mensagemDeErro, quando } from '../dados'
+import { Ilustracao } from '../components/Ilustracao'
 
 /** Níveis da oficina: um jeito de ver o caminho, não um título de cargo. */
 const NIVEIS = [
@@ -174,7 +175,10 @@ export function Evolucao({ onVerCard }: EvolucaoProps): React.JSX.Element {
             <h3>XP por stack</h3>
           </header>
           {resumo.porStack.length === 0 ? (
-            <p className="painel-vazio">Forje um card com stack para começar a trilha. P vale 10 XP, M vale 25 e G vale 60.</p>
+            <div className="vazio-ilustrado">
+              <Ilustracao nome="escada" />
+              <p className="painel-vazio">Forje um card com stack para começar a trilha. P vale 10 XP, M vale 25 e G vale 60.</p>
+            </div>
           ) : (
             <ul className="stacks">
               {resumo.porStack.map((s) => (

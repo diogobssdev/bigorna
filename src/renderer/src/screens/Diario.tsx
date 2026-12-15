@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import { mensagemDeErro, useCards } from '../dados'
 import { cardsDoDia, dataLocal, plural, rascunhoDaily, rotuloDia, somarDias } from '../diario'
+import { Ilustracao } from '../components/Ilustracao'
 
 interface DiarioProps {
   onVerCard: (cardId: string) => void
@@ -93,7 +94,10 @@ export function Diario({ onVerCard }: DiarioProps): React.JSX.Element {
             <span className="numero">{doDia.length}</span>
           </header>
           {!dia ? null : doDia.length === 0 ? (
-            <p className="painel-vazio">Nenhum card mexido neste dia.</p>
+            <div className="vazio-ilustrado">
+              <Ilustracao nome="livro" />
+              <p className="painel-vazio">Nenhum card mexido neste dia.</p>
+            </div>
           ) : (
             <ul className="diario-cards">
               {doDia.map((card) => (

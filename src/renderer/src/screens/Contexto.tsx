@@ -17,6 +17,7 @@ import {
   type Agente
 } from '../contexto'
 import { mensagemDeErro, useProjetos } from '../dados'
+import { Ilustracao } from '../components/Ilustracao'
 
 type Aba = 'claude' | 'agentes' | 'mcps'
 
@@ -76,7 +77,7 @@ export function Contexto(): React.JSX.Element {
       <section className="tela">
         <TopBar titulo="Contexto da IA" subtitulo="CLAUDE.md, regras, agentes e MCPs de cada projeto, com explicação de cada parte." />
         <div className="workspace-vazio painel">
-          <Icon nome="pasta" tamanho={32} />
+          <Ilustracao nome="bigorna-faisca" tamanho="grande" />
           <h2>Nenhum projeto ainda</h2>
           <p>Adicione a pasta de um repositório para editar o contexto que o Claude Code lê nele.</p>
           <button type="button" className="botao botao-brasa" onClick={() => void window.bigorna.projetos.adicionar()}>

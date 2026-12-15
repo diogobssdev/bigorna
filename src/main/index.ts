@@ -9,6 +9,7 @@ import { conexaoLocal, iniciarServidorLocal, pararServidorLocal } from './mcp'
 import { assertTrustedSender, isAppUrl } from './security'
 import { registrarPrevia } from './previa'
 import { registrarTerminal } from './terminal'
+import icone from '../../resources/icon.png?asset'
 
 const isDev = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL)
 
@@ -22,6 +23,8 @@ function createWindow(): BrowserWindow {
     title: 'Bigorna',
     backgroundColor: '#1A1714',
     autoHideMenuBar: true,
+    // No instalado o Windows já usa o ícone do .exe; aqui ele vale para o npm run dev e o preview.
+    icon: icone,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       // Base segura: o renderer nunca toca no Node.
