@@ -59,7 +59,7 @@ A tela **Contexto da IA** (`Ctrl+5`) edita o que o Claude Code lê em cada proje
 
 ### Evolução e foco
 
-- **Evolução** (`Ctrl+6`): cada card forjado vira evidência, com XP pelo tamanho (P 10, M 25, G 60), XP por stack e hábitos de dev com IA (critérios, plano, sessão com IA, progresso). Tudo calculado só com os dados da sua máquina.
+- **Evolução** (`Ctrl+6`): cada card forjado vira evidência, com XP pelo tamanho (P 10, M 25, G 60), XP por stack e hábitos de dev com IA (critérios, plano, sessão com IA, progresso). A **matriz júnior → pleno** mostra quatro eixos (técnica, autonomia, qualidade, colaboração), cada critério com a meta e os cards que contam a favor, e exporta tudo em Markdown para levar a uma conversa de feedback. Tudo calculado só com os dados da sua máquina.
 - **Modo foco** (`Ctrl+Shift+F`): esconde a navegação e deixa o terminal com um pomodoro de 25 + 5 minutos.
 - **Diário de bordo** (`Ctrl+4`): os cards mexidos e os seus commits do dia, e um rascunho da daily para copiar. Nada sai da máquina sem você colar.
 - **Perfis de conta** (Configurações): uma conta do Claude Code por perfil, cada uma com a própria pasta (`CLAUDE_CONFIG_DIR`). Você escolhe o perfil no card, e a troca abre uma sessão nova que continua pela passagem de contexto. A Bigorna nunca vê o login.
@@ -100,7 +100,7 @@ Electron, electron-vite, React 19 e TypeScript. Terminal com xterm.js e node-pty
 3. Agentes, automações e editor visual do CLAUDE.md *(pronta)*
 4. Estúdio visual com prévia e notas para a IA
 5. Integrações: Azure DevOps e Jira
-6. Trilha de evolução júnior → pleno *(primeira versão pronta)*
+6. Trilha de evolução júnior → pleno *(matriz com quatro eixos e exportação prontas)*
 7. Instalador, atualização automática e release público
 
 ## Segurança

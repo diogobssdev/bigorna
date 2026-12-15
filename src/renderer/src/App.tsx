@@ -149,7 +149,7 @@ export function App(): React.JSX.Element {
         )}
         {tela === 'diario' && <Diario onVerCard={verCard} />}
         {tela === 'contexto' && <Contexto />}
-        {tela === 'evolucao' && <Evolucao />}
+        {tela === 'evolucao' && <Evolucao onVerCard={verCard} />}
         {tela === 'automacoes' && <Automacoes onVerCard={verCard} />}
         {tela === 'seguranca' && <Seguranca onVerCard={verCard} />}
         {tela === 'config' && <Configuracoes />}

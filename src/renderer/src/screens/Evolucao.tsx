@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { ResumoEvolucao } from '../../../shared/api'
+import type { CriterioMatriz, EixoDaMatriz, EstadoCriterio, ResumoEvolucao } from '../../../shared/api'
+import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
-import { quando } from '../dados'
+import { mensagemDeErro, quando } from '../dados'
 
 /** Níveis da oficina: um jeito de ver o caminho, não um título de cargo. */
 const NIVEIS = [
@@ -42,8 +43,78 @@ function Habito({ nome, descricao, valor, total }: HabitoProps): React.JSX.Eleme
   )
 }
 
-export function Evolucao(): React.JSX.Element {
+const ESTADO: Record<EstadoCriterio, string> = {
+  atingido: 'atingido',
+  caminho: 'no caminho',
+  'sem-dados': 'poucos dados'
+}
+
+const medida = (c: CriterioMatriz): string =>
+  c.unidade === '%' ? `${c.valor}% · meta ${c.meta}%` : `${c.valor} de ${c.meta} ${c.unidade}`
+
+interface EixoProps {
+  eixo: EixoDaMatriz
+  onVerCard: (cardId: string) => void
+}
+
+function Eixo({ eixo, onVerCard }: EixoProps): React.JSX.Element {
+  const atingidos = eixo.criterios.filter((c) => c.estado === 'atingido').length
+  return (
+    <article className="painel matriz-eixo">
+      <header className="painel-cabecalho">
+        <h3>{eixo.nome}</h3>
+        <span className="numero">
+          {atingidos} de {eixo.criterios.length}
+        </span>
+      </header>
+      <p className="matriz-descricao">{eixo.descricao}</p>
+      <ul className="matriz-criterios">
+        {eixo.criterios.map((c) => {
+          const fracao = c.estado === 'sem-dados' ? 0 : Math.min(1, c.valor / c.meta)
+          return (
+            <li key={c.id} data-estado={c.estado}>
+              <div className="matriz-criterio-topo">
+                <strong>{c.texto}</strong>
+                <span className="chip matriz-estado">{ESTADO[c.estado]}</span>
+              </div>
+              <div className="medidor" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fracao * 100)} aria-label={c.texto}>
+                <span style={{ transform: `scaleX(${fracao})` }} />
+              </div>
+              <small>
+                <span className="numero">{medida(c)}</span> · {c.como}
+              </small>
+              {c.evidencias.length > 0 && (
+                <div className="matriz-cards" aria-label="Cards que contam a favor">
+                  {c.evidencias.map((id) => (
+                    <button key={id} type="button" className="chip chip-botao" onClick={() => onVerCard(id)}>
+                      {id}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </article>
+  )
+}
+
+interface EvolucaoProps {
+  onVerCard: (cardId: string) => void
+}
+
+export function Evolucao({ onVerCard }: EvolucaoProps): React.JSX.Element {
   const [resumo, setResumo] = useState<ResumoEvolucao | null>(null)
+  const [exportado, setExportado] = useState<{ ok: boolean; texto: string } | null>(null)
+
+  const exportar = (): void => {
+    setExportado(null)
+    window.bigorna.evolucao
+      .exportar()
+      .then((caminho) => caminho && setExportado({ ok: true, texto: `Salvo em ${caminho}` }))
+      .catch((e: unknown) => setExportado({ ok: false, texto: mensagemDeErro(e) }))
+  }
 
   useEffect(() => {
     let vivo = true
@@ -130,6 +201,29 @@ export function Evolucao(): React.JSX.Element {
             <Habito nome="Acompanhamento" descricao="cards com progresso registrado" valor={conta('comProgresso')} total={total} />
           </ul>
         </article>
+      </div>
+
+      <div className="matriz-cabecalho">
+        <div>
+          <h3 className="secao-titulo">Matriz júnior → pleno</h3>
+          <p className="matriz-descricao">
+            Critérios observáveis, medidos nos seus cards forjados. As metas são um ponto de partida para a conversa com quem te
+            acompanha, não uma régua de cargo.
+          </p>
+        </div>
+        <button type="button" className="botao" onClick={exportar}>
+          <Icon nome="diario" tamanho={14} /> Exportar evidências
+        </button>
+      </div>
+      {exportado && (
+        <p className={exportado.ok ? 'dica' : 'aviso'} role="status">
+          {exportado.texto}
+        </p>
+      )}
+      <div className="matriz">
+        {resumo.matriz.map((eixo) => (
+          <Eixo key={eixo.id} eixo={eixo} onVerCard={onVerCard} />
+        ))}
       </div>
 
       <h3 className="secao-titulo">Evidências</h3>

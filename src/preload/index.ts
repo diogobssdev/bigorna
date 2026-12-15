@@ -64,7 +64,8 @@ const api: BigornaApi = {
     }
   },
   evolucao: {
-    resumo: () => ipcRenderer.invoke(IPC.evolucaoResumo)
+    resumo: () => ipcRenderer.invoke(IPC.evolucaoResumo),
+    exportar: () => ipcRenderer.invoke(IPC.evolucaoExportar)
   },
   contexto: {
     ler: (projetoId) => ipcRenderer.invoke(IPC.contextoLer, projetoId),

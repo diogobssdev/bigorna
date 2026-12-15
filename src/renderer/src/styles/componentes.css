@@ -2409,3 +2409,106 @@ h4 .contador {
   flex-direction: column;
   gap: var(--espaco-1);
 }
+
+/* ───────────── matriz júnior → pleno ───────────── */
+
+.matriz-cabecalho {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+}
+
+.matriz-descricao {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.matriz {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-4);
+  margin-bottom: var(--espaco-6);
+}
+
+.matriz-eixo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.matriz-criterios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.matriz-criterios li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  font-size: var(--texto-pequeno);
+}
+
+.matriz-criterios small {
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.matriz-criterio-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+}
+
+.matriz-criterios li[data-estado='atingido'] .matriz-estado {
+  border-color: var(--cor-sucesso);
+  color: var(--cor-sucesso);
+}
+
+.matriz-criterios li[data-estado='caminho'] .matriz-estado {
+  border-color: var(--cor-brasa);
+  color: var(--cor-brasa);
+}
+
+.matriz-criterios li[data-estado='atingido'] .medidor span {
+  background: var(--cor-sucesso);
+}
+
+.matriz-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+}
+
+@media (max-width: 1100px) {
+  .matriz {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Em coluna, o flex: 1 do medidor vira altura zero. */
+.matriz-criterios .medidor {
+  flex: none;
+}
+
+.avisos-automacao-mais {
+  align-self: flex-end;
+  padding: 2px var(--espaco-2);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-elevada);
+  box-shadow: var(--sombra-1);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-mini);
+}
+
+.matriz-cabecalho .botao {
+  flex: none;
+  white-space: nowrap;
+}

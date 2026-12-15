@@ -10,7 +10,9 @@ import { Icon } from './Icon'
 export function AvisosAutomacao(): React.JSX.Element | null {
   const { disparos, automacoes } = useAutomacoes()
   const [erro, setErro] = useState<string | null>(null)
-  const pendentes = disparos.filter((d) => d.estado === 'pendente').slice(0, 3)
+  // Um aviso por vez, o mais antigo primeiro: vários empilhados cobririam a tela.
+  const esperando = disparos.filter((d) => d.estado === 'pendente').reverse()
+  const pendentes = esperando.slice(0, 1)
   if (pendentes.length === 0) return null
 
   const responder = (acao: Promise<void>): void => {
@@ -49,6 +51,11 @@ export function AvisosAutomacao(): React.JSX.Element | null {
           </div>
         )
       })}
+      {esperando.length > 1 && (
+        <span className="avisos-automacao-mais">
+          mais {esperando.length - 1} esperando · veja em Automações
+        </span>
+      )}
     </div>,
     document.body
   )

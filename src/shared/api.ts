@@ -427,7 +427,37 @@ export interface Evidencia {
   comProgresso: boolean
 }
 
+/**
+ * Matriz júnior → pleno: cada critério é algo observável nos seus cards,
+ * medido sobre os cards forjados. "sem-dados" quando a amostra é pequena
+ * demais para dizer qualquer coisa.
+ */
+export type EixoMatriz = 'tecnica' | 'autonomia' | 'qualidade' | 'colaboracao'
+export type EstadoCriterio = 'atingido' | 'caminho' | 'sem-dados'
+
+export interface CriterioMatriz {
+  id: string
+  /** O comportamento observável, como uma frase sobre você. */
+  texto: string
+  /** Como a Bigorna mede, para você conferir. */
+  como: string
+  valor: number
+  meta: number
+  unidade: '%' | 'cards' | 'stacks' | 'semanas'
+  estado: EstadoCriterio
+  /** Cards que contam a favor (os mais recentes primeiro, no máximo 8). */
+  evidencias: string[]
+}
+
+export interface EixoDaMatriz {
+  id: EixoMatriz
+  nome: string
+  descricao: string
+  criterios: CriterioMatriz[]
+}
+
 export interface ResumoEvolucao {
+  matriz: EixoDaMatriz[]
   xpTotal: number
   porStack: { stack: string; xp: number; cards: number }[]
   /** Cards forjados por semana, da mais antiga (8 semanas atrás) até esta. */
@@ -437,6 +467,11 @@ export interface ResumoEvolucao {
 
 export interface EvolucaoApi {
   resumo: () => Promise<ResumoEvolucao>
+  /**
+   * Salva a matriz e as evidências em Markdown, num arquivo escolhido no
+   * seletor do Windows. O texto é montado no main. Devolve o caminho, ou null se cancelado.
+   */
+  exportar: () => Promise<string | null>
 }
 
 /* ───────────────────────── Terminal ───────────────────────── */
@@ -545,6 +580,7 @@ export const IPC = {
   projetosConfigurar: 'projetos:configurar',
   iaListar: 'ia:listar',
   evolucaoResumo: 'evolucao:resumo',
+  evolucaoExportar: 'evolucao:exportar',
   contextoLer: 'contexto:ler',
   contextoSalvar: 'contexto:salvar',
   // main → renderer

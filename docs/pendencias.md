@@ -1,6 +1,6 @@
 # Pendências
 
-O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 a 5 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
+O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 a 6 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
 
 ## Pacote 1 (15/12/2026), em revisão
 
@@ -42,6 +42,12 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Rodar o revisor mentor de verdade por uma regra.** O pedido chega certo ao `claude` (testado com um executável falso); a revisão de um diff real não.
 - [ ] **Agente no worktree**: com worktree ligado, o agente precisa estar commitado. A regra avisa no registro quando não está.
 - [ ] **Mais gatilhos** (subtarefa concluída, horário, card parado) e ações (mover card, avisar no Teams) ficam para depois.
+
+## Pacote 6 (15/12/2026), em revisão
+
+- [x] **Matriz júnior → pleno** na Evolução: técnica, autonomia, qualidade e colaboração, três critérios observáveis por eixo, cada um com meta, estado (atingido, no caminho, poucos dados) e os cards que contam a favor. Exporta matriz e evidências em Markdown pelo seletor do Windows (CARD-20).
+- [ ] **Revisar as metas.** Os números (por exemplo, 80% dos cards com critérios, 3 cards G) são um ponto de partida; vale calibrar com quem te acompanha.
+- [ ] **Checagens dependem dos hooks**: "roda testes ou checagens" só enxerga comandos que o Claude Code rodou pelos hooks; o que você roda à mão no terminal não conta.
 
 ## Para você decidir ou fazer
 

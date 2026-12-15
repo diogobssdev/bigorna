@@ -1,4 +1,6 @@
-import { BrowserWindow, dialog, ipcMain, webContents } from 'electron'
+import { BrowserWindow, app, dialog, ipcMain, webContents } from 'electron'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
   IPC,
   type Card,
@@ -28,7 +30,7 @@ import {
 } from './automacoes'
 import { lerContexto, salvarContexto } from './contexto'
 import { diaDeTrabalho } from './diario'
-import { resumoEvolucao } from './evolucao'
+import { evolucaoEmMarkdown, resumoEvolucao } from './evolucao'
 import { listarSessoes, mudancasIa } from './ia'
 import {
   ErroKanban,
@@ -165,6 +167,20 @@ export function registrarIpcKanban(): void {
 
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
   handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())
+  ipcMain.handle(IPC.evolucaoExportar, async (event): Promise<string | null> => {
+    assertTrustedSender(event)
+    // O destino vem do seletor e o conteúdo é montado aqui: o renderer não escreve arquivo.
+    const janela = BrowserWindow.fromWebContents(event.sender)
+    const opcoes = {
+      title: 'Salvar evidências',
+      defaultPath: join(app.getPath('documents'), `evolucao-${new Date().toISOString().slice(0, 10)}.md`),
+      filters: [{ name: 'Markdown', extensions: ['md'] }]
+    }
+    const escolha = janela ? await dialog.showSaveDialog(janela, opcoes) : await dialog.showSaveDialog(opcoes)
+    if (escolha.canceled || !escolha.filePath) return null
+    await writeFile(escolha.filePath, evolucaoEmMarkdown(resumoEvolucao()), 'utf8')
+    return escolha.filePath
+  })
   handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
   handle(IPC.contextoSalvar, (projetoId, caminho, conteudo): void => salvarContexto(projetoId, caminho, conteudo))
 
