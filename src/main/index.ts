@@ -1,5 +1,6 @@
+import { release } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, session, shell } from 'electron'
 import { IPC, type AppInfo, type ServidorLocalInfo } from '../shared/api'
 import { abrirBanco, fecharBanco } from './banco'
 import { registrarIpcKanban } from './ipc'
@@ -53,6 +54,13 @@ function createWindow(): BrowserWindow {
   return win
 }
 
+/** Mica só existe no Windows 11 (build 22000 em diante). */
+function suportaMica(): boolean {
+  if (process.platform !== 'win32') return false
+  const build = Number(release().split('.')[2])
+  return Number.isFinite(build) && build >= 22000
+}
+
 function registerIpc(): void {
   ipcMain.handle(IPC.appInfo, (event): AppInfo => {
     assertTrustedSender(event)
@@ -62,6 +70,19 @@ function registerIpc(): void {
     assertTrustedSender(event)
     const local = conexaoLocal()
     return { ativo: Boolean(local), endereco: local ? new URL(local.url).host : null }
+  })
+  ipcMain.handle(IPC.aparencia, (event, aparencia: unknown): { mica: boolean } => {
+    assertTrustedSender(event)
+    const a = (typeof aparencia === 'object' && aparencia !== null ? aparencia : {}) as Record<string, unknown>
+    const claro = a.tema === 'claro'
+    nativeTheme.themeSource = claro ? 'light' : 'dark'
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return { mica: false }
+    const mica = a.mica === true && suportaMica()
+    win.setBackgroundMaterial(mica ? 'mica' : 'none')
+    // Com Mica o fundo da janela fica transparente; sem ela, a cor do tema evita clarão ao redimensionar.
+    win.setBackgroundColor(mica ? '#00000000' : claro ? '#F6F2EC' : '#1A1714')
+    return { mica }
   })
   registrarTerminal()
   registrarIpcKanban()

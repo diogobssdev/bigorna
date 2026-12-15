@@ -8,7 +8,13 @@ import { useEffect, useState } from 'react'
 export const FONTES_TERMINAL = ['JetBrains Mono', 'Cascadia Code', 'Consolas'] as const
 export type FonteTerminal = (typeof FONTES_TERMINAL)[number]
 
+export const TEMAS = ['escuro', 'claro', 'sistema'] as const
+export type Tema = (typeof TEMAS)[number]
+
 export interface Preferencias {
+  tema: Tema
+  /** Material Mica do Windows 11 atrás da barra lateral. */
+  mica: boolean
   /** Faíscas ao forjar um card. O prefers-reduced-motion do Windows desliga de qualquer jeito. */
   faiscas: boolean
   fonteTerminal: FonteTerminal
@@ -26,6 +32,8 @@ export const LIMITES_PREFERENCIAS = {
 } as const
 
 const PADRAO: Preferencias = {
+  tema: 'escuro',
+  mica: false,
   faiscas: true,
   fonteTerminal: 'JetBrains Mono',
   ligaduras: true,
@@ -51,6 +59,8 @@ export function lerPreferencias(): Preferencias {
     // Corrompido: segue com o padrão.
   }
   return {
+    tema: (TEMAS as readonly unknown[]).includes(salvo.tema) ? (salvo.tema as Tema) : PADRAO.tema,
+    mica: typeof salvo.mica === 'boolean' ? salvo.mica : PADRAO.mica,
     faiscas: typeof salvo.faiscas === 'boolean' ? salvo.faiscas : PADRAO.faiscas,
     fonteTerminal: (FONTES_TERMINAL as readonly unknown[]).includes(salvo.fonteTerminal)
       ? (salvo.fonteTerminal as FonteTerminal)
@@ -64,8 +74,51 @@ export function lerPreferencias(): Preferencias {
 
 export function salvarPreferencias(mudanca: Partial<Preferencias>): void {
   localStorage.setItem(CHAVE, JSON.stringify({ ...lerPreferencias(), ...mudanca }))
+  if ('tema' in mudanca || 'mica' in mudanca) aplicarAparencia()
   window.dispatchEvent(new Event(EVENTO))
 }
+
+/* ───────────── tema ───────────── */
+
+export const EVENTO_TEMA = 'bigorna:tema-mudou'
+const escuroNoSistema = window.matchMedia('(prefers-color-scheme: dark)')
+
+export function temaEfetivo(tema: Tema): 'escuro' | 'claro' {
+  if (tema !== 'sistema') return tema
+  return escuroNoSistema.matches ? 'escuro' : 'claro'
+}
+
+let micaAtiva = false
+
+/** Se o main conseguiu ligar a Mica (só no Windows 11). */
+export const micaLigada = (): boolean => micaAtiva
+
+/**
+ * Troca o atributo na hora, antes de qualquer efeito do React, para o
+ * terminal já ler os tokens novos; depois pede ao main a barra de título
+ * e a Mica combinando.
+ */
+export function aplicarAparencia(): void {
+  const { tema, mica } = lerPreferencias()
+  const efetivo = temaEfetivo(tema)
+  const raiz = document.documentElement
+  raiz.dataset.tema = efetivo
+  window.dispatchEvent(new Event(EVENTO_TEMA))
+  void window.bigorna
+    ?.aparencia({ tema: efetivo, mica })
+    .then((r) => {
+      micaAtiva = r.mica
+      if (r.mica) raiz.dataset.mica = ''
+      else delete raiz.dataset.mica
+      window.dispatchEvent(new Event(EVENTO))
+    })
+    .catch(() => undefined)
+}
+
+// Seguir o Windows: quando ele troca de claro para escuro, o app vai junto.
+escuroNoSistema.addEventListener('change', () => {
+  if (lerPreferencias().tema === 'sistema') aplicarAparencia()
+})
 
 export function usePreferencias(): Preferencias {
   const [preferencias, setPreferencias] = useState(lerPreferencias)

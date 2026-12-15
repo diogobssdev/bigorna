@@ -6,11 +6,16 @@ import { mensagemDeErro, useProjetos } from '../dados'
 import {
   FONTES_TERMINAL,
   LIMITES_PREFERENCIAS,
+  TEMAS,
+  micaLigada,
   salvarPreferencias,
   usePreferencias,
   type FonteTerminal,
-  type Preferencias
+  type Preferencias,
+  type Tema
 } from '../preferencias'
+
+const ROTULO_TEMA: Record<Tema, string> = { escuro: 'Escuro', claro: 'Claro', sistema: 'Seguir o Windows' }
 import { MODOS } from '../permissoes'
 
 /** Projetos e preferências. O retrato do que está ligado mora na tela Segurança. */
@@ -105,6 +110,20 @@ export function Configuracoes(): React.JSX.Element {
           <h3>Preferências</h3>
         </header>
         <div className="config-preferencias">
+          <label>
+            <span>Tema</span>
+            <select value={preferencias.tema} onChange={(e) => salvarPreferencias({ tema: e.target.value as Tema })}>
+              {TEMAS.map((tema) => (
+                <option key={tema} value={tema}>
+                  {ROTULO_TEMA[tema]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="config-marcar">
+            <input type="checkbox" checked={preferencias.mica} onChange={(e) => salvarPreferencias({ mica: e.target.checked })} />
+            <span>Material Mica</span>
+          </label>
           <label className="config-marcar">
             <input
               type="checkbox"
@@ -147,6 +166,7 @@ export function Configuracoes(): React.JSX.Element {
           <CampoNumero rotulo="Pausa (min)" campo="pausaMin" passo={1} valor={preferencias.pausaMin} />
         </div>
         <p className="dica">
+          {preferencias.mica && !micaLigada() && 'A Mica só existe no Windows 11; aqui ela fica desligada. '}
           Fonte que não estiver instalada cai na JetBrains Mono. As durações valem no próximo modo foco (Ctrl+Shift+F).
         </p>
       </article>

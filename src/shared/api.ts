@@ -373,8 +373,15 @@ export interface ServidorLocalInfo {
   endereco: string | null
 }
 
+export interface Aparencia {
+  tema: 'escuro' | 'claro'
+  mica: boolean
+}
+
 export interface BigornaApi {
   getAppInfo: () => Promise<AppInfo>
+  /** Barra de título no tema e Mica ligada ou não. Devolve se a Mica pegou (Windows 11). */
+  aparencia: (aparencia: Aparencia) => Promise<{ mica: boolean }>
   servidorLocal: () => Promise<ServidorLocalInfo>
   terminal: TerminalApi
   kanban: KanbanApi
@@ -389,6 +396,7 @@ export interface BigornaApi {
 export const IPC = {
   appInfo: 'app:info',
   servidorLocal: 'app:servidor-local',
+  aparencia: 'app:aparencia',
   terminalAbrir: 'terminal:abrir',
   terminalEscrever: 'terminal:escrever',
   terminalRedimensionar: 'terminal:redimensionar',

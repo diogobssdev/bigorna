@@ -91,6 +91,58 @@
   --deslocamento-entrada: 6px;
 }
 
+/*
+ * Tema claro: papel quente e brasa queimada. Todos os pares de texto passam
+ * AA (4,5:1), conferidos ao criar. A brasa clara do plano (#C26A00) dá só
+ * 3,5:1 como texto, por isso a brasa aqui é #A65400. "Brasa clara", que no
+ * escuro é o hover mais aceso, aqui é o hover mais intenso (mais escuro).
+ */
+:root[data-tema='claro'] {
+  color-scheme: light;
+
+  --cor-fundo: #f6f2ec;
+  --cor-superficie: #fffcf8;
+  --cor-superficie-elevada: #ffffff;
+  --cor-superficie-hover: #efe8df;
+  --cor-terminal: #fbf8f4;
+  --cor-borda: #d6cbbe;
+  --cor-borda-suave: #e6ddd2;
+  --cor-texto: #2a241e;
+  --cor-texto-secundario: #574d43;
+  --cor-texto-apagado: #6e6358;
+  --cor-brasa: #a65400;
+  --cor-brasa-clara: #8a4500;
+  --cor-brasa-brilho: rgb(166 84 0 / 16%);
+  --cor-brasa-tenue: rgb(166 84 0 / 7%);
+  --cor-sobre-brasa: #ffffff;
+  --cor-sucesso: #2e7031;
+  --cor-atencao: #a8470c;
+  --cor-erro: #b42a22;
+  --cor-info: #2d5b96;
+
+  --ansi-preto: #3b332c;
+  --ansi-vermelho: #b3261e;
+  --ansi-verde: #2e7031;
+  --ansi-amarelo: #875600;
+  --ansi-azul: #2d5b96;
+  --ansi-magenta: #8a3a8a;
+  --ansi-ciano: #1c6f66;
+  --ansi-branco: #6e6358;
+  --ansi-preto-claro: #574d43;
+  --ansi-vermelho-claro: #c0392b;
+  --ansi-verde-claro: #2e7031;
+  --ansi-amarelo-claro: #875600;
+  --ansi-azul-claro: #2d5b96;
+  --ansi-magenta-claro: #8a3a8a;
+  --ansi-ciano-claro: #1c6f66;
+  --ansi-branco-claro: #2a241e;
+  --terminal-selecao: rgb(166 84 0 / 22%);
+
+  --sombra-1: 0 1px 2px rgb(60 40 20 / 10%);
+  --sombra-2: 0 4px 12px rgb(60 40 20 / 10%), 0 1px 2px rgb(60 40 20 / 8%);
+  --sombra-3: 0 12px 32px rgb(60 40 20 / 16%), 0 2px 6px rgb(60 40 20 / 10%);
+}
+
 /* Quem pede menos animação no Windows recebe a interface parada. */
 @media (prefers-reduced-motion: reduce) {
   :root {

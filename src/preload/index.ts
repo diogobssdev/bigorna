@@ -13,6 +13,7 @@ function ouvir(canal: string, ouvinte: () => void): Desinscrever {
 const api: BigornaApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC.appInfo),
   servidorLocal: () => ipcRenderer.invoke(IPC.servidorLocal),
+  aparencia: (aparencia) => ipcRenderer.invoke(IPC.aparencia, aparencia),
   terminal: {
     abrir: (tamanho, cardId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId),
     escrever: (id, dados) => ipcRenderer.send(IPC.terminalEscrever, id, dados),

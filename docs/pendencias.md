@@ -22,6 +22,10 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 ## Pacote 3 (15/12/2026), em revisão
 
 - [x] **Gerenciador de MCPs** na aba MCPs do Contexto da IA: lista os servidores do `.mcp.json` com estado (ligado, desligado, pergunta ao abrir), liga e desliga pelo `.claude/settings.local.json`, adiciona e remove servidores, sempre com prévia do diff. Servidores de usuário e locais aparecem só para leitura (CARD-13).
+- [x] **Tema claro e Mica** em Configurações → Preferências: Escuro, Claro ou Seguir o Windows, e Material Mica (só Windows 11). O terminal troca de paleta na hora. Todos os pares de texto do tema claro passam AA (4,5:1); a brasa do plano (#C26A00) dava 3,5:1 como texto, então a brasa clara é #A65400 (CARD-17).
+- [ ] **Ver a Mica com os próprios olhos.** O main confirma que ela ligou e a interface fica transparente onde deve, mas o teste automático não fotografa o material do Windows.
+- [ ] **Claude Code no tema claro**: ele tem o próprio tema. Com a Bigorna clara, use `/theme` no Claude Code e escolha um tema claro.
+- [ ] **Texto apagado do tema escuro** (#7D7268) dá 3,5 a 3,8:1 sobre o fundo, abaixo do AA para texto pequeno. Não mexi porque muda o visual que você aprovou; clarear para algo como #968A7E resolveria.
 - [ ] **Ver o liga e desliga num Claude Code de verdade.** O formato segue a documentação de settings (`enabledMcpjsonServers` e `disabledMcpjsonServers`), mas não houve uma sessão real conferindo.
 
 ## Para você decidir ou fazer
@@ -36,7 +40,6 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Hook `SessionStart` não chega por HTTP** no Claude Code 2.1.346. Contornado: a status line roda no início da sessão e marca o status como "esperando".
 - [ ] **Perfis de conta** com `CLAUDE_CONFIG_DIR` (conta pessoal e da empresa). A passagem de contexto, que é a base disso, já existe.
 - [ ] **Estatística de blocos do modo foco por dia** na Home.
-- [ ] **Tema claro e material Mica do Windows 11.**
 - [x] **Ligaduras no terminal**: o renderizador DOM do xterm já deixa o Chromium desenhar as ligaduras; ficou só o liga e desliga com prévia. O `@xterm/addon-ligatures` não entrou: ele lê arquivos de fonte do sistema, o que o renderer em sandbox não pode. Se um dia o terminal usar o renderizador WebGL, as ligaduras precisam ser revistas.
 - [ ] **Prévia embutida** de app web (`WebContentsView`) ao lado do terminal: exige afrouxar a regra de conteúdo remoto com uma janela separada, então precisa de desenho de segurança antes.
 

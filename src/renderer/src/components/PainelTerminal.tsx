@@ -4,7 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { EstadoIa, UsoIa } from '../../../shared/api'
 import { ROTULO_IA, resumoUso } from '../dados'
-import { familiaTerminal, lerPreferencias, usePreferencias } from '../preferencias'
+import { EVENTO_TEMA, familiaTerminal, lerPreferencias, usePreferencias } from '../preferencias'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
 
@@ -201,6 +201,15 @@ export function PainelTerminal({
   useEffect(() => {
     if (ativo && estado === 'vivo') termRef.current?.focus()
   }, [ativo, estado])
+
+  // Tema novo vale na hora: o xterm não lê var(--...), então a paleta é relida dos tokens.
+  useEffect(() => {
+    const trocar = (): void => {
+      if (termRef.current) termRef.current.options.theme = temaDosTokens()
+    }
+    window.addEventListener(EVENTO_TEMA, trocar)
+    return () => window.removeEventListener(EVENTO_TEMA, trocar)
+  }, [])
 
   // Fonte nova vale na hora, sem reabrir o shell: o xterm remede as células e o fit recalcula colunas.
   useEffect(() => {

@@ -667,3 +667,22 @@ kbd {
     transform: none;
   }
 }
+
+/*
+ * Mica do Windows 11: a janela fica transparente e o material aparece na
+ * barra lateral e, bem de leve, atrás do conteúdo. Painéis e terminal
+ * continuam sólidos para o texto não perder contraste.
+ */
+html[data-mica] body {
+  background: transparent;
+}
+
+html[data-mica] .sidebar {
+  background: transparent;
+}
+
+html[data-mica] .conteudo {
+  background:
+    radial-gradient(1200px 500px at 100% -10%, var(--cor-brasa-tenue), transparent 60%),
+    color-mix(in srgb, var(--cor-fundo) 82%, transparent);
+}
