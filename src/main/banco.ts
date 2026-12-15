@@ -58,6 +58,12 @@ const MIGRACOES: string[] = [
   // Passagem: o resumo que deixa outra sessão (ou outra conta) continuar o card.
   `
   ALTER TABLE cards ADD COLUMN passagem TEXT NOT NULL DEFAULT '';
+  `,
+  // Por projeto: com que permissão o Claude Code abre e se cada card ganha um worktree.
+  `
+  ALTER TABLE projetos ADD COLUMN modo_permissao TEXT NOT NULL DEFAULT 'default';
+  ALTER TABLE projetos ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE cards ADD COLUMN worktree TEXT;
   `
 ]
 

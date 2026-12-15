@@ -3,11 +3,12 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
-import { IPC, LIMITES_TERMINAL, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
+import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
 import { esquecerTerminalIa, registrarTerminalIa } from './ia'
-import { idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
+import { ErroKanban, idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
 import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
+import { garantirWorktree } from './worktree'
 
 interface Sessao {
   pty: IPty
@@ -101,10 +102,11 @@ function comandoClaude(sessao: Sessao): string {
   if (!local) return 'claude\r'
   const partes = [
     'claude',
-    // Fase 1 do plano: a sessão aberta pela Bigorna sempre pede antes de editar
-    // arquivos e rodar comandos, mesmo que o padrão do usuário seja outro.
+    // Sempre explícito, para nunca herdar um modo automático do usuário. O
+    // padrão pede antes de editar e rodar comando; o projeto pode escolher
+    // outro modo da lista fechada, e só cards dele usam.
     '--permission-mode',
-    'default',
+    modoDaSessao(sessao),
     '--mcp-config',
     citar(local.arquivoMcp, sessao.shell.tipo),
     '--settings',
@@ -114,6 +116,11 @@ function comandoClaude(sessao: Sessao): string {
   // texto escrito no card chega ao shell como comando.
   if (sessao.cardId) partes.push(citar(promptDoCard(sessao.cardId), sessao.shell.tipo))
   return `${partes.join(' ')}\r`
+}
+
+function modoDaSessao(sessao: Sessao): string {
+  const modo = sessao.cardId ? projetoDoCard(sessao.cardId)?.modoPermissao : undefined
+  return modo && (MODOS_PERMISSAO as readonly string[]).includes(modo) ? modo : 'default'
 }
 
 function promptDoCard(cardId: string): string {
@@ -202,16 +209,24 @@ function observarJanela(janela: WebContents): void {
   })
 }
 
-/** Pasta do projeto do card, se ela ainda existir; senão a pasta do usuário. */
-function pastaDoCard(cardId: string | null): string {
-  if (cardId) {
-    const projeto = projetoDoCard(cardId)
-    if (projeto && existsSync(projeto.pasta)) return projeto.pasta
+/**
+ * Worktree do card (criado agora, se o projeto usa), senão a pasta do projeto,
+ * senão a do usuário. Falha no git não impede o terminal: fica registrada no card.
+ */
+async function pastaDoCard(cardId: string | null): Promise<string> {
+  if (!cardId) return homedir()
+  try {
+    const worktree = await garantirWorktree(cardId)
+    if (worktree) return worktree
+  } catch (erro) {
+    const motivo = erro instanceof ErroKanban ? erro.message : 'erro inesperado'
+    registrarEventoExterno(cardId, 'sessao', 'sistema', `Não consegui preparar o worktree (${motivo}). Abri na pasta do projeto.`)
   }
-  return homedir()
+  const projeto = projetoDoCard(cardId)
+  return projeto && existsSync(projeto.pasta) ? projeto.pasta : homedir()
 }
 
-function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | null): SessaoTerminal {
+function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | null, pasta: string): SessaoTerminal {
   const abertas = [...sessoes.values()].filter((s) => s.dono === janela.id).length
   if (abertas >= LIMITES_TERMINAL.sessoesPorJanela) {
     throw new Error('Limite de terminais abertos nesta janela')
@@ -219,7 +234,6 @@ function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | n
 
   const id = proximoId++
   const shell = escolherShell()
-  const pasta = pastaDoCard(cardId)
   const pty = spawn(shell.arquivo, shell.args, {
     name: 'xterm-256color',
     cols: tamanho.cols,
@@ -250,7 +264,7 @@ function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | n
 }
 
 export function registrarTerminal(): void {
-  ipcMain.handle(IPC.terminalAbrir, (event, tamanho: unknown, cardId: unknown): SessaoTerminal => {
+  ipcMain.handle(IPC.terminalAbrir, async (event, tamanho: unknown, cardId: unknown): Promise<SessaoTerminal> => {
     assertTrustedSender(event)
     const valido = lerTamanho(tamanho)
     if (!valido) throw new Error('Tamanho de terminal inválido')
@@ -259,7 +273,8 @@ export function registrarTerminal(): void {
       card = idCard(cardId)
       if (!lerCard(card)) throw new Error('Card não encontrado')
     }
-    return abrir(event.sender, valido, card)
+    const pasta = await pastaDoCard(card)
+    return abrir(event.sender, valido, card, pasta)
   })
 
   ipcMain.on(IPC.terminalEscrever, (event, id: unknown, dados: unknown) => {

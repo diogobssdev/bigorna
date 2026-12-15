@@ -3,13 +3,16 @@ import { basename } from 'node:path'
 import {
   COLUNAS,
   LIMITES_CARD,
+  MODOS_PERMISSAO,
   TAMANHOS,
+  type ConfigProjeto,
   type Autor,
   type Card,
   type CardDetalhe,
   type Coluna,
   type EdicaoCard,
   type EventoCard,
+  type ModoPermissao,
   type NovoCard,
   type Projeto,
   type Subtarefa,
@@ -92,6 +95,7 @@ interface LinhaCard {
   stack: string
   tamanho: string
   projeto_id: string | null
+  worktree: string | null
   ordem: number
   criado_em: string
   atualizado_em: string
@@ -116,6 +120,7 @@ function paraCard(linha: LinhaCard): Card {
     stack: pilha,
     tamanho: linha.tamanho as Tamanho,
     projetoId: linha.projeto_id,
+    worktree: linha.worktree,
     ordem: linha.ordem,
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
@@ -352,28 +357,76 @@ export function excluirCard(id: string): void {
 
 /* ───────────── projetos ───────────── */
 
+interface LinhaProjeto {
+  id: string
+  nome: string
+  pasta: string
+  modo_permissao: string
+  worktree: number
+}
+
+function paraProjeto(linha: LinhaProjeto): Projeto {
+  return {
+    id: linha.id,
+    nome: linha.nome,
+    pasta: linha.pasta,
+    // Valor estranho no banco volta ao modo mais seguro, nunca a um mais solto.
+    modoPermissao: (MODOS_PERMISSAO as readonly string[]).includes(linha.modo_permissao)
+      ? (linha.modo_permissao as ModoPermissao)
+      : 'default',
+    worktree: linha.worktree === 1
+  }
+}
+
+const COLUNAS_PROJETO = 'p.id, p.nome, p.pasta, p.modo_permissao, p.worktree'
+
 export function listarProjetos(): Projeto[] {
-  return banco().prepare('SELECT id, nome, pasta FROM projetos ORDER BY nome').all() as unknown as Projeto[]
+  const linhas = banco().prepare(`SELECT ${COLUNAS_PROJETO} FROM projetos p ORDER BY p.nome`).all()
+  return (linhas as unknown as LinhaProjeto[]).map(paraProjeto)
+}
+
+function projetoPorId(id: string): Projeto | null {
+  const linha = banco().prepare(`SELECT ${COLUNAS_PROJETO} FROM projetos p WHERE p.id = ?`).get(id)
+  return linha ? paraProjeto(linha as unknown as LinhaProjeto) : null
 }
 
 export function projetoDoCard(cardId: string): Projeto | null {
   const linha = banco()
-    .prepare('SELECT p.id, p.nome, p.pasta FROM cards c JOIN projetos p ON p.id = c.projeto_id WHERE c.id = ?')
-    .get(cardId) as Projeto | undefined
-  return linha ?? null
+    .prepare(`SELECT ${COLUNAS_PROJETO} FROM cards c JOIN projetos p ON p.id = c.projeto_id WHERE c.id = ?`)
+    .get(cardId)
+  return linha ? paraProjeto(linha as unknown as LinhaProjeto) : null
 }
 
 export function adicionarProjeto(pasta: string): Projeto {
-  const existente = banco().prepare('SELECT id, nome, pasta FROM projetos WHERE pasta = ?').get(pasta) as
-    | Projeto
-    | undefined
-  if (existente) return existente
-  const projeto: Projeto = { id: `p${Date.now().toString(36)}`, nome: basename(pasta) || pasta, pasta }
+  const existente = banco().prepare('SELECT id FROM projetos WHERE pasta = ?').get(pasta) as { id: string } | undefined
+  if (existente) return projetoPorId(existente.id) as Projeto
+  const id = `p${Date.now().toString(36)}`
   banco()
     .prepare('INSERT INTO projetos (id, nome, pasta, criado_em) VALUES (?, ?, ?, ?)')
-    .run(projeto.id, projeto.nome, projeto.pasta, agora())
+    .run(id, basename(pasta) || pasta, pasta, agora())
   avisarProjetos()
-  return projeto
+  return projetoPorId(id) as Projeto
+}
+
+export function configurarProjeto(id: unknown, config: ConfigProjeto): Projeto {
+  if (typeof id !== 'string') throw new ErroKanban('Projeto inválido')
+  const atual = projetoPorId(id)
+  if (!atual) throw new ErroKanban('Projeto não encontrado')
+  const modo = config.modoPermissao ?? atual.modoPermissao
+  if (!(MODOS_PERMISSAO as readonly string[]).includes(modo)) throw new ErroKanban('Modo de permissão inválido')
+  const worktree = config.worktree ?? atual.worktree
+  if (typeof worktree !== 'boolean') throw new ErroKanban('Valor inválido')
+  banco()
+    .prepare('UPDATE projetos SET modo_permissao = ?, worktree = ? WHERE id = ?')
+    .run(modo, worktree ? 1 : 0, id)
+  avisarProjetos()
+  return projetoPorId(id) as Projeto
+}
+
+/** Guarda (ou limpa) a pasta do worktree do card. Quem cria e remove é o worktree.ts. */
+export function definirWorktree(cardId: string, pasta: string | null): void {
+  banco().prepare('UPDATE cards SET worktree = ? WHERE id = ?').run(pasta, cardId)
+  avisarCards()
 }
 
 export function removerProjeto(id: unknown): void {

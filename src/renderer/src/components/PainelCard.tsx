@@ -163,6 +163,21 @@ function ConteudoCard({ detalhe, onFechar, onComecar, onForjado }: ConteudoCardP
         </label>
       </div>
 
+      {card.worktree && (
+        <div className="painel-card-worktree">
+          <Icon nome="pasta" tamanho={14} />
+          <code title={card.worktree}>{card.worktree}</code>
+          <button
+            type="button"
+            className="botao"
+            onClick={() => tentar(kanban.removerWorktree(card.id))}
+            title="Remove a pasta do worktree. Com mudança não commitada, o git recusa. A branch continua."
+          >
+            Remover worktree
+          </button>
+        </div>
+      )}
+
       <div className="painel-card-acoes">
         <button type="button" className="botao botao-brasa botao-grande" onClick={() => onComecar(card.id)}>
           <Icon nome="play" tamanho={14} />

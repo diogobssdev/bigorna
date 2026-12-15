@@ -32,6 +32,8 @@ export interface Card {
   stack: string[]
   tamanho: Tamanho
   projetoId: string | null
+  /** Pasta do git worktree do card, quando o projeto usa um por card. */
+  worktree: string | null
   ordem: number
   criadoEm: string
   atualizadoEm: string
@@ -117,17 +119,36 @@ export interface KanbanApi {
   marcarSubtarefa: (subtarefaId: number, feita: boolean) => Promise<void>
   removerSubtarefa: (subtarefaId: number) => Promise<void>
   excluir: (id: string) => Promise<void>
+  /** Tira o worktree do card. O git recusa se houver mudança não commitada; a branch fica. */
+  removerWorktree: (id: string) => Promise<void>
   /** Avisa quando qualquer card muda (pelo app ou pela IA). */
   aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
 /* ───────────────────────── Projetos ───────────────────────── */
 
+/**
+ * Modos de permissão que a Bigorna oferece. De propósito, nenhum que pule
+ * perguntas de comando (bypassPermissions, auto, dontAsk): quem quiser isso
+ * liga no próprio Claude Code, sabendo o que faz.
+ */
+export const MODOS_PERMISSAO = ['default', 'plan', 'acceptEdits'] as const
+export type ModoPermissao = (typeof MODOS_PERMISSAO)[number]
+
 /** Pasta de código onde o Claude Code abre quando o card é deste projeto. */
 export interface Projeto {
   id: string
   nome: string
   pasta: string
+  /** Modo com que o Claude Code abre nos cards deste projeto. */
+  modoPermissao: ModoPermissao
+  /** Se cada card ganha um git worktree próprio ao começar. */
+  worktree: boolean
+}
+
+export interface ConfigProjeto {
+  modoPermissao?: ModoPermissao
+  worktree?: boolean
 }
 
 export interface ProjetosApi {
@@ -135,6 +156,7 @@ export interface ProjetosApi {
   /** O main abre o seletor de pasta do Windows; o renderer nunca manda um caminho. */
   adicionar: () => Promise<Projeto | null>
   remover: (id: string) => Promise<void>
+  configurar: (id: string, config: ConfigProjeto) => Promise<Projeto>
   aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
@@ -288,9 +310,11 @@ export const IPC = {
   kanbanSubtarefaMarcar: 'kanban:subtarefa-marcar',
   kanbanSubtarefaRemover: 'kanban:subtarefa-remover',
   kanbanExcluir: 'kanban:excluir',
+  kanbanRemoverWorktree: 'kanban:remover-worktree',
   projetosListar: 'projetos:listar',
   projetosAdicionar: 'projetos:adicionar',
   projetosRemover: 'projetos:remover',
+  projetosConfigurar: 'projetos:configurar',
   iaListar: 'ia:listar',
   evolucaoResumo: 'evolucao:resumo',
   contextoLer: 'contexto:ler',

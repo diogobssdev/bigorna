@@ -3,6 +3,7 @@ import {
   IPC,
   type Card,
   type CardDetalhe,
+  type ConfigProjeto,
   type ContextoProjeto,
   type EdicaoCard,
   type NovoCard,
@@ -18,6 +19,7 @@ import {
   adicionarProjeto,
   coluna,
   comentarCard,
+  configurarProjeto,
   criarCard,
   criarSubtarefa,
   editarCard,
@@ -33,6 +35,7 @@ import {
   removerSubtarefa
 } from './kanban'
 import { assertTrustedSender } from './security'
+import { removerWorktree } from './worktree'
 
 /** Só copia os campos conhecidos: nada extra que venha do renderer passa adiante. */
 function objeto(valor: unknown): Record<string, unknown> {
@@ -66,6 +69,14 @@ function lerEdicao(valor: unknown): EdicaoCard {
   return edicao
 }
 
+function lerConfigProjeto(valor: unknown): ConfigProjeto {
+  const o = objeto(valor)
+  const config: ConfigProjeto = {}
+  if ('modoPermissao' in o) config.modoPermissao = o.modoPermissao as ConfigProjeto['modoPermissao']
+  if ('worktree' in o) config.worktree = o.worktree as boolean
+  return config
+}
+
 function paraTodas(canal: string, ...args: unknown[]): void {
   for (const wc of webContents.getAllWebContents()) {
     if (!wc.isDestroyed() && wc.getType() === 'window') wc.send(canal, ...args)
@@ -95,6 +106,7 @@ export function registrarIpcKanban(): void {
   handle(IPC.kanbanSubtarefaMarcar, (subtarefaId, feita): void => marcarSubtarefa(subtarefaId, feita, 'voce'))
   handle(IPC.kanbanSubtarefaRemover, (subtarefaId): void => removerSubtarefa(subtarefaId))
   handle(IPC.kanbanExcluir, (id): void => excluirCard(idCard(id)))
+  handle(IPC.kanbanRemoverWorktree, (id): Promise<void> => removerWorktree(idCard(id)))
 
   handle(IPC.projetosListar, (): Projeto[] => listarProjetos())
   ipcMain.handle(IPC.projetosAdicionar, async (event): Promise<Projeto | null> => {
@@ -107,6 +119,7 @@ export function registrarIpcKanban(): void {
     return escolha.canceled || !pasta ? null : adicionarProjeto(pasta)
   })
   handle(IPC.projetosRemover, (id): void => removerProjeto(id))
+  handle(IPC.projetosConfigurar, (id, config): Projeto => configurarProjeto(id, lerConfigProjeto(config)))
 
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
   handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())

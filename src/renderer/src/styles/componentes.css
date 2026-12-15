@@ -1824,3 +1824,52 @@ h4 .contador {
     transform: translateY(var(--deslocamento-entrada));
   }
 }
+
+/* ───────────── projeto: permissão e worktree ───────────── */
+
+.config-projeto-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-4);
+  margin-top: var(--espaco-2);
+}
+
+.config-projeto-opcoes label {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.config-marcar input {
+  accent-color: var(--cor-brasa);
+}
+
+.config-lista .dica {
+  margin-top: var(--espaco-1);
+}
+
+.dica[data-atencao] {
+  color: var(--cor-atencao);
+}
+
+.painel-card-worktree {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto-secundario);
+}
+
+.painel-card-worktree code {
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--texto-pequeno);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
