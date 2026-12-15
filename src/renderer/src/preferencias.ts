@@ -12,6 +12,8 @@ export interface Preferencias {
   /** Faíscas ao forjar um card. O prefers-reduced-motion do Windows desliga de qualquer jeito. */
   faiscas: boolean
   fonteTerminal: FonteTerminal
+  /** O renderizador DOM do xterm deixa o Chromium desenhar ligaduras; aqui só se liga ou desliga. */
+  ligaduras: boolean
   tamanhoTerminal: number
   focoMin: number
   pausaMin: number
@@ -26,6 +28,7 @@ export const LIMITES_PREFERENCIAS = {
 const PADRAO: Preferencias = {
   faiscas: true,
   fonteTerminal: 'JetBrains Mono',
+  ligaduras: true,
   tamanhoTerminal: 13.5,
   focoMin: 25,
   pausaMin: 5
@@ -52,6 +55,7 @@ export function lerPreferencias(): Preferencias {
     fonteTerminal: (FONTES_TERMINAL as readonly unknown[]).includes(salvo.fonteTerminal)
       ? (salvo.fonteTerminal as FonteTerminal)
       : PADRAO.fonteTerminal,
+    ligaduras: typeof salvo.ligaduras === 'boolean' ? salvo.ligaduras : PADRAO.ligaduras,
     tamanhoTerminal: numero(salvo.tamanhoTerminal, LIMITES_PREFERENCIAS.tamanhoTerminal, PADRAO.tamanhoTerminal),
     focoMin: Math.round(numero(salvo.focoMin, LIMITES_PREFERENCIAS.focoMin, PADRAO.focoMin)),
     pausaMin: Math.round(numero(salvo.pausaMin, LIMITES_PREFERENCIAS.pausaMin, PADRAO.pausaMin))

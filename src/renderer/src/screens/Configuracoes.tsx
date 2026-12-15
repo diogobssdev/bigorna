@@ -142,6 +142,17 @@ export function Configuracoes(): React.JSX.Element {
               ))}
             </select>
           </label>
+          <label className="config-marcar">
+            <input
+              type="checkbox"
+              checked={preferencias.ligaduras}
+              onChange={(e) => salvarPreferencias({ ligaduras: e.target.checked })}
+            />
+            <span>Ligaduras</span>
+            <code className="previa-ligaduras" data-sem-ligaduras={!preferencias.ligaduras || undefined} aria-hidden="true">
+              {'=> != === -> <='}
+            </code>
+          </label>
           <CampoNumero
             rotulo="Tamanho (px)"
             campo="tamanhoTerminal"

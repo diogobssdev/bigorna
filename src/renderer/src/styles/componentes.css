@@ -1942,3 +1942,19 @@ h4 .contador {
   outline: none;
   box-shadow: var(--halo-foco);
 }
+
+/* Ligaduras: o Chromium aplica sozinho; desligar exige tirar liga e calt (a JetBrains Mono usa calt). */
+.terminal[data-sem-ligaduras] .xterm-rows,
+.previa-ligaduras[data-sem-ligaduras] {
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
+}
+
+.previa-ligaduras {
+  padding: 2px var(--espaco-2);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-terminal);
+  color: var(--cor-texto);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-pequeno);
+}

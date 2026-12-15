@@ -68,7 +68,7 @@ export function PainelTerminal({
   const areaRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const ajustarRef = useRef<() => void>(() => undefined)
-  const { fonteTerminal, tamanhoTerminal } = usePreferencias()
+  const { fonteTerminal, tamanhoTerminal, ligaduras } = usePreferencias()
   const idRef = useRef<number | undefined>(undefined)
   const [estado, setEstado] = useState<Estado>('abrindo')
   const [shell, setShell] = useState('Terminal')
@@ -235,7 +235,7 @@ export function PainelTerminal({
   }
 
   return (
-    <div className="terminal terminal-vivo">
+    <div className="terminal terminal-vivo" data-sem-ligaduras={!ligaduras || undefined}>
       <div className="terminal-abas">
         <span className="terminal-aba" aria-current="true">
           {/* A brasa acende com os hooks do Claude Code: respira trabalhando, laranja esperando. */}

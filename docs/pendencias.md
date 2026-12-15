@@ -25,7 +25,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Perfis de conta** com `CLAUDE_CONFIG_DIR` (conta pessoal e da empresa). A passagem de contexto, que é a base disso, já existe.
 - [ ] **Estatística de blocos do modo foco por dia** na Home.
 - [ ] **Tema claro e material Mica do Windows 11.**
-- [ ] **Ligaduras no terminal**: precisam da dependência `@xterm/addon-ligatures`, que espera a sua aprovação.
+- [x] **Ligaduras no terminal**: o renderizador DOM do xterm já deixa o Chromium desenhar as ligaduras; ficou só o liga e desliga com prévia. O `@xterm/addon-ligatures` não entrou: ele lê arquivos de fonte do sistema, o que o renderer em sandbox não pode. Se um dia o terminal usar o renderizador WebGL, as ligaduras precisam ser revistas.
 - [ ] **Prévia embutida** de app web (`WebContentsView`) ao lado do terminal: exige afrouxar a regra de conteúdo remoto com uma janela separada, então precisa de desenho de segurança antes.
 
 ## Fase 3: agentes e automações
