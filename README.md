@@ -39,6 +39,11 @@ npx install-electron
 | `npm run typecheck` | checa os tipos |
 | `npm run build` | gera o build de produção em `out/` |
 | `npm run preview` | abre o build de produção |
+| `npm run dist` | gera o instalador do Windows em `release/` (NSIS, x64) |
+
+O instalador é por usuário (não pede administrador), deixa escolher a pasta e cria atalhos na área de trabalho e no menu Iniciar. Ele ainda sai **sem assinatura**: o SmartScreen avisa na primeira execução. Com `CSC_LINK` e `CSC_KEY_PASSWORD` no ambiente, o `electron-builder` assina sozinho. Desinstalar mantém o banco e as preferências.
+
+O app instalado e o `npm run dev` usam a mesma pasta de dados (`%APPDATA%\bigorna`), então enxergam o mesmo Kanban e não abrem ao mesmo tempo.
 
 ## Como usar
 

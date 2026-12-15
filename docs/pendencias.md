@@ -55,6 +55,11 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Revisar o desenho de segurança** em `docs/seguranca-previa.md` (o card pede revisão).
 - [ ] **Páginas que usam CDN aparecem quebradas** na prévia, de propósito. Se isso atrapalhar, a decisão de liberar hosts remotos é sua.
 
+- [x] **Instalador do Windows** (`npm run dist`, CARD-21): NSIS x64 por usuário, `node-pty` em `app.asar.unpacked` (o binário de `prebuilds/win32-x64`, sem recompilar), sem os binários de macOS, ARM e `.pdb`. Testado: instalação silenciosa, terminal no app instalado com o `conpty.node` do pacote e desinstalação limpa.
+- [ ] **Certificado de assinatura de código.** Sem ele o SmartScreen avisa. Comprar (ou usar o Azure Trusted Signing) é decisão sua; a configuração já lê `CSC_LINK` e `CSC_KEY_PASSWORD`.
+- [ ] **Atualização automática.** Precisa de um lugar para publicar as versões (ex.: Releases do GitHub) e do `electron-updater`, que é dependência nova. Como checar atualização fala com a internet, deve ser opção ligada por você, não padrão.
+- [ ] **Ícone próprio.** O instalador usa o ícone padrão do Electron; falta um `build/icon.ico` com a bigorna.
+
 ## Para você decidir ou fazer
 
 - [ ] **Revisar e subir a branch.** Os commits estão só na sua máquina, em `feat/mcp-local`. Nada foi enviado ao GitHub e nenhum PR foi aberto: isso espera a sua permissão.
@@ -81,7 +86,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Fase 4, estúdio visual**: a prévia isolada existe; faltam as notas para a IA sobre a tela.
 - [ ] **Fase 5, integrações Azure DevOps e Jira.** Os tokens precisam ir para o `safeStorage`; antes disso, decidir se os dados da empresa no SQLite também serão criptografados (hoje o banco local não é criptografado, o que é aceitável só enquanto os cards são do próprio usuário).
 - [ ] **Fase 6, evolução**: a primeira versão (XP por tamanho e stack, hábitos e evidências) está pronta. Faltam metas por nível, exportar evidências para avaliação de desempenho e sugestão de estudo a partir das revisões.
-- [ ] **Fase 7, instalador**: empacotar o `node-pty` (binário nativo fora do `asar`), assinatura de código e atualização automática.
+- [x] **Fase 7, instalador** (pacote 7): `npm run dist` gera o NSIS com o `node-pty` fora do `asar`. Faltam assinatura (certificado) e atualização automática.
 
 ## Notas do teste
 

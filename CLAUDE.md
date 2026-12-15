@@ -23,6 +23,7 @@ npm run dev          # abrir o app com recarga automática
 npm run typecheck    # checar tipos do main/preload e do renderer
 npm run build        # typecheck + build de produção em out/
 npm run preview      # abrir o build de produção
+npm run dist         # instalador do Windows em release/ (electron-builder, NSIS)
 ```
 
 Rode `npm run build` antes de commitar. Ele precisa passar sem erro.
@@ -108,6 +109,7 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Perfil nos eventos: o MCP e os hooks rodam dentro de `comPerfil` (AsyncLocalStorage em `kanban.ts`), e `registrarEvento` grava o perfil sozinho. Ação da IA fora de um pedido (ex.: ao fechar o terminal) precisa de `comPerfil` explícito.
 - Automações: `moverCard` emite `movido` só quando a coluna muda, e `automacoes.ts` cria um disparo por regra. O texto pedido ao Claude é montado no main e vale uma vez por `disparoId`; o renderer só abre a aba. O agente precisa existir onde a sessão abre (no worktree, só o que foi commitado).
 - Prévia: a `WebContentsView` fica por cima do HTML. Painel sobreposto novo precisa de `data-sobrepoe` na raiz (quando aberto), senão fica atrás da prévia.
+- Instalador: o `node-pty` sai de `prebuilds/win32-x64` em `app.asar.unpacked` (`npmRebuild: false`). O app instalado divide a pasta de dados e a trava de instância única com o `npm run dev`.
 - Atalhos de tela (Ctrl+1..9) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.
