@@ -224,6 +224,19 @@ function ConteudoCard({ detalhe, onFechar, onComecar, onForjado }: ConteudoCardP
       </section>
 
       <section className="painel-card-secao">
+        <h4>Passagem de contexto</h4>
+        <CampoTexto
+          key={`p-${card.id}`}
+          valor={card.passagem}
+          rotulo="Passagem de contexto"
+          linhas={4}
+          maximo={20000}
+          dica="Objetivo, decisões, arquivos mexidos, o que falta. A IA atualiza ao parar; a próxima sessão começa daqui."
+          aoSalvar={(passagem) => editar({ passagem })}
+        />
+      </section>
+
+      <section className="painel-card-secao">
         <h4>Stack</h4>
         <CampoTexto
           key={`s-${card.id}`}

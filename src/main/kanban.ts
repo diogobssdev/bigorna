@@ -87,6 +87,7 @@ interface LinhaCard {
   titulo: string
   descricao: string
   criterios: string
+  passagem: string
   coluna: string
   stack: string
   tamanho: string
@@ -110,6 +111,7 @@ function paraCard(linha: LinhaCard): Card {
     titulo: linha.titulo,
     descricao: linha.descricao,
     criterios: linha.criterios,
+    passagem: linha.passagem,
     coluna: linha.coluna as Coluna,
     stack: pilha,
     tamanho: linha.tamanho as Tamanho,
@@ -237,6 +239,8 @@ export function editarCard(id: string, edicao: EdicaoCard, autor: Autor): Card {
       edicao.descricao === undefined ? atual.descricao : texto(edicao.descricao, 'Descrição', LIMITES_CARD.descricao),
     criterios:
       edicao.criterios === undefined ? atual.criterios : texto(edicao.criterios, 'Critérios', LIMITES_CARD.criterios),
+    passagem:
+      edicao.passagem === undefined ? atual.passagem : texto(edicao.passagem, 'Passagem', LIMITES_CARD.passagem),
     stack: edicao.stack === undefined ? atual.stack : stack(edicao.stack),
     tamanho: edicao.tamanho === undefined ? atual.tamanho : tamanho(edicao.tamanho),
     projetoId: edicao.projetoId === undefined ? atual.projetoId : projetoId(edicao.projetoId)
@@ -244,11 +248,24 @@ export function editarCard(id: string, edicao: EdicaoCard, autor: Autor): Card {
   const card = transacao(() => {
     banco()
       .prepare(
-        `UPDATE cards SET titulo = ?, descricao = ?, criterios = ?, stack = ?, tamanho = ?, projeto_id = ?, atualizado_em = ?
+        `UPDATE cards SET titulo = ?, descricao = ?, criterios = ?, passagem = ?, stack = ?, tamanho = ?, projeto_id = ?, atualizado_em = ?
          WHERE id = ?`
       )
-      .run(novo.titulo, novo.descricao, novo.criterios, JSON.stringify(novo.stack), novo.tamanho, novo.projetoId, agora(), id)
-    if (autor === 'ia') registrarEvento(id, 'editado', autor, 'A IA editou o card')
+      .run(
+        novo.titulo,
+        novo.descricao,
+        novo.criterios,
+        novo.passagem,
+        JSON.stringify(novo.stack),
+        novo.tamanho,
+        novo.projetoId,
+        agora(),
+        id
+      )
+    if (autor === 'ia') {
+      const soPassagem = Object.keys(edicao).every((campo) => campo === 'passagem')
+      registrarEvento(id, 'editado', autor, soPassagem ? 'A IA atualizou a passagem de contexto' : 'A IA editou o card')
+    }
     return cardOuErro(id)
   })
   avisarCards()

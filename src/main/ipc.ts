@@ -59,6 +59,7 @@ function lerEdicao(valor: unknown): EdicaoCard {
   if ('titulo' in o) edicao.titulo = o.titulo as string
   if ('descricao' in o) edicao.descricao = o.descricao as string
   if ('criterios' in o) edicao.criterios = o.criterios as string
+  if ('passagem' in o) edicao.passagem = o.passagem as string
   if ('stack' in o) edicao.stack = o.stack as string[]
   if ('tamanho' in o) edicao.tamanho = o.tamanho as EdicaoCard['tamanho']
   if ('projetoId' in o) edicao.projetoId = o.projetoId as string | null

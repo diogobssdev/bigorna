@@ -54,6 +54,10 @@ const MIGRACOES: string[] = [
     nome TEXT PRIMARY KEY,
     valor INTEGER NOT NULL
   );
+  `,
+  // Passagem: o resumo que deixa outra sessão (ou outra conta) continuar o card.
+  `
+  ALTER TABLE cards ADD COLUMN passagem TEXT NOT NULL DEFAULT '';
   `
 ]
 

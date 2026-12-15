@@ -119,9 +119,11 @@ function comandoClaude(sessao: Sessao): string {
 function promptDoCard(cardId: string): string {
   return (
     `Vamos trabalhar no card ${cardId} da Bigorna. ` +
-    'Leia o card com a ferramenta ler_card do MCP bigorna e mova para Em progresso. ' +
+    'Leia o card com a ferramenta contexto_do_card do MCP bigorna (ela traz a passagem de quem trabalhou antes) ' +
+    'e mova para Em progresso. ' +
     'Antes de mudar arquivos, me mostre um plano curto e crie as subtarefas no card. ' +
-    'Registre o progresso nos marcos importantes e, ao terminar, mova para Em revisão.'
+    'Registre o progresso nos marcos importantes. Ao terminar ou parar, atualize a passagem de contexto ' +
+    'com atualizar_passagem e, se terminou, mova para Em revisão.'
   )
 }
 

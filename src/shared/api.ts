@@ -23,6 +23,11 @@ export interface Card {
   descricao: string
   /** Critérios de aceite, um por linha. */
   criterios: string
+  /**
+   * Passagem de contexto: objetivo, decisões, arquivos mexidos, o que falta.
+   * Mora no app, não na conversa, para outra sessão ou conta continuar o card.
+   */
+  passagem: string
   coluna: Coluna
   stack: string[]
   tamanho: Tamanho
@@ -83,6 +88,7 @@ export interface EdicaoCard {
   titulo?: string
   descricao?: string
   criterios?: string
+  passagem?: string
   stack?: string[]
   tamanho?: Tamanho
   projetoId?: string | null
@@ -93,6 +99,7 @@ export const LIMITES_CARD = {
   titulo: 200,
   descricao: 20_000,
   criterios: 10_000,
+  passagem: 20_000,
   comentario: 10_000,
   subtarefa: 300,
   stackItens: 12,

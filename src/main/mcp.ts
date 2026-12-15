@@ -7,13 +7,14 @@ import { app } from 'electron'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
-import { COLUNAS, type CardDetalhe } from '../shared/api'
+import { COLUNAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
 import { receberHook } from './ia'
 import {
   ErroKanban,
   comentarCard,
   criarCard,
   criarSubtarefa,
+  editarCard,
   idCard,
   lerCard,
   listarCards,
@@ -89,12 +90,38 @@ function cardEmTexto({ card, subtarefas, eventos }: CardDetalhe): string {
       ? subtarefas.map((s) => `- [${s.feita ? 'x' : ' '}] (id ${s.id}) ${s.titulo}`).join('\n')
       : '(nenhuma)'
   ]
+  if (card.passagem) {
+    linhas.push('', '## Passagem de contexto', card.passagem)
+  }
   const conversa = eventos.filter((e) => e.tipo === 'comentario' || e.tipo === 'progresso').slice(-15)
   if (conversa.length) {
     linhas.push('', '## Comentários e progresso recentes')
     for (const e of conversa) {
       const quem = e.autor === 'ia' ? 'IA' : e.autor === 'voce' ? 'Dev' : 'Sistema'
       linhas.push(`- ${e.criadoEm.slice(0, 16).replace('T', ' ')} ${quem}: ${e.texto}`)
+    }
+  }
+  return linhas.join('\n')
+}
+
+/** O card mais o que já foi feito nele: o bastante para uma sessão nova continuar sem perguntar. */
+function contextoEmTexto(detalhe: CardDetalhe): string {
+  const linhas = [cardEmTexto(detalhe)]
+  if (!detalhe.card.passagem) {
+    linhas.push(
+      '',
+      '## Passagem de contexto',
+      '(vazia: ninguém registrou ainda. Ao parar de trabalhar, escreva uma com atualizar_passagem.)'
+    )
+  }
+  const atividade = detalhe.eventos.filter((e) => e.tipo === 'comando' || e.tipo === 'arquivo' || e.tipo === 'movido')
+  const arquivos = [...new Set(detalhe.eventos.filter((e) => e.tipo === 'arquivo').map((e) => e.texto))].slice(-30)
+  if (arquivos.length) linhas.push('', '## Arquivos já alterados neste card', ...arquivos.map((a) => `- ${a}`))
+  const recentes = atividade.filter((e) => e.tipo !== 'arquivo').slice(-15)
+  if (recentes.length) {
+    linhas.push('', '## Atividade recente')
+    for (const e of recentes) {
+      linhas.push(`- ${e.criadoEm.slice(0, 16).replace('T', ' ')} ${e.tipo === 'comando' ? `$ ${e.texto}` : e.texto}`)
     }
   }
   return linhas.join('\n')
@@ -109,6 +136,7 @@ function criarServidorMcp(): McpServer {
       instructions:
         'Kanban da Bigorna, o app onde o dev organiza a sprint. Leia o card antes de trabalhar nele, ' +
         'registre o progresso em marcos importantes e mova para "Em revisão" quando terminar. ' +
+        'Ao parar de trabalhar num card, deixe a passagem de contexto em dia com atualizar_passagem. ' +
         'Só o dev move cards para "Feito".'
     }
   )
@@ -144,6 +172,45 @@ function criarServidorMcp(): McpServer {
         const detalhe = lerCard(idCard(id))
         if (!detalhe) throw new ErroKanban(`Card ${id} não existe`)
         return cardEmTexto(detalhe)
+      })
+  )
+
+  mcp.registerTool(
+    'contexto_do_card',
+    {
+      title: 'Contexto do card',
+      description:
+        'Tudo para continuar um card de onde parou: o card, a passagem de contexto deixada pela sessão anterior, ' +
+        'os arquivos já alterados e a atividade recente. Use no começo de uma sessão num card já começado.',
+      inputSchema: { id: esquemaId },
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    ({ id }) =>
+      executar(() => {
+        const detalhe = lerCard(idCard(id))
+        if (!detalhe) throw new ErroKanban(`Card ${id} não existe`)
+        return contextoEmTexto(detalhe)
+      })
+  )
+
+  mcp.registerTool(
+    'atualizar_passagem',
+    {
+      title: 'Atualizar passagem de contexto',
+      description:
+        'Substitui a passagem de contexto do card: um resumo curto em markdown para outra sessão continuar. ' +
+        'Use as seções Objetivo, Decisões, Arquivos mexidos, O que falta e Próximos passos. ' +
+        'Atualize ao parar de trabalhar no card e quando o dev pedir.',
+      inputSchema: {
+        id: esquemaId,
+        texto: z.string().min(1).max(LIMITES_CARD.passagem).describe('A passagem inteira, que substitui a anterior')
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    },
+    ({ id, texto }) =>
+      executar(() => {
+        editarCard(idCard(id), { passagem: texto }, 'ia')
+        return 'Passagem de contexto atualizada.'
       })
   )
 
@@ -375,7 +442,9 @@ function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings:
   const arquivoSettings = join(pasta, 'bigorna.settings.json')
   const settings = {
     // Só leitura do Kanban dispensa pergunta; tudo que escreve continua pedindo.
-    permissions: { allow: ['mcp__bigorna__listar_cards', 'mcp__bigorna__ler_card'] },
+    permissions: {
+      allow: ['mcp__bigorna__listar_cards', 'mcp__bigorna__ler_card', 'mcp__bigorna__contexto_do_card']
+    },
     hooks: Object.fromEntries(EVENTOS_DE_HOOK.map((evento) => [evento, [gancho]]))
   }
   writeFileSync(arquivoSettings, JSON.stringify(settings, null, 2) + '\n', 'utf8')
