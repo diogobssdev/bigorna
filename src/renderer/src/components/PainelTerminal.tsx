@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
-import type { EstadoIa } from '../../../shared/api'
-import { ROTULO_IA } from '../dados'
+import type { EstadoIa, UsoIa } from '../../../shared/api'
+import { ROTULO_IA, resumoUso } from '../dados'
+import { EVENTO_TEMA, familiaTerminal, lerPreferencias, usePreferencias } from '../preferencias'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
 
@@ -12,15 +13,21 @@ interface PainelTerminalProps {
   ativo: boolean
   /** Card desta aba: o shell abre na pasta do projeto dele. */
   cardId?: string | null
+  /** Perfil de conta: o main põe o CLAUDE_CONFIG_DIR dele no shell. undefined = o último do card. */
+  perfilId?: string | null
+  /** Aba aberta por uma automação: o Claude Code começa com o pedido dela, montado no main. */
+  disparoId?: number
   /** Roda o Claude Code assim que o shell estiver pronto. */
   iniciarClaude?: boolean
   /** Avisa qual sessão do main ficou ligada a esta aba (para mostrar o status da IA). */
   onSessao?: (terminalId: number | null) => void
   /** Status da IA nesta aba, vindo dos hooks do Claude Code. */
   estadoIa?: EstadoIa | null
+  /** Contexto e custo estimado da sessão, vindos da status line. */
+  uso?: UsoIa | null
 }
 
-const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', 'k', 'K', 'Tab'])
+const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'k', 'K', 'Tab'])
 
 function token(nome: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
@@ -57,12 +64,17 @@ function temaDosTokens(): ITheme {
 export function PainelTerminal({
   ativo,
   cardId = null,
+  perfilId,
+  disparoId,
   iniciarClaude = false,
   onSessao,
-  estadoIa = null
+  estadoIa = null,
+  uso = null
 }: PainelTerminalProps): React.JSX.Element {
   const areaRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
+  const ajustarRef = useRef<() => void>(() => undefined)
+  const { fonteTerminal, tamanhoTerminal, ligaduras } = usePreferencias()
   const idRef = useRef<number | undefined>(undefined)
   const [estado, setEstado] = useState<Estado>('abrindo')
   const [shell, setShell] = useState('Terminal')
@@ -82,9 +94,12 @@ export function PainelTerminal({
     let cancelado = false
     const desfazer: (() => void)[] = []
 
-    const tamanhoFonte = Number.parseFloat(token('--texto-terminal')) || 13.5
+    // Lido aqui, não do hook: mudar a fonte não pode reabrir o shell (o efeito abaixo ajusta ao vivo).
+    const preferencias = lerPreferencias()
+    const tamanhoFonte = preferencias.tamanhoTerminal
+    const familia = familiaTerminal(preferencias.fonteTerminal, token('--fonte-mono'))
     const term = new Terminal({
-      fontFamily: token('--fonte-mono'),
+      fontFamily: familia,
       fontSize: tamanhoFonte,
       lineHeight: 1.2,
       cursorStyle: 'block',
@@ -98,7 +113,7 @@ export function PainelTerminal({
     termRef.current = term
 
     // Ctrl+C com seleção copia (como no Windows Terminal); sem seleção, interrompe.
-    // Ctrl+1/2/3 ficam com o app, para trocar de tela.
+    // Ctrl+1..9 ficam com o app, para trocar de tela.
     term.attachCustomKeyEventHandler((evento) => {
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
@@ -115,15 +130,16 @@ export function PainelTerminal({
       // Escondido (outra tela ativa) não tem tamanho: medir agora daria 0 colunas.
       if (area.offsetWidth > 0 && area.offsetHeight > 0) ajuste.fit()
     }
+    ajustarRef.current = ajustar
 
     const iniciar = async (): Promise<void> => {
       // Medir antes da fonte carregar deixa as células com a largura errada.
-      await document.fonts.load(`${tamanhoFonte}px "JetBrains Mono"`).catch(() => [])
+      await document.fonts.load(`${tamanhoFonte}px ${familia}`).catch(() => [])
       if (cancelado) return
       term.open(area)
       ajustar()
 
-      const sessao = await api.abrir({ cols: term.cols, rows: term.rows }, cardId ?? undefined)
+      const sessao = await api.abrir({ cols: term.cols, rows: term.rows }, cardId ?? undefined, perfilId)
       if (cancelado) {
         api.fechar(sessao.id)
         return
@@ -143,7 +159,7 @@ export function PainelTerminal({
           if (claudePendente.current) {
             claudePendente.current = false
             window.setTimeout(() => {
-              if (idRef.current === sessao.id) api.abrirClaude(sessao.id)
+              if (idRef.current === sessao.id) api.abrirClaude(sessao.id, disparoId)
             }, 400)
           }
         }),
@@ -186,11 +202,40 @@ export function PainelTerminal({
       termRef.current = null
       term.dispose()
     }
-  }, [geracao, cardId])
+  }, [geracao, cardId, perfilId])
 
   useEffect(() => {
     if (ativo && estado === 'vivo') termRef.current?.focus()
   }, [ativo, estado])
+
+  // Tema novo vale na hora: o xterm não lê var(--...), então a paleta é relida dos tokens.
+  useEffect(() => {
+    const trocar = (): void => {
+      if (termRef.current) termRef.current.options.theme = temaDosTokens()
+    }
+    window.addEventListener(EVENTO_TEMA, trocar)
+    return () => window.removeEventListener(EVENTO_TEMA, trocar)
+  }, [])
+
+  // Fonte nova vale na hora, sem reabrir o shell: o xterm remede as células e o fit recalcula colunas.
+  useEffect(() => {
+    let vivo = true
+    const familia = familiaTerminal(fonteTerminal, token('--fonte-mono'))
+    void document.fonts
+      .load(`${tamanhoTerminal}px ${familia}`)
+      .catch(() => [])
+      .then(() => {
+        const term = termRef.current
+        if (!vivo || !term) return
+        if (term.options.fontFamily === familia && term.options.fontSize === tamanhoTerminal) return
+        term.options.fontFamily = familia
+        term.options.fontSize = tamanhoTerminal
+        ajustarRef.current()
+      })
+    return () => {
+      vivo = false
+    }
+  }, [fonteTerminal, tamanhoTerminal])
 
   const abrirClaude = (): void => {
     if (idRef.current === undefined) return
@@ -205,7 +250,7 @@ export function PainelTerminal({
   }
 
   return (
-    <div className="terminal terminal-vivo">
+    <div className="terminal terminal-vivo" data-sem-ligaduras={!ligaduras || undefined}>
       <div className="terminal-abas">
         <span className="terminal-aba" aria-current="true">
           {/* A brasa acende com os hooks do Claude Code: respira trabalhando, laranja esperando. */}
@@ -220,6 +265,11 @@ export function PainelTerminal({
         {pasta && (
           <span className="terminal-pasta" title={pasta}>
             {pasta}
+          </span>
+        )}
+        {resumoUso(uso) && (
+          <span className="terminal-uso numero" title="Estimativa do próprio Claude Code: custo a preço de tabela">
+            {resumoUso(uso)}
           </span>
         )}
         <div className="terminal-acoes">

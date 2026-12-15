@@ -1,14 +1,20 @@
 import { useState } from 'react'
-import type { EstadoIa } from '../../../shared/api'
+import { PainelPrevia } from '../components/PainelPrevia'
+import type { EstadoIa, SessaoIa } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
-import { ROTULO_IA, quando, useCard, useCards, useSessoesIa } from '../dados'
+import { ROTULO_IA, quando, useCard, useCards, usePerfis, useSessoesIa } from '../dados'
+import { Ilustracao } from '../components/Ilustracao'
 
 export interface Aba {
   chave: number
   cardId: string | null
   /** Roda o Claude Code assim que o shell abrir (veio do botão Começar no terminal). */
   iniciarClaude: boolean
+  /** Perfil de conta do Claude Code nesta aba (null = Padrão, undefined = o do card). Trocar de perfil abre aba nova. */
+  perfilId: string | null | undefined
+  /** Aba de uma automação: roda o agente do disparo e não conta como a aba do card. */
+  disparoId?: number
 }
 
 interface WorkspaceProps {
@@ -28,14 +34,21 @@ interface WorkspaceProps {
 export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, onVerCard }: WorkspaceProps): React.JSX.Element {
   const cards = useCards()
   const sessoes = useSessoesIa()
+  const perfis = usePerfis()
   // Aba → sessão do main, para casar com o status que chega dos hooks.
   const [terminais, setTerminais] = useState<Record<number, number | null>>({})
+  const [previa, setPrevia] = useState(() => localStorage.getItem('bigorna.previa.aberta') === '1')
+  const alternarPrevia = (aberta: boolean): void => {
+    localStorage.setItem('bigorna.previa.aberta', aberta ? '1' : '0')
+    setPrevia(aberta)
+  }
 
-  const estadoDaAba = (chave: number): EstadoIa | null => {
+  const sessaoDaAba = (chave: number): SessaoIa | null => {
     const terminal = terminais[chave]
     if (terminal === undefined || terminal === null) return null
-    return sessoes.find((s) => s.terminalId === terminal)?.estado ?? null
+    return sessoes.find((s) => s.terminalId === terminal) ?? null
   }
+  const estadoDaAba = (chave: number): EstadoIa | null => sessaoDaAba(chave)?.estado ?? null
 
   const ativa = abas.find((a) => a.chave === abaAtiva) ?? null
 
@@ -46,6 +59,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
           {abas.map((aba) => {
             const card = aba.cardId ? cards?.find((c) => c.id === aba.cardId) : undefined
             const estado = estadoDaAba(aba.chave)
+            const perfil = aba.perfilId ? perfis.find((p) => p.id === aba.perfilId)?.nome : undefined
             return (
               <div key={aba.chave} className="workspace-aba" data-ativa={aba.chave === abaAtiva || undefined}>
                 <button
@@ -62,6 +76,8 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                     aria-hidden="true"
                   />
                   <span className="workspace-aba-rotulo">{card ? `${card.id} · ${card.titulo}` : 'Terminal'}</span>
+                  {perfil && <span className="chip workspace-aba-perfil">{perfil}</span>}
+                  {aba.disparoId !== undefined && <span className="chip workspace-aba-perfil">automação</span>}
                   {estado && <span className="sr-only">{ROTULO_IA[estado]}</span>}
                 </button>
                 <button
@@ -76,7 +92,16 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
               </div>
             )
           })}
-          <button type="button" className="icone-botao" onClick={onNova} aria-label="Novo terminal" title="Novo terminal">
+          <button
+          type="button"
+          className="botao workspace-botao-previa"
+          aria-pressed={previa}
+          onClick={() => alternarPrevia(!previa)}
+          title="Prévia do servidor local ao lado do terminal"
+        >
+          <Icon nome="globo" tamanho={14} /> Prévia
+        </button>
+        <button type="button" className="icone-botao" onClick={onNova} aria-label="Novo terminal" title="Novo terminal">
             <Icon nome="mais" tamanho={16} />
           </button>
         </div>
@@ -84,7 +109,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
 
       {abas.length === 0 && (
         <div className="workspace-vazio">
-          <Icon nome="terminal" tamanho={32} />
+          <Ilustracao nome="forja" tamanho="grande" />
           <h2>Nenhum terminal aberto</h2>
           <p>Abra um card no Sprint e aperte Começar no terminal, ou abra um terminal livre.</p>
           <button type="button" className="botao botao-brasa" onClick={onNova}>
@@ -93,7 +118,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
         </div>
       )}
 
-      <div className="workspace-corpo" data-com-card={Boolean(ativa?.cardId) || undefined}>
+      <div className="workspace-corpo" data-com-card={Boolean(ativa?.cardId) || undefined} data-com-previa={(previa && abas.length > 0) || undefined}>
         {ativa?.cardId && <ResumoCard cardId={ativa.cardId} estado={estadoDaAba(ativa.chave)} onVerCard={onVerCard} />}
         <div className="workspace-terminais">
           {abas.map((aba) => (
@@ -101,13 +126,17 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
               <PainelTerminal
                 ativo={ativo && aba.chave === abaAtiva}
                 cardId={aba.cardId}
+                perfilId={aba.perfilId}
+                disparoId={aba.disparoId}
                 iniciarClaude={aba.iniciarClaude}
                 estadoIa={estadoDaAba(aba.chave)}
+                uso={sessaoDaAba(aba.chave)?.uso ?? null}
                 onSessao={(terminal) => setTerminais((atual) => ({ ...atual, [aba.chave]: terminal }))}
               />
             </div>
           ))}
         </div>
+        {previa && abas.length > 0 && <PainelPrevia ativo={ativo} onFechar={() => alternarPrevia(false)} />}
       </div>
     </section>
   )

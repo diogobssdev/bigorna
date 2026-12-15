@@ -1,6 +1,64 @@
 # Pendências
 
-O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`), em ordem de prioridade. Cada item diz o porquê.
+O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 a 7 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
+
+## Pacote 1 (15/12/2026), em revisão
+
+- [x] **Passagem de contexto por card** e ferramentas MCP `contexto_do_card` e `atualizar_passagem` (CARD-6).
+- [x] **Modo de permissão por projeto**: Pedir sempre, Planejar antes ou Aceitar edições (CARD-7).
+- [x] **Git worktree por card**, opcional por projeto, em `<repo>.worktrees/<card>` na branch `bigorna/<card>` (CARD-8).
+- [x] **Painel de uso** pela status line: contexto e custo por aba, limites de 5 h e 7 dias na Home, custo no card ao fechar (CARD-9).
+- [x] **Preferências**: faíscas, fonte e tamanho do terminal, durações do pomodoro (CARD-10).
+- [ ] **Ver o painel de uso numa sessão real.** Foi testado com dados simulados no formato da documentação. Sem `node` no PATH a status line não é instalada.
+- [ ] **A status line da Bigorna substitui a sua** nas sessões abertas pelo app. Se você usa uma própria, dá para encadear as duas depois.
+
+## Pacote 2 (15/12/2026), em revisão
+
+- [x] **Tela Segurança** (Ctrl+7): o que está ligado, modo de cada projeto, ferramentas de cada subagente (as que mudam a máquina em destaque) e o registro recente do que a IA e a Bigorna fizeram em todos os cards, com filtros (CARD-14).
+- [x] **Diário de bordo** (Ctrl+4): cards mexidos e seus commits do dia (autor = `user.email` do git, todas as branches) e rascunho da daily para copiar. Nada sai da máquina sem você colar (CARD-16).
+- [ ] **Atalhos renumerados**: Diário entrou em Ctrl+4 e Segurança em Ctrl+7; Contexto foi para Ctrl+5, Evolução para Ctrl+6 e Configurações para Ctrl+8.
+- [ ] **Rascunho da daily por IA**: hoje o texto sai só dos eventos, sem IA. Um resumo escrito pelo Claude fica para quando houver automações.
+
+## Pacote 3 (15/12/2026), em revisão
+
+- [x] **Gerenciador de MCPs** na aba MCPs do Contexto da IA: lista os servidores do `.mcp.json` com estado (ligado, desligado, pergunta ao abrir), liga e desliga pelo `.claude/settings.local.json`, adiciona e remove servidores, sempre com prévia do diff. Servidores de usuário e locais aparecem só para leitura (CARD-13).
+- [x] **Tema claro e Mica** em Configurações → Preferências: Escuro, Claro ou Seguir o Windows, e Material Mica (só Windows 11). O terminal troca de paleta na hora. Todos os pares de texto do tema claro passam AA (4,5:1); a brasa do plano (#C26A00) dava 3,5:1 como texto, então a brasa clara é #A65400 (CARD-17).
+- [ ] **Ver a Mica com os próprios olhos.** O main confirma que ela ligou e a interface fica transparente onde deve, mas o teste automático não fotografa o material do Windows.
+- [ ] **Claude Code no tema claro**: ele tem o próprio tema. Com a Bigorna clara, use `/theme` no Claude Code e escolha um tema claro.
+- [ ] **Texto apagado do tema escuro** (#7D7268) dá 3,5 a 3,8:1 sobre o fundo, abaixo do AA para texto pequeno. Não mexi porque muda o visual que você aprovou; clarear para algo como #968A7E resolveria.
+- [ ] **Ver o liga e desliga num Claude Code de verdade.** O formato segue a documentação de settings (`enabledMcpjsonServers` e `disabledMcpjsonServers`), mas não houve uma sessão real conferindo.
+
+## Pacote 4 (15/12/2026), em revisão
+
+- [x] **Perfis de conta** em Configurações: cada perfil é um nome e uma pasta usada como `CLAUDE_CONFIG_DIR` (nova em `~/.claude-<nome>` ou uma existente). O perfil é escolhido no painel do card; trocar com sessão aberta fecha a aba antiga e abre uma nova que lê a passagem. Eventos da IA e do sistema guardam o perfil, e a linha do tempo mostra quando o card passou por mais de um. Limites de uso na Home ficam por perfil (CARD-11).
+- [x] **Revisor mentor** pronto no construtor de agentes: revisa o diff, explica o conceito de cada sugestão e o que estudar. Só lê e roda git (CARD-15).
+- [ ] **Fazer /login em cada perfil novo.** A Bigorna nunca toca no login; a primeira sessão de um perfil pede o login do próprio Claude Code.
+- [ ] **Ver a troca de perfil com o Claude Code de verdade.** O ambiente do shell, a marca de perfil nos eventos (MCP e hooks) e a tela foram testados; uma sessão real com duas contas, não.
+
+## Pacote 5 (15/12/2026), em revisão
+
+- [x] **Automações** (Ctrl+7): quando um card for para uma coluna, se for de um projeto e movido por você ou pela IA, então rodar um subagente do projeto (aba nova do card, no modo de permissão do projeto) ou comentar. Confirmação ligada por padrão, limite por dia e registro de cada disparo (CARD-12).
+- [ ] **Atalhos renumerados de novo**: Automações em Ctrl+7, Segurança em Ctrl+8, Configurações em Ctrl+9.
+- [ ] **Rodar o revisor mentor de verdade por uma regra.** O pedido chega certo ao `claude` (testado com um executável falso); a revisão de um diff real não.
+- [ ] **Agente no worktree**: com worktree ligado, o agente precisa estar commitado. A regra avisa no registro quando não está.
+- [ ] **Mais gatilhos** (subtarefa concluída, horário, card parado) e ações (mover card, avisar no Teams) ficam para depois.
+
+## Pacote 6 (15/12/2026), em revisão
+
+- [x] **Matriz júnior → pleno** na Evolução: técnica, autonomia, qualidade e colaboração, três critérios observáveis por eixo, cada um com meta, estado (atingido, no caminho, poucos dados) e os cards que contam a favor. Exporta matriz e evidências em Markdown pelo seletor do Windows (CARD-20).
+- [ ] **Revisar as metas.** Os números (por exemplo, 80% dos cards com critérios, 3 cards G) são um ponto de partida; vale calibrar com quem te acompanha.
+- [ ] **Checagens dependem dos hooks**: "roda testes ou checagens" só enxerga comandos que o Claude Code rodou pelos hooks; o que você roda à mão no terminal não conta.
+
+## Pacote 7 (15/12/2026), em revisão
+
+- [x] **Prévia embutida isolada** (botão Prévia no Terminal): `WebContentsView` sem preload, sessão própria em memória, só `http` local, toda requisição para fora cancelada, navegação e redirecionamento para fora bloqueados, permissões e downloads negados. Some quando há painel por cima ou em outra tela (CARD-19).
+- [ ] **Revisar o desenho de segurança** em `docs/seguranca-previa.md` (o card pede revisão).
+- [ ] **Páginas que usam CDN aparecem quebradas** na prévia, de propósito. Se isso atrapalhar, a decisão de liberar hosts remotos é sua.
+
+- [x] **Instalador do Windows** (`npm run dist`, CARD-21): NSIS x64 por usuário, `node-pty` em `app.asar.unpacked` (o binário de `prebuilds/win32-x64`, sem recompilar), sem os binários de macOS, ARM e `.pdb`. Testado: instalação silenciosa, terminal no app instalado com o `conpty.node` do pacote e desinstalação limpa.
+- [ ] **Certificado de assinatura de código.** Sem ele o SmartScreen avisa. Comprar (ou usar o Azure Trusted Signing) é decisão sua; a configuração já lê `CSC_LINK` e `CSC_KEY_PASSWORD`.
+- [ ] **Atualização automática.** Precisa de um lugar para publicar as versões (ex.: Releases do GitHub) e do `electron-updater`, que é dependência nova. Como checar atualização fala com a internet, deve ser opção ligada por você, não padrão.
+- [x] **Ícone próprio.** `build/icon.ico` (16 a 256 px) no app e no instalador, `resources/icon.png` na janela do `npm run dev` e a lateral do instalador em `build/instalador-lateral.bmp`.
 
 ## Para você decidir ou fazer
 
@@ -8,31 +66,27 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Instalar o PowerShell 7**: `winget install Microsoft.PowerShell`. Sem ele a Bigorna cai no Windows PowerShell 5.1, que funciona mas é mais lento e tem acentuação pior.
 - [ ] **Testar o arrastar e soltar com o mouse de verdade.** Os testes automáticos moveram cards pelo teclado (`Alt+→`) e pela API; o arrasto foi testado só por código.
 - [ ] **Confirmar as dependências novas**: `@modelcontextprotocol/sdk` (você aprovou) e `zod` 4, que já vinha instalado pelo SDK e foi fixado no `package.json` porque o código importa direto dele. Nenhuma outra dependência entrou.
-- [ ] **Modo de permissão do Claude Code.** As sessões que a Bigorna abre usam `--permission-mode default` (sempre pede antes de editar ou rodar comando). Falta uma opção em Configurações para escolher outro modo por projeto, com aviso claro.
 
 ## Fase 1 e 2: acabamento
 
-- [ ] **Hook `SessionStart` não chega por HTTP** no Claude Code 2.1.346. Hoje o status começa em "esperando" só depois do primeiro prompt. Vale testar de novo em versões novas ou trocar por hook `command` que faça o POST.
-- [ ] **Worktree por card**: criar um `git worktree` por card ao começar, para rodar dois cards em paralelo sem conflito. Precisa de cuidado com limpeza e com repositório sujo.
-- [ ] **Painel de uso** (tokens e limite da conta) lendo a status line do Claude Code.
-- [ ] **Perfis de conta** com `CLAUDE_CONFIG_DIR` (conta pessoal e da empresa) e o arquivo de passagem de contexto entre sessões.
-- [ ] **Durações do modo foco configuráveis** (hoje 25 + 5 fixos) e estatística de blocos por dia na Home.
-- [ ] **Tema claro, material Mica do Windows 11, ligaduras e escolha de fonte do terminal.**
-- [ ] **Prévia embutida** de app web (`WebContentsView`) ao lado do terminal: exige afrouxar a regra de conteúdo remoto com uma janela separada, então precisa de desenho de segurança antes.
+- [ ] **Hook `SessionStart` não chega por HTTP** no Claude Code 2.1.346. Contornado: a status line roda no início da sessão e marca o status como "esperando".
+- [ ] **Estatística de blocos do modo foco por dia** na Home.
+- [x] **Ligaduras no terminal**: o renderizador DOM do xterm já deixa o Chromium desenhar as ligaduras; ficou só o liga e desliga com prévia. O `@xterm/addon-ligatures` não entrou: ele lê arquivos de fonte do sistema, o que o renderer em sandbox não pode. Se um dia o terminal usar o renderizador WebGL, as ligaduras precisam ser revistas.
+- [x] **Prévia embutida** ao lado do terminal (pacote 7), seguindo `docs/seguranca-previa.md`.
 
 ## Fase 3: agentes e automações
 
-- [ ] **Automações** (ex.: "ao mover para Em revisão, rodar o agente revisor"). O item "Automações" na barra lateral está como "Em breve".
-- [ ] **Agente revisor com explicação didática** e **diário do dia** gerado a partir dos eventos dos cards. Os subagentes já podem ser criados na tela Contexto da IA; falta disparar automaticamente.
+- [x] **Automações** ao mudar de coluna (pacote 5). Outros gatilhos ficam para depois.
+- [x] **Disparar agentes automaticamente**: o revisor mentor roda por uma regra das Automações (pacote 5).
 - [ ] **Escopo de usuário** no Contexto da IA (`~/.claude/CLAUDE.md` e agentes pessoais). Hoje a tela só edita arquivos dentro das pastas de projeto cadastradas, de propósito.
 - [ ] **Conferir os agentes gerados no Claude Code de verdade.** O arquivo segue o formato da documentação (frontmatter com `name`, `description`, `tools`, `model`), mas não houve uma sessão real chamando um agente criado pela Bigorna.
 
 ## Fases 4 a 7
 
-- [ ] **Fase 4, estúdio visual** com prévia e notas para a IA.
+- [ ] **Fase 4, estúdio visual**: a prévia isolada existe; faltam as notas para a IA sobre a tela.
 - [ ] **Fase 5, integrações Azure DevOps e Jira.** Os tokens precisam ir para o `safeStorage`; antes disso, decidir se os dados da empresa no SQLite também serão criptografados (hoje o banco local não é criptografado, o que é aceitável só enquanto os cards são do próprio usuário).
 - [ ] **Fase 6, evolução**: a primeira versão (XP por tamanho e stack, hábitos e evidências) está pronta. Faltam metas por nível, exportar evidências para avaliação de desempenho e sugestão de estudo a partir das revisões.
-- [ ] **Fase 7, instalador**: empacotar o `node-pty` (binário nativo fora do `asar`), assinatura de código e atualização automática.
+- [x] **Fase 7, instalador** (pacote 7): `npm run dist` gera o NSIS com o `node-pty` fora do `asar`. Faltam assinatura (certificado) e atualização automática.
 
 ## Notas do teste
 

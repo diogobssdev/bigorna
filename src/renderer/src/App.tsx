@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AvisosAutomacao } from './components/AvisosAutomacao'
 import { ModoFoco, iniciarFoco, type EstadoFoco } from './components/ModoFoco'
 import { Paleta } from './components/Paleta'
-import { Sidebar, type Tela } from './components/Sidebar'
+import { ITENS, Sidebar, type Tela } from './components/Sidebar'
 import { EVENTO_PALETA } from './components/TopBar'
 import { Configuracoes } from './screens/Configuracoes'
+import { Automacoes } from './screens/Automacoes'
 import { Contexto } from './screens/Contexto'
+import { Diario } from './screens/Diario'
 import { Evolucao } from './screens/Evolucao'
 import { Home } from './screens/Home'
+import { Seguranca } from './screens/Seguranca'
 import { Sprint } from './screens/Sprint'
 import { Workspace, type Aba } from './screens/Workspace'
+import { lerPreferencias } from './preferencias'
 
-const ATALHOS: Record<string, Tela> = { '1': 'home', '2': 'sprint', '3': 'workspace', '4': 'contexto', '5': 'evolucao', '6': 'config' }
+const ATALHOS: Record<string, Tela> = Object.fromEntries(ITENS.map((item) => [item.atalho, item.id]))
 /** O main recusa mais que isso por janela; aqui o limite fica visível antes. */
 const MAX_ABAS = 8
 
@@ -20,7 +25,7 @@ export function App(): React.JSX.Element {
   const [cardAberto, setCardAberto] = useState<string | null>(null)
   // Abas e aba ativa num estado só: mudam juntas, sem efeito colateral no meio.
   const [terminais, setTerminais] = useState<{ abas: Aba[]; ativa: number | null }>({
-    abas: [{ chave: 1, cardId: null, iniciarClaude: false }],
+    abas: [{ chave: 1, cardId: null, iniciarClaude: false, perfilId: null }],
     ativa: 1
   })
   const { abas, ativa: abaAtiva } = terminais
@@ -37,15 +42,18 @@ export function App(): React.JSX.Element {
       .catch(() => setVersao(undefined))
   }, [])
 
-  const abrirAba = useCallback((cardId: string | null, iniciarClaude: boolean): void => {
+  const abrirAba = useCallback((cardId: string | null, iniciarClaude: boolean, perfilId: string | null = null): void => {
     // A chave sai antes do updater: o StrictMode chama updaters duas vezes.
     const nova = proximaChave.current++
     setTerminais((t) => {
       // Um card tem no máximo uma aba: voltar a ele reaproveita a sessão.
-      const existente = cardId ? t.abas.find((a) => a.cardId === cardId) : undefined
-      if (existente) return { ...t, ativa: existente.chave }
-      if (t.abas.length >= MAX_ABAS) return t
-      return { abas: [...t.abas, { chave: nova, cardId, iniciarClaude }], ativa: nova }
+      const existente = cardId ? t.abas.find((a) => a.cardId === cardId && a.disparoId === undefined) : undefined
+      if (existente && existente.perfilId === perfilId) return { ...t, ativa: existente.chave }
+      // Outro perfil de conta: a aba antiga fecha (e o shell dela) e uma sessão
+      // nova começa lendo a passagem de contexto do card.
+      const abas = existente ? t.abas.filter((a) => a.chave !== existente.chave) : t.abas
+      if (abas.length >= MAX_ABAS) return t
+      return { abas: [...abas, { chave: nova, cardId, iniciarClaude, perfilId }], ativa: nova }
     })
     setTela('workspace')
   }, [])
@@ -57,17 +65,32 @@ export function App(): React.JSX.Element {
     })
   }, [])
 
+  // Automação aprovada: aba própria, ao lado da aba do card, rodando o agente.
+  useEffect(() => {
+    return window.bigorna.automacoes.aoAbrirTerminal((cardId, disparoId) => {
+      const nova = proximaChave.current++
+      setTerminais((t) =>
+        t.abas.length >= MAX_ABAS
+          ? t
+          : { abas: [...t.abas, { chave: nova, cardId, iniciarClaude: true, perfilId: undefined, disparoId }], ativa: nova }
+      )
+      setTela('workspace')
+    })
+  }, [])
+
   const comecarNoTerminal = useCallback(
-    (cardId: string) => {
+    (cardId: string, perfilId: string | null) => {
       setCardAberto(null)
-      abrirAba(cardId, true)
+      abrirAba(cardId, true, perfilId)
     },
     [abrirAba]
   )
 
   // Modo foco: some a navegação, fica o terminal e o relógio do pomodoro.
   const alternarFoco = useCallback((): void => {
-    setFoco((atual) => (atual ? null : iniciarFoco()))
+    // Lido fora do updater: o StrictMode chama updaters duas vezes.
+    const { focoMin, pausaMin } = lerPreferencias()
+    setFoco((atual) => (atual ? null : iniciarFoco({ foco: focoMin, pausa: pausaMin })))
     setTela('workspace')
   }, [])
 
@@ -82,7 +105,7 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener(EVENTO_PALETA, abrir)
   }, [])
 
-  // Teclado primeiro: Ctrl+1..6 trocam de tela, Ctrl+K abre a paleta,
+  // Teclado primeiro: Ctrl+1..9 trocam de tela, Ctrl+K abre a paleta,
   // Ctrl+Tab passa pelas abas do terminal e Ctrl+Shift+F liga o modo foco.
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent): void => {
@@ -124,8 +147,11 @@ export function App(): React.JSX.Element {
         {tela === 'sprint' && (
           <Sprint selecionado={cardAberto} onSelecionar={setCardAberto} onComecar={comecarNoTerminal} />
         )}
+        {tela === 'diario' && <Diario onVerCard={verCard} />}
         {tela === 'contexto' && <Contexto />}
-        {tela === 'evolucao' && <Evolucao />}
+        {tela === 'evolucao' && <Evolucao onVerCard={verCard} />}
+        {tela === 'automacoes' && <Automacoes onVerCard={verCard} />}
+        {tela === 'seguranca' && <Seguranca onVerCard={verCard} />}
         {tela === 'config' && <Configuracoes />}
       </main>
       {/* Os terminais nunca desmontam: sair da tela não pode matar a sessão do Claude. */}
@@ -140,6 +166,7 @@ export function App(): React.JSX.Element {
           onVerCard={verCard}
         />
       </main>
+      <AvisosAutomacao />
       {foco && <ModoFoco estado={foco} onMudar={setFoco} onSair={() => setFoco(null)} />}
       {paletaAberta && (
         <Paleta

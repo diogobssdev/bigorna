@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { COLUNAS, type Card, type Coluna } from '../../../shared/api'
 import { CartaoCard } from '../components/CartaoCard'
 import { Faiscas } from '../components/Faiscas'
+import { usePreferencias } from '../preferencias'
 import { Icon } from '../components/Icon'
 import { PainelCard } from '../components/PainelCard'
 import { TopBar } from '../components/TopBar'
@@ -13,7 +14,7 @@ interface SprintProps {
   /** Card aberto no painel lateral (a paleta e a Home também abrem cards). */
   selecionado: string | null
   onSelecionar: (id: string | null) => void
-  onComecar: (cardId: string) => void
+  onComecar: (cardId: string, perfilId: string | null) => void
 }
 
 interface Alvo {
@@ -43,6 +44,7 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
   const cards = useCards()
   const projetos = useProjetos()
   const sessoes = useSessoesIa()
+  const preferencias = usePreferencias()
   const [arrastado, setArrastado] = useState<string | null>(null)
   const [alvo, setAlvo] = useState<Alvo | null>(null)
   const [criandoEm, setCriandoEm] = useState<Coluna | null>(null)
@@ -59,6 +61,7 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
   const projetoPorId = useMemo(() => new Map(projetos.map((p) => [p.id, p])), [projetos])
 
   const acenderFaisca = (x: number, y: number): void => {
+    if (!preferencias.faiscas) return
     contadorFaisca.current += 1
     setFaisca({ x, y, chave: contadorFaisca.current })
   }

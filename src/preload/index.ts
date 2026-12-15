@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC, type BigornaApi, type Desinscrever, type SessaoIa } from '../shared/api'
+import { IPC, type BigornaApi, type Desinscrever, type EstadoPrevia, type SessaoIa } from '../shared/api'
 
 /** Ouvinte sem argumentos: o objeto do evento nunca chega ao renderer. */
 function ouvir(canal: string, ouvinte: () => void): Desinscrever {
@@ -13,12 +13,13 @@ function ouvir(canal: string, ouvinte: () => void): Desinscrever {
 const api: BigornaApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC.appInfo),
   servidorLocal: () => ipcRenderer.invoke(IPC.servidorLocal),
+  aparencia: (aparencia) => ipcRenderer.invoke(IPC.aparencia, aparencia),
   terminal: {
-    abrir: (tamanho, cardId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId),
+    abrir: (tamanho, cardId, perfilId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId, perfilId),
     escrever: (id, dados) => ipcRenderer.send(IPC.terminalEscrever, id, dados),
     redimensionar: (id, tamanho) => ipcRenderer.send(IPC.terminalRedimensionar, id, tamanho),
     fechar: (id) => ipcRenderer.send(IPC.terminalFechar, id),
-    abrirClaude: (id) => ipcRenderer.send(IPC.terminalAbrirClaude, id),
+    abrirClaude: (id, disparoId) => ipcRenderer.send(IPC.terminalAbrirClaude, id, disparoId),
     aoReceber: (ouvinte) => {
       const repassar = (_evento: IpcRendererEvent, id: number, dados: string): void =>
         ouvinte(id, dados)
@@ -43,12 +44,15 @@ const api: BigornaApi = {
     marcarSubtarefa: (subtarefaId, feita) => ipcRenderer.invoke(IPC.kanbanSubtarefaMarcar, subtarefaId, feita),
     removerSubtarefa: (subtarefaId) => ipcRenderer.invoke(IPC.kanbanSubtarefaRemover, subtarefaId),
     excluir: (id) => ipcRenderer.invoke(IPC.kanbanExcluir, id),
+    removerWorktree: (id) => ipcRenderer.invoke(IPC.kanbanRemoverWorktree, id),
+    registro: () => ipcRenderer.invoke(IPC.kanbanRegistro),
     aoMudar: (ouvinte) => ouvir(IPC.kanbanMudou, ouvinte)
   },
   projetos: {
     listar: () => ipcRenderer.invoke(IPC.projetosListar),
     adicionar: () => ipcRenderer.invoke(IPC.projetosAdicionar),
     remover: (id) => ipcRenderer.invoke(IPC.projetosRemover, id),
+    configurar: (id, config) => ipcRenderer.invoke(IPC.projetosConfigurar, id, config),
     aoMudar: (ouvinte) => ouvir(IPC.projetosMudou, ouvinte)
   },
   ia: {
@@ -60,11 +64,47 @@ const api: BigornaApi = {
     }
   },
   evolucao: {
-    resumo: () => ipcRenderer.invoke(IPC.evolucaoResumo)
+    resumo: () => ipcRenderer.invoke(IPC.evolucaoResumo),
+    exportar: () => ipcRenderer.invoke(IPC.evolucaoExportar)
   },
   contexto: {
     ler: (projetoId) => ipcRenderer.invoke(IPC.contextoLer, projetoId),
     salvar: (projetoId, caminho, conteudo) => ipcRenderer.invoke(IPC.contextoSalvar, projetoId, caminho, conteudo)
+  },
+  diario: {
+    dia: (data) => ipcRenderer.invoke(IPC.diarioDia, data)
+  },
+  perfis: {
+    listar: () => ipcRenderer.invoke(IPC.perfisListar),
+    criar: (nome, pastaExistente) => ipcRenderer.invoke(IPC.perfisCriar, nome, pastaExistente),
+    remover: (id) => ipcRenderer.invoke(IPC.perfisRemover, id),
+    aoMudar: (ouvinte) => ouvir(IPC.perfisMudou, ouvinte)
+  },
+  previa: {
+    abrir: (url) => ipcRenderer.invoke(IPC.previaAbrir, url),
+    posicionar: (retangulo) => ipcRenderer.send(IPC.previaPosicionar, retangulo),
+    recarregar: () => ipcRenderer.invoke(IPC.previaRecarregar),
+    fechar: () => ipcRenderer.invoke(IPC.previaFechar),
+    aoMudar: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, estado: EstadoPrevia): void => ouvinte(estado)
+      ipcRenderer.on(IPC.previaEstado, repassar)
+      return () => ipcRenderer.removeListener(IPC.previaEstado, repassar)
+    }
+  },
+  automacoes: {
+    listar: () => ipcRenderer.invoke(IPC.automacoesListar),
+    criar: (nova) => ipcRenderer.invoke(IPC.automacoesCriar, nova),
+    ligar: (id, ligada) => ipcRenderer.invoke(IPC.automacoesLigar, id, ligada),
+    remover: (id) => ipcRenderer.invoke(IPC.automacoesRemover, id),
+    disparos: () => ipcRenderer.invoke(IPC.automacoesDisparos),
+    confirmar: (disparoId) => ipcRenderer.invoke(IPC.automacoesConfirmar, disparoId),
+    recusar: (disparoId) => ipcRenderer.invoke(IPC.automacoesRecusar, disparoId),
+    aoMudar: (ouvinte) => ouvir(IPC.automacoesMudou, ouvinte),
+    aoAbrirTerminal: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, cardId: string, disparoId: number): void => ouvinte(cardId, disparoId)
+      ipcRenderer.on(IPC.automacoesAbrirTerminal, repassar)
+      return () => ipcRenderer.removeListener(IPC.automacoesAbrirTerminal, repassar)
+    }
   }
 }
 

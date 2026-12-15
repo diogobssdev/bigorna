@@ -3,19 +3,19 @@ import { Brasa } from './Brasa'
 import { Icon, type NomeIcone } from './Icon'
 import { Logo } from './Logo'
 
-export type Tela = 'home' | 'sprint' | 'workspace' | 'contexto' | 'evolucao' | 'config'
+export type Tela = 'home' | 'sprint' | 'workspace' | 'diario' | 'contexto' | 'evolucao' | 'automacoes' | 'seguranca' | 'config'
 
-const ITENS: { id: Tela; rotulo: string; icone: NomeIcone; atalho: string }[] = [
+/** Ordem da barra lateral e atalhos Ctrl+1..9; a paleta e o App leem daqui. */
+export const ITENS: { id: Tela; rotulo: string; icone: NomeIcone; atalho: string }[] = [
   { id: 'home', rotulo: 'Home', icone: 'home', atalho: '1' },
   { id: 'sprint', rotulo: 'Sprint', icone: 'sprint', atalho: '2' },
   { id: 'workspace', rotulo: 'Terminal', icone: 'terminal', atalho: '3' },
-  { id: 'contexto', rotulo: 'Contexto da IA', icone: 'contexto', atalho: '4' },
-  { id: 'evolucao', rotulo: 'Evolução', icone: 'evolucao', atalho: '5' },
-  { id: 'config', rotulo: 'Configurações', icone: 'config', atalho: '6' }
-]
-
-const EM_BREVE: { rotulo: string; icone: NomeIcone }[] = [
-  { rotulo: 'Automações', icone: 'escudo' }
+  { id: 'diario', rotulo: 'Diário', icone: 'diario', atalho: '4' },
+  { id: 'contexto', rotulo: 'Contexto da IA', icone: 'contexto', atalho: '5' },
+  { id: 'evolucao', rotulo: 'Evolução', icone: 'evolucao', atalho: '6' },
+  { id: 'automacoes', rotulo: 'Automações', icone: 'raio', atalho: '7' },
+  { id: 'seguranca', rotulo: 'Segurança', icone: 'escudo', atalho: '8' },
+  { id: 'config', rotulo: 'Configurações', icone: 'config', atalho: '9' }
 ]
 
 interface SidebarProps {
@@ -56,16 +56,6 @@ export function Sidebar({ atual, onNavegar, versao }: SidebarProps): React.JSX.E
             <Icon nome={item.icone} />
             <span className="nav-rotulo">{item.rotulo}</span>
             <kbd className="nav-atalho">^{item.atalho}</kbd>
-          </button>
-        ))}
-      </div>
-
-      <div className="nav-grupo">
-        <span className="nav-titulo">Em breve</span>
-        {EM_BREVE.map((item) => (
-          <button key={item.rotulo} type="button" className="nav-item" disabled>
-            <Icon nome={item.icone} />
-            <span className="nav-rotulo">{item.rotulo}</span>
           </button>
         ))}
       </div>

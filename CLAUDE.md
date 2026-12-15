@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução e modo foco. O que falta está em `docs/pendencias.md`.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro, perfis de conta e automações. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -23,6 +23,7 @@ npm run dev          # abrir o app com recarga automática
 npm run typecheck    # checar tipos do main/preload e do renderer
 npm run build        # typecheck + build de produção em out/
 npm run preview      # abrir o build de produção
+npm run dist         # instalador do Windows em release/ (electron-builder, NSIS)
 ```
 
 Rode `npm run build` antes de commitar. Ele precisa passar sem erro.
@@ -34,17 +35,26 @@ src/
   main/        processo principal (Node): janela, IPC, segurança, terminal (node-pty)
     banco.ts       SQLite e migrações
     kanban.ts      cards, subtarefas, eventos e projetos (toda validação de domínio)
-    mcp.ts         servidor local: /mcp (ferramentas do Kanban) e /hooks (status da IA)
-    ia.ts          estado das sessões do Claude Code a partir dos hooks
-    contexto.ts    leitura e escrita de CLAUDE.md, regras e agentes dos projetos
+    mcp.ts         servidor local: /mcp (ferramentas do Kanban), /hooks e /uso (status e uso da IA)
+    ia.ts          estado das sessões do Claude Code a partir dos hooks e da status line
+    previa.ts      prévia do servidor local (WebContentsView isolada; desenho em docs/seguranca-previa.md)
+    worktree.ts    git worktree por card (cria e remove, nunca com --force)
+    perfis.ts      perfis de conta (nome + pasta para CLAUDE_CONFIG_DIR; nunca lê o que há nela)
+    git.ts         git por execFile, sem shell
+    diario.ts      eventos e seus commits de um dia, para o diário
+    contexto.ts    leitura e escrita de CLAUDE.md, regras, agentes e MCPs (.mcp.json) dos projetos
     evolucao.ts    XP e evidências a partir dos cards forjados
+    automacoes.ts  regras quando/se/então ao mudar de coluna, disparos com confirmação e limite por dia
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
   shared/      tipos e nomes de canais IPC usados pelos dois lados
   renderer/    interface React (sem acesso ao Node)
     src/components/  componentes (Sidebar, TopBar, PainelTerminal, PainelCard, Paleta, ModoFoco...)
-    src/screens/     telas (Home, Sprint, Workspace, Contexto, Evolucao, Configuracoes)
+    src/screens/     telas (Home, Sprint, Workspace, Diario, Contexto, Evolucao, Automacoes, Seguranca, Configuracoes)
     src/dados.ts     hooks que leem o main e assinam as mudanças
+    src/preferencias.ts  preferências de aparência e ritmo (localStorage, sem IPC)
+    src/diario.ts    resumo do dia e rascunho da daily (puro)
+    src/mcps.ts      servidores do .mcp.json, liga e desliga, edição cirúrgica do JSON (puro)
     src/contexto.ts  avaliação do CLAUDE.md, diff e formato dos agentes (puro, sem IPC)
     src/styles/      tokens.css, global.css e componentes.css
 ```
@@ -92,7 +102,18 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Updaters de `setState` não podem ter efeito colateral (o StrictMode chama duas vezes). Gere ids fora do updater.
 - Claude Code: `--mcp-config` expande `${VAR}` na URL e nos headers; hooks HTTP só expandem `$VAR` nos headers listados em `allowedEnvVars`, e a URL do hook não é expandida (vai literal no arquivo).
 - O hook `SessionStart` por HTTP não chega; o evento de sessão é registrado quando o botão abre o Claude.
-- Sessões abertas pela Bigorna usam `--permission-mode default`, para nunca herdar um modo automático do usuário.
+- Sessões abertas pela Bigorna sempre passam `--permission-mode` explícito (o do projeto: `default`, `plan` ou `acceptEdits`), para nunca herdar um modo automático do usuário. Não oferecer modos que pulam a pergunta de comando.
+- A status line da Bigorna (precisa de `node` no PATH) substitui a do usuário nas sessões abertas pelo app. Ela roda logo no início da sessão, então também marca a sessão como aberta.
+- MCPs: no `.claude/settings.local.json` a Bigorna só muda `enabledMcpjsonServers`, `disabledMcpjsonServers` e `enableAllProjectMcpServers`; o main recusa mudança em qualquer outra chave. Do `~/.claude.json` saem só nome, tipo e alvo dos servidores (URL sem query), nunca env, headers ou dados da conta.
+- Tema: `aplicarAparencia()` em `preferencias.ts` troca `data-tema` no `<html>` antes de qualquer efeito do React e avisa o terminal (`EVENTO_TEMA`), porque o xterm lê a paleta dos tokens em JS. Cor nova entra nos dois temas em `tokens.css`, com contraste AA conferido.
+- Perfil nos eventos: o MCP e os hooks rodam dentro de `comPerfil` (AsyncLocalStorage em `kanban.ts`), e `registrarEvento` grava o perfil sozinho. Ação da IA fora de um pedido (ex.: ao fechar o terminal) precisa de `comPerfil` explícito.
+- Automações: `moverCard` emite `movido` só quando a coluna muda, e `automacoes.ts` cria um disparo por regra. O texto pedido ao Claude é montado no main e vale uma vez por `disparoId`; o renderer só abre a aba. O agente precisa existir onde a sessão abre (no worktree, só o que foi commitado).
+- Prévia: a `WebContentsView` fica por cima do HTML. Painel sobreposto novo precisa de `data-sobrepoe` na raiz (quando aberto), senão fica atrás da prévia.
+- Instalador: o `node-pty` sai de `prebuilds/win32-x64` em `app.asar.unpacked` (`npmRebuild: false`). O app instalado divide a pasta de dados e a trava de instância única com o `npm run dev`.
+- Imagens: ilustrações de estado vazio em `src/renderer/src/assets/ilustracoes/` (PNG transparente, traço cinza quente que serve nos dois temas), usadas pelo componente `Ilustracao`. O ícone sai de `build/icon.ico`; a lateral do instalador é BMP de 24 bits, 164x314 (o NSIS não aceita PNG).
+- Atalhos de tela (Ctrl+1..9) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
+- `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
+- Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.
 
 ## Git
 

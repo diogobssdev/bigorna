@@ -1,19 +1,21 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { app } from 'electron'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
-import { COLUNAS, type CardDetalhe } from '../shared/api'
-import { receberHook } from './ia'
+import { COLUNAS, FERRAMENTAS_PRE_LIBERADAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
+import { perfilDoTerminal, receberHook, receberUso } from './ia'
 import {
   ErroKanban,
+  comPerfil,
   comentarCard,
   criarCard,
   criarSubtarefa,
+  editarCard,
   idCard,
   lerCard,
   listarCards,
@@ -25,13 +27,15 @@ import {
 /**
  * Servidor local da Bigorna, numa porta só:
  *  - /mcp: servidor MCP "bigorna", por onde o Claude Code enxerga o Kanban;
- *  - /hooks: receptor dos hooks do Claude Code, que viram status no card.
+ *  - /hooks: receptor dos hooks do Claude Code, que viram status no card;
+ *  - /uso: números da status line (contexto, custo estimado, limites).
  * Ouve só em 127.0.0.1 e exige um token gerado a cada início do app.
  */
 
 const HOST = '127.0.0.1'
 const CAMINHO_MCP = '/mcp'
 const CAMINHO_HOOKS = '/hooks'
+const CAMINHO_USO = '/uso'
 /** Pedidos MCP e cargas de hook são JSON pequenos; nada aqui precisa passar disso. */
 const LIMITE_CORPO = 1024 * 1024
 
@@ -89,12 +93,38 @@ function cardEmTexto({ card, subtarefas, eventos }: CardDetalhe): string {
       ? subtarefas.map((s) => `- [${s.feita ? 'x' : ' '}] (id ${s.id}) ${s.titulo}`).join('\n')
       : '(nenhuma)'
   ]
+  if (card.passagem) {
+    linhas.push('', '## Passagem de contexto', card.passagem)
+  }
   const conversa = eventos.filter((e) => e.tipo === 'comentario' || e.tipo === 'progresso').slice(-15)
   if (conversa.length) {
     linhas.push('', '## Comentários e progresso recentes')
     for (const e of conversa) {
       const quem = e.autor === 'ia' ? 'IA' : e.autor === 'voce' ? 'Dev' : 'Sistema'
       linhas.push(`- ${e.criadoEm.slice(0, 16).replace('T', ' ')} ${quem}: ${e.texto}`)
+    }
+  }
+  return linhas.join('\n')
+}
+
+/** O card mais o que já foi feito nele: o bastante para uma sessão nova continuar sem perguntar. */
+function contextoEmTexto(detalhe: CardDetalhe): string {
+  const linhas = [cardEmTexto(detalhe)]
+  if (!detalhe.card.passagem) {
+    linhas.push(
+      '',
+      '## Passagem de contexto',
+      '(vazia: ninguém registrou ainda. Ao parar de trabalhar, escreva uma com atualizar_passagem.)'
+    )
+  }
+  const atividade = detalhe.eventos.filter((e) => e.tipo === 'comando' || e.tipo === 'arquivo' || e.tipo === 'movido')
+  const arquivos = [...new Set(detalhe.eventos.filter((e) => e.tipo === 'arquivo').map((e) => e.texto))].slice(-30)
+  if (arquivos.length) linhas.push('', '## Arquivos já alterados neste card', ...arquivos.map((a) => `- ${a}`))
+  const recentes = atividade.filter((e) => e.tipo !== 'arquivo').slice(-15)
+  if (recentes.length) {
+    linhas.push('', '## Atividade recente')
+    for (const e of recentes) {
+      linhas.push(`- ${e.criadoEm.slice(0, 16).replace('T', ' ')} ${e.tipo === 'comando' ? `$ ${e.texto}` : e.texto}`)
     }
   }
   return linhas.join('\n')
@@ -109,6 +139,7 @@ function criarServidorMcp(): McpServer {
       instructions:
         'Kanban da Bigorna, o app onde o dev organiza a sprint. Leia o card antes de trabalhar nele, ' +
         'registre o progresso em marcos importantes e mova para "Em revisão" quando terminar. ' +
+        'Ao parar de trabalhar num card, deixe a passagem de contexto em dia com atualizar_passagem. ' +
         'Só o dev move cards para "Feito".'
     }
   )
@@ -144,6 +175,45 @@ function criarServidorMcp(): McpServer {
         const detalhe = lerCard(idCard(id))
         if (!detalhe) throw new ErroKanban(`Card ${id} não existe`)
         return cardEmTexto(detalhe)
+      })
+  )
+
+  mcp.registerTool(
+    'contexto_do_card',
+    {
+      title: 'Contexto do card',
+      description:
+        'Tudo para continuar um card de onde parou: o card, a passagem de contexto deixada pela sessão anterior, ' +
+        'os arquivos já alterados e a atividade recente. Use no começo de uma sessão num card já começado.',
+      inputSchema: { id: esquemaId },
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    ({ id }) =>
+      executar(() => {
+        const detalhe = lerCard(idCard(id))
+        if (!detalhe) throw new ErroKanban(`Card ${id} não existe`)
+        return contextoEmTexto(detalhe)
+      })
+  )
+
+  mcp.registerTool(
+    'atualizar_passagem',
+    {
+      title: 'Atualizar passagem de contexto',
+      description:
+        'Substitui a passagem de contexto do card: um resumo curto em markdown para outra sessão continuar. ' +
+        'Use as seções Objetivo, Decisões, Arquivos mexidos, O que falta e Próximos passos. ' +
+        'Atualize ao parar de trabalhar no card e quando o dev pedir.',
+      inputSchema: {
+        id: esquemaId,
+        texto: z.string().min(1).max(LIMITES_CARD.passagem).describe('A passagem inteira, que substitui a anterior')
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    },
+    ({ id, texto }) =>
+      executar(() => {
+        editarCard(idCard(id), { passagem: texto }, 'ia')
+        return 'Passagem de contexto atualizada.'
       })
   )
 
@@ -291,7 +361,7 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
   if (!tokenConfere(req.headers.authorization, token)) return responder(res, 401, 'Token inválido')
 
   const url = new URL(req.url ?? '/', `http://${HOST}`)
-  if (url.pathname !== CAMINHO_MCP && url.pathname !== CAMINHO_HOOKS) return responder(res, 404, 'Não encontrado')
+  if (![CAMINHO_MCP, CAMINHO_HOOKS, CAMINHO_USO].includes(url.pathname)) return responder(res, 404, 'Não encontrado')
 
   // Sem sessão: cada POST é independente, então GET (fluxo SSE) e DELETE não se aplicam.
   if (req.method !== 'POST') {
@@ -306,9 +376,14 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
     return responder(res, 400, 'Corpo inválido')
   }
 
-  if (url.pathname === CAMINHO_HOOKS) {
-    const terminal = Number(req.headers['x-bigorna-terminal'])
-    if (Number.isInteger(terminal)) receberHook(terminal, corpo)
+  const terminal = Number(req.headers['x-bigorna-terminal'])
+  const perfil = Number.isInteger(terminal) ? perfilDoTerminal(terminal) : null
+
+  if (url.pathname === CAMINHO_HOOKS || url.pathname === CAMINHO_USO) {
+    if (Number.isInteger(terminal)) {
+      const receber = url.pathname === CAMINHO_HOOKS ? receberHook : receberUso
+      comPerfil(perfil, () => receber(terminal, corpo))
+    }
     // Resposta vazia: a Bigorna só observa, nunca decide pelo dev.
     res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
     return
@@ -320,8 +395,11 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
     void transporte.close()
     void mcp.close()
   })
-  await mcp.connect(transporte)
-  await transporte.handleRequest(req, res, corpo)
+  // Tudo que as ferramentas gravarem durante este pedido leva o perfil da sessão.
+  await comPerfil(perfil, async () => {
+    await mcp.connect(transporte)
+    await transporte.handleRequest(req, res, corpo)
+  })
 }
 
 /* ───────────── arquivos para o Claude Code ───────────── */
@@ -335,6 +413,47 @@ const EVENTOS_DE_HOOK = [
   'Stop',
   'SessionEnd'
 ] as const
+
+/**
+ * Status line das sessões da Bigorna: mostra uma linha curta e repassa ao app
+ * só os números que ele usa. Roda no Node de quem usa; sem Node no PATH, a
+ * Bigorna não instala a status line e o resto segue igual.
+ */
+const SCRIPT_STATUS_LINE = `// Gerado pela Bigorna a cada início. Não edite: será sobrescrito.
+let entrada = ''
+process.stdin.setEncoding('utf8')
+process.stdin.on('data', (parte) => { entrada += parte })
+process.stdin.on('end', async () => {
+  let d = {}
+  try { d = JSON.parse(entrada) } catch {}
+  const pct = (v) => (typeof v === 'number' ? Math.round(v) + '%' : null)
+  const partes = ['Bigorna', process.env.BIGORNA_CARD_ID, d.model && d.model.display_name]
+  const ctx = pct(d.context_window && d.context_window.used_percentage)
+  if (ctx) partes.push('contexto ' + ctx)
+  const h5 = pct(d.rate_limits && d.rate_limits.five_hour && d.rate_limits.five_hour.used_percentage)
+  if (h5) partes.push('5h ' + h5)
+  console.log(partes.filter(Boolean).join(' · '))
+  const { BIGORNA_MCP_URL: url, BIGORNA_MCP_TOKEN: token, BIGORNA_TERMINAL_ID: terminal } = process.env
+  if (!url || !token || !terminal) return
+  const corpo = { model: d.model, context_window: d.context_window, cost: d.cost, rate_limits: d.rate_limits }
+  try {
+    await fetch(url.replace(/\\/mcp$/, '/uso'), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'X-Bigorna-Terminal': terminal },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(1500)
+    })
+  } catch {}
+})
+`
+
+function temNode(): boolean {
+  const nomes = process.platform === 'win32' ? ['node.exe'] : ['node']
+  return (process.env.PATH ?? '')
+    .split(delimiter)
+    .filter(Boolean)
+    .some((pasta) => nomes.some((nome) => existsSync(join(pasta, nome))))
+}
 
 /**
  * Configs que o Claude Code lê. O token entra por variável de ambiente do
@@ -352,7 +471,8 @@ function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings:
       bigorna: {
         type: 'http',
         url: '${BIGORNA_MCP_URL}',
-        headers: { Authorization: 'Bearer ${BIGORNA_MCP_TOKEN}' }
+        // O terminal diz de qual sessão (e perfil de conta) vem cada ação da IA no Kanban.
+        headers: { Authorization: 'Bearer ${BIGORNA_MCP_TOKEN}', 'X-Bigorna-Terminal': '${BIGORNA_TERMINAL_ID}' }
       }
     }
   }
@@ -375,12 +495,23 @@ function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings:
   const arquivoSettings = join(pasta, 'bigorna.settings.json')
   const settings = {
     // Só leitura do Kanban dispensa pergunta; tudo que escreve continua pedindo.
-    permissions: { allow: ['mcp__bigorna__listar_cards', 'mcp__bigorna__ler_card'] },
-    hooks: Object.fromEntries(EVENTOS_DE_HOOK.map((evento) => [evento, [gancho]]))
+    permissions: {
+      allow: FERRAMENTAS_PRE_LIBERADAS.map((nome) => `mcp__bigorna__${nome}`)
+    },
+    hooks: Object.fromEntries(EVENTOS_DE_HOOK.map((evento) => [evento, [gancho]])),
+    ...statusLine(pasta)
   }
   writeFileSync(arquivoSettings, JSON.stringify(settings, null, 2) + '\n', 'utf8')
 
   return { arquivoMcp, arquivoSettings }
+}
+
+function statusLine(pasta: string): { statusLine?: { type: 'command'; command: string } } {
+  if (!temNode()) return {}
+  const script = join(pasta, 'bigorna-statusline.mjs')
+  writeFileSync(script, SCRIPT_STATUS_LINE, 'utf8')
+  // Barra normal: no Windows o comando pode rodar no Git Bash, que come a invertida.
+  return { statusLine: { type: 'command', command: `node "${script.replaceAll('\\', '/')}"` } }
 }
 
 export async function iniciarServidorLocal(): Promise<ConexaoLocal> {

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ArquivoContexto, ContextoProjeto } from '../../../shared/api'
+import { GerenciadorMcp } from '../components/GerenciadorMcp'
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import {
+  AGENTES_PRONTOS,
   FERRAMENTAS_AGENTE,
   agenteEmMarkdown,
   analisar,
@@ -15,8 +17,9 @@ import {
   type Agente
 } from '../contexto'
 import { mensagemDeErro, useProjetos } from '../dados'
+import { Ilustracao } from '../components/Ilustracao'
 
-type Aba = 'claude' | 'agentes'
+type Aba = 'claude' | 'agentes' | 'mcps'
 
 interface Pendente {
   caminho: string
@@ -72,9 +75,9 @@ export function Contexto(): React.JSX.Element {
   if (projetos.length === 0) {
     return (
       <section className="tela">
-        <TopBar titulo="Contexto da IA" subtitulo="CLAUDE.md, regras e agentes de cada projeto, com explicação de cada parte." />
+        <TopBar titulo="Contexto da IA" subtitulo="CLAUDE.md, regras, agentes e MCPs de cada projeto, com explicação de cada parte." />
         <div className="workspace-vazio painel">
-          <Icon nome="pasta" tamanho={32} />
+          <Ilustracao nome="bigorna-faisca" tamanho="grande" />
           <h2>Nenhum projeto ainda</h2>
           <p>Adicione a pasta de um repositório para editar o contexto que o Claude Code lê nele.</p>
           <button type="button" className="botao botao-brasa" onClick={() => void window.bigorna.projetos.adicionar()}>
@@ -107,6 +110,9 @@ export function Contexto(): React.JSX.Element {
           <button type="button" role="tab" aria-selected={aba === 'agentes'} onClick={() => setAba('agentes')}>
             Agentes
           </button>
+          <button type="button" role="tab" aria-selected={aba === 'mcps'} onClick={() => setAba('mcps')}>
+            MCPs
+          </button>
         </div>
         {salvo && (
           <span className="contexto-salvo" role="status">
@@ -133,6 +139,17 @@ export function Contexto(): React.JSX.Element {
       )}
       {contexto && aba === 'agentes' && (
         <ConstrutorAgentes
+          key={contexto.projeto.id}
+          contexto={contexto}
+          onRevisar={(p) => {
+            setSalvo(null)
+            setPendente(p)
+          }}
+        />
+      )}
+
+      {contexto && aba === 'mcps' && (
+        <GerenciadorMcp
           key={contexto.projeto.id}
           contexto={contexto}
           onRevisar={(p) => {
@@ -351,11 +368,22 @@ function ConstrutorAgentes({ contexto, onRevisar }: EditorProps): React.JSX.Elem
   const [selecionado, setSelecionado] = useState<string | null>(contexto.agentes[0]?.caminho ?? null)
   const original = contexto.agentes.find((a) => a.caminho === selecionado)
   const [agente, setAgente] = useState<Agente>(() => (original && markdownEmAgente(original.conteudo)) || AGENTE_VAZIO)
+  // Agente pronto escolhido: vale na próxima troca de seleção, em vez do formulário vazio.
+  const pronto = useRef<Agente | null>(null)
 
   useEffect(() => {
     const arquivo = contexto.agentes.find((a) => a.caminho === selecionado)
-    setAgente((arquivo && markdownEmAgente(arquivo.conteudo)) || AGENTE_VAZIO)
+    setAgente((arquivo && markdownEmAgente(arquivo.conteudo)) || pronto.current || AGENTE_VAZIO)
+    pronto.current = null
   }, [selecionado, contexto.agentes])
+
+  const usarPronto = (modelo: Agente): void => {
+    if (selecionado === null) setAgente(modelo)
+    else {
+      pronto.current = modelo
+      setSelecionado(null)
+    }
+  }
 
   const nomeArquivo = nomeDeArquivo(agente.nome)
   const caminho = selecionado ?? `.claude/agents/${nomeArquivo}.md`
@@ -388,6 +416,11 @@ function ConstrutorAgentes({ contexto, onRevisar }: EditorProps): React.JSX.Elem
         <button type="button" className="botao contexto-botao-regra" onClick={() => setSelecionado(null)}>
           <Icon nome="mais" tamanho={14} /> Novo agente
         </button>
+        {AGENTES_PRONTOS.filter((p) => !contexto.agentes.some((a) => a.caminho === `.claude/agents/${p.agente.nome}.md`)).map((p) => (
+          <button key={p.agente.nome} type="button" className="botao contexto-botao-regra" onClick={() => usarPronto(p.agente)}>
+            <Icon nome="mais" tamanho={14} /> {p.rotulo} (pronto)
+          </button>
+        ))}
         <p className="contexto-nota">
           Cada agente vira um subagente do Claude Code em <code>.claude/agents</code>. Ele funciona também fora da Bigorna.
         </p>
@@ -500,7 +533,7 @@ function RevisaoDiff({ pendente, onCancelar, onConfirmar }: RevisaoProps): React
 
   // Portal: a animação de entrada da tela cria um bloco de contenção para position: fixed.
   return createPortal(
-    <div className="paleta-fundo" onMouseDown={(e) => e.target === e.currentTarget && onCancelar()}>
+    <div className="paleta-fundo" data-sobrepoe onMouseDown={(e) => e.target === e.currentTarget && onCancelar()}>
       <div className="paleta-caixa revisao" role="dialog" aria-modal="true" aria-label={`Revisar ${pendente.caminho}`}>
         <header className="revisao-topo">
           <code>{pendente.caminho}</code>

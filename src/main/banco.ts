@@ -54,6 +54,53 @@ const MIGRACOES: string[] = [
     nome TEXT PRIMARY KEY,
     valor INTEGER NOT NULL
   );
+  `,
+  // Passagem: o resumo que deixa outra sessão (ou outra conta) continuar o card.
+  `
+  ALTER TABLE cards ADD COLUMN passagem TEXT NOT NULL DEFAULT '';
+  `,
+  // Por projeto: com que permissão o Claude Code abre e se cada card ganha um worktree.
+  `
+  ALTER TABLE projetos ADD COLUMN modo_permissao TEXT NOT NULL DEFAULT 'default';
+  ALTER TABLE projetos ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE cards ADD COLUMN worktree TEXT;
+  `,
+  // Perfis de conta do Claude Code (cada um com seu CLAUDE_CONFIG_DIR) e quem fez cada evento.
+  `
+  CREATE TABLE perfis (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL UNIQUE,
+    pasta TEXT NOT NULL UNIQUE,
+    criado_em TEXT NOT NULL
+  );
+  ALTER TABLE cards ADD COLUMN perfil_id TEXT REFERENCES perfis(id) ON DELETE SET NULL;
+  ALTER TABLE eventos ADD COLUMN perfil TEXT;
+  `,
+  // Automações: regras quando/se/então e o registro de cada disparo.
+  `
+  CREATE TABLE automacoes (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    ligada INTEGER NOT NULL DEFAULT 1,
+    coluna TEXT NOT NULL,
+    projeto_id TEXT REFERENCES projetos(id) ON DELETE CASCADE,
+    quem TEXT NOT NULL DEFAULT 'qualquer',
+    acao TEXT NOT NULL,
+    alvo TEXT NOT NULL,
+    confirmar INTEGER NOT NULL DEFAULT 1,
+    limite_dia INTEGER NOT NULL DEFAULT 5,
+    criado_em TEXT NOT NULL
+  );
+  CREATE TABLE disparos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    automacao_id TEXT NOT NULL REFERENCES automacoes(id) ON DELETE CASCADE,
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    estado TEXT NOT NULL,
+    detalhe TEXT NOT NULL DEFAULT '',
+    criado_em TEXT NOT NULL,
+    resolvido_em TEXT
+  );
+  CREATE INDEX disparos_por_automacao ON disparos(automacao_id, criado_em);
   `
 ]
 

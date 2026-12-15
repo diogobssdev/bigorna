@@ -3,16 +3,20 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
-import { IPC, LIMITES_TERMINAL, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
+import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type PerfilConta, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
+import { consumirPedidoDeAgente } from './automacoes'
 import { esquecerTerminalIa, registrarTerminalIa } from './ia'
-import { idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
+import { ErroKanban, comPerfil, definirPerfilDoCard, idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
+import { nomeDoPerfil, perfilPorId } from './perfis'
 import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
+import { garantirWorktree } from './worktree'
 
 interface Sessao {
   pty: IPty
   shell: Shell
   cardId: string | null
+  perfil: PerfilConta | null
   dono: number
   pendente: string
   agendado: NodeJS.Timeout | null
@@ -65,12 +69,16 @@ function escolherShell(): Shell {
 }
 
 /** Ambiente do shell sem as variáveis internas do Electron, que confundem o Node de lá. */
-function ambienteDoShell(terminalId: number, cardId: string | null): Record<string, string> {
+function ambienteDoShell(terminalId: number, cardId: string | null, perfil: PerfilConta | null): Record<string, string> {
   const ambiente: Record<string, string> = {}
   for (const [chave, valor] of Object.entries(process.env)) {
     if (valor === undefined || chave.startsWith('ELECTRON_')) continue
     ambiente[chave] = valor
   }
+  // Perfil de conta: o Claude Code deste shell lê login e configuração da pasta
+  // do perfil. Sem perfil, vale o que o usuário já tinha (~/.claude ou o próprio
+  // CLAUDE_CONFIG_DIR dele).
+  if (perfil) ambiente.CLAUDE_CONFIG_DIR = perfil.pasta
   ambiente.COLORTERM = 'truecolor'
   ambiente.TERM_PROGRAM = 'Bigorna'
   ambiente.TERM_PROGRAM_VERSION = app.getVersion()
@@ -96,15 +104,16 @@ function citar(valor: string, tipo: Shell['tipo']): string {
 }
 
 /** O main monta o comando; o renderer só pede "abra o Claude Code". */
-function comandoClaude(sessao: Sessao): string {
+function comandoClaude(sessao: Sessao, pedido?: string): string {
   const local = conexaoLocal()
   if (!local) return 'claude\r'
   const partes = [
     'claude',
-    // Fase 1 do plano: a sessão aberta pela Bigorna sempre pede antes de editar
-    // arquivos e rodar comandos, mesmo que o padrão do usuário seja outro.
+    // Sempre explícito, para nunca herdar um modo automático do usuário. O
+    // padrão pede antes de editar e rodar comando; o projeto pode escolher
+    // outro modo da lista fechada, e só cards dele usam.
     '--permission-mode',
-    'default',
+    modoDaSessao(sessao),
     '--mcp-config',
     citar(local.arquivoMcp, sessao.shell.tipo),
     '--settings',
@@ -112,16 +121,23 @@ function comandoClaude(sessao: Sessao): string {
   ]
   // Só o id vai no comando: o conteúdo do card a IA lê pelo MCP. Assim nenhum
   // texto escrito no card chega ao shell como comando.
-  if (sessao.cardId) partes.push(citar(promptDoCard(sessao.cardId), sessao.shell.tipo))
+  if (sessao.cardId) partes.push(citar(pedido ?? promptDoCard(sessao.cardId), sessao.shell.tipo))
   return `${partes.join(' ')}\r`
+}
+
+function modoDaSessao(sessao: Sessao): string {
+  const modo = sessao.cardId ? projetoDoCard(sessao.cardId)?.modoPermissao : undefined
+  return modo && (MODOS_PERMISSAO as readonly string[]).includes(modo) ? modo : 'default'
 }
 
 function promptDoCard(cardId: string): string {
   return (
     `Vamos trabalhar no card ${cardId} da Bigorna. ` +
-    'Leia o card com a ferramenta ler_card do MCP bigorna e mova para Em progresso. ' +
+    'Leia o card com a ferramenta contexto_do_card do MCP bigorna (ela traz a passagem de quem trabalhou antes) ' +
+    'e mova para Em progresso. ' +
     'Antes de mudar arquivos, me mostre um plano curto e crie as subtarefas no card. ' +
-    'Registre o progresso nos marcos importantes e, ao terminar, mova para Em revisão.'
+    'Registre o progresso nos marcos importantes. Ao terminar ou parar, atualize a passagem de contexto ' +
+    'com atualizar_passagem e, se terminou, mova para Em revisão.'
   )
 }
 
@@ -200,16 +216,30 @@ function observarJanela(janela: WebContents): void {
   })
 }
 
-/** Pasta do projeto do card, se ela ainda existir; senão a pasta do usuário. */
-function pastaDoCard(cardId: string | null): string {
-  if (cardId) {
-    const projeto = projetoDoCard(cardId)
-    if (projeto && existsSync(projeto.pasta)) return projeto.pasta
+/**
+ * Worktree do card (criado agora, se o projeto usa), senão a pasta do projeto,
+ * senão a do usuário. Falha no git não impede o terminal: fica registrada no card.
+ */
+async function pastaDoCard(cardId: string | null): Promise<string> {
+  if (!cardId) return homedir()
+  try {
+    const worktree = await garantirWorktree(cardId)
+    if (worktree) return worktree
+  } catch (erro) {
+    const motivo = erro instanceof ErroKanban ? erro.message : 'erro inesperado'
+    registrarEventoExterno(cardId, 'sessao', 'sistema', `Não consegui preparar o worktree (${motivo}). Abri na pasta do projeto.`)
   }
-  return homedir()
+  const projeto = projetoDoCard(cardId)
+  return projeto && existsSync(projeto.pasta) ? projeto.pasta : homedir()
 }
 
-function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | null): SessaoTerminal {
+function abrir(
+  janela: WebContents,
+  tamanho: TamanhoTerminal,
+  cardId: string | null,
+  pasta: string,
+  perfil: PerfilConta | null
+): SessaoTerminal {
   const abertas = [...sessoes.values()].filter((s) => s.dono === janela.id).length
   if (abertas >= LIMITES_TERMINAL.sessoesPorJanela) {
     throw new Error('Limite de terminais abertos nesta janela')
@@ -217,18 +247,17 @@ function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | n
 
   const id = proximoId++
   const shell = escolherShell()
-  const pasta = pastaDoCard(cardId)
   const pty = spawn(shell.arquivo, shell.args, {
     name: 'xterm-256color',
     cols: tamanho.cols,
     rows: tamanho.rows,
     cwd: pasta,
-    env: ambienteDoShell(id, cardId)
+    env: ambienteDoShell(id, cardId, perfil)
   })
 
-  const sessao: Sessao = { pty, shell, cardId, dono: janela.id, pendente: '', agendado: null }
+  const sessao: Sessao = { pty, shell, cardId, perfil, dono: janela.id, pendente: '', agendado: null }
   sessoes.set(id, sessao)
-  registrarTerminalIa(id, cardId)
+  registrarTerminalIa(id, cardId, nomeDoPerfil(perfil))
   observarJanela(janela)
 
   pty.onData((dados) => {
@@ -248,17 +277,27 @@ function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | n
 }
 
 export function registrarTerminal(): void {
-  ipcMain.handle(IPC.terminalAbrir, (event, tamanho: unknown, cardId: unknown): SessaoTerminal => {
-    assertTrustedSender(event)
-    const valido = lerTamanho(tamanho)
-    if (!valido) throw new Error('Tamanho de terminal inválido')
-    let card: string | null = null
-    if (cardId !== undefined && cardId !== null) {
-      card = idCard(cardId)
-      if (!lerCard(card)) throw new Error('Card não encontrado')
+  ipcMain.handle(
+    IPC.terminalAbrir,
+    async (event, tamanho: unknown, cardId: unknown, perfilId: unknown): Promise<SessaoTerminal> => {
+      assertTrustedSender(event)
+      const valido = lerTamanho(tamanho)
+      if (!valido) throw new Error('Tamanho de terminal inválido')
+      let card: string | null = null
+      if (cardId !== undefined && cardId !== null) {
+        card = idCard(cardId)
+        if (!lerCard(card)) throw new Error('Card não encontrado')
+      }
+      // O renderer só aponta um perfil cadastrado; a pasta vem do banco.
+      // undefined = o último perfil do card; null = Padrão.
+      const pedido = perfilId === undefined ? (card ? lerCard(card)?.card.perfilId : null) : perfilId
+      const perfil = pedido === null || pedido === undefined ? null : perfilPorId(pedido)
+      if (pedido && !perfil && perfilId !== undefined) throw new Error('Perfil não encontrado')
+      if (card && perfilId !== undefined) definirPerfilDoCard(card, perfil?.id ?? null)
+      const pasta = await pastaDoCard(card)
+      return abrir(event.sender, valido, card, pasta, perfil)
     }
-    return abrir(event.sender, valido, card)
-  })
+  )
 
   ipcMain.on(IPC.terminalEscrever, (event, id: unknown, dados: unknown) => {
     if (!confiavel(event)) return
@@ -275,12 +314,23 @@ export function registrarTerminal(): void {
     if (sessao && valido) sessao.pty.resize(valido.cols, valido.rows)
   })
 
-  ipcMain.on(IPC.terminalAbrirClaude, (event, id: unknown) => {
+  ipcMain.on(IPC.terminalAbrirClaude, (event, id: unknown, disparoId: unknown) => {
     if (!confiavel(event)) return
     const sessao = sessaoDe(event.sender, id)
     if (!sessao) return
-    sessao.pty.write(comandoClaude(sessao))
-    if (sessao.cardId) registrarEventoExterno(sessao.cardId, 'sessao', 'sistema', 'Claude Code aberto neste card')
+    // Pedido de automação: o texto vem do main e vale uma vez. Disparo
+    // desconhecido não roda nada, em vez de cair no pedido comum.
+    let pedido: string | undefined
+    if (disparoId !== undefined) {
+      pedido = consumirPedidoDeAgente(disparoId, sessao.cardId) ?? undefined
+      if (!pedido) return
+    }
+    sessao.pty.write(comandoClaude(sessao, pedido))
+    const cardId = sessao.cardId
+    if (cardId) {
+      const nome = nomeDoPerfil(sessao.perfil)
+      comPerfil(nome, () => registrarEventoExterno(cardId, 'sessao', 'sistema', `Claude Code aberto neste card (perfil ${nome})`))
+    }
   })
 
   ipcMain.on(IPC.terminalFechar, (event, id: unknown) => {

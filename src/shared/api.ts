@@ -23,10 +23,19 @@ export interface Card {
   descricao: string
   /** Critérios de aceite, um por linha. */
   criterios: string
+  /**
+   * Passagem de contexto: objetivo, decisões, arquivos mexidos, o que falta.
+   * Mora no app, não na conversa, para outra sessão ou conta continuar o card.
+   */
+  passagem: string
   coluna: Coluna
   stack: string[]
   tamanho: Tamanho
   projetoId: string | null
+  /** Pasta do git worktree do card, quando o projeto usa um por card. */
+  worktree: string | null
+  /** Perfil de conta da última sessão aberta no card (null = Padrão). */
+  perfilId: string | null
   ordem: number
   criadoEm: string
   atualizadoEm: string
@@ -61,6 +70,14 @@ export interface EventoCard {
   autor: Autor
   texto: string
   criadoEm: string
+  /** Perfil de conta da sessão que gerou o evento, quando veio da IA ou do sistema. */
+  perfil: string | null
+}
+
+/** Evento com o card a que pertence: para o registro de segurança e o diário. */
+export interface EventoComCard extends EventoCard {
+  tituloCard: string
+  colunaCard: Coluna
 }
 
 export interface CardDetalhe {
@@ -83,6 +100,7 @@ export interface EdicaoCard {
   titulo?: string
   descricao?: string
   criterios?: string
+  passagem?: string
   stack?: string[]
   tamanho?: Tamanho
   projetoId?: string | null
@@ -93,6 +111,7 @@ export const LIMITES_CARD = {
   titulo: 200,
   descricao: 20_000,
   criterios: 10_000,
+  passagem: 20_000,
   comentario: 10_000,
   subtarefa: 300,
   stackItens: 12,
@@ -110,17 +129,73 @@ export interface KanbanApi {
   marcarSubtarefa: (subtarefaId: number, feita: boolean) => Promise<void>
   removerSubtarefa: (subtarefaId: number) => Promise<void>
   excluir: (id: string) => Promise<void>
+  /** Tira o worktree do card. O git recusa se houver mudança não commitada; a branch fica. */
+  removerWorktree: (id: string) => Promise<void>
+  /** O que a IA e o sistema fizeram em todos os cards, do mais recente ao mais antigo. */
+  registro: () => Promise<EventoComCard[]>
   /** Avisa quando qualquer card muda (pelo app ou pela IA). */
   aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
+/** Quantos eventos o registro de segurança mostra. */
+export const LIMITE_REGISTRO = 300
+
+/**
+ * Ferramentas do MCP da Bigorna que o Claude Code usa sem perguntar: só leitura.
+ * Todo o resto (mover, comentar, criar) pede a sua aprovação.
+ */
+export const FERRAMENTAS_PRE_LIBERADAS = ['listar_cards', 'ler_card', 'contexto_do_card'] as const
+
+/* ───────────────────────── Diário ───────────────────────── */
+
+export interface CommitDoDia {
+  projeto: string
+  hash: string
+  assunto: string
+  em: string
+}
+
+/** Tudo que aconteceu num dia, para o diário de bordo e o rascunho da daily. */
+export interface DiaDeTrabalho {
+  /** AAAA-MM-DD, no fuso desta máquina. */
+  data: string
+  eventos: EventoComCard[]
+  /** Seus commits do dia (autor = user.email do git), em todas as branches. */
+  commits: CommitDoDia[]
+  /** Projetos onde o git não respondeu (pasta sem repositório, git ausente). */
+  semGit: string[]
+}
+
+export interface DiarioApi {
+  dia: (data: string) => Promise<DiaDeTrabalho>
+}
+
+export const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/
+
 /* ───────────────────────── Projetos ───────────────────────── */
+
+/**
+ * Modos de permissão que a Bigorna oferece. De propósito, nenhum que pule
+ * perguntas de comando (bypassPermissions, auto, dontAsk): quem quiser isso
+ * liga no próprio Claude Code, sabendo o que faz.
+ */
+export const MODOS_PERMISSAO = ['default', 'plan', 'acceptEdits'] as const
+export type ModoPermissao = (typeof MODOS_PERMISSAO)[number]
 
 /** Pasta de código onde o Claude Code abre quando o card é deste projeto. */
 export interface Projeto {
   id: string
   nome: string
   pasta: string
+  /** Modo com que o Claude Code abre nos cards deste projeto. */
+  modoPermissao: ModoPermissao
+  /** Se cada card ganha um git worktree próprio ao começar. */
+  worktree: boolean
+}
+
+export interface ConfigProjeto {
+  modoPermissao?: ModoPermissao
+  worktree?: boolean
 }
 
 export interface ProjetosApi {
@@ -128,19 +203,141 @@ export interface ProjetosApi {
   /** O main abre o seletor de pasta do Windows; o renderer nunca manda um caminho. */
   adicionar: () => Promise<Projeto | null>
   remover: (id: string) => Promise<void>
+  configurar: (id: string, config: ConfigProjeto) => Promise<Projeto>
   aoMudar: (ouvinte: () => void) => Desinscrever
+}
+
+/* ───────────────────────── Perfis de conta ───────────────────────── */
+
+/**
+ * Uma conta do Claude Code: só o nome e a pasta de configuração
+ * (CLAUDE_CONFIG_DIR). O login mora nessa pasta, feito pelo próprio Claude
+ * Code; a Bigorna nunca abre o que há dentro dela.
+ */
+export interface PerfilConta {
+  id: string
+  nome: string
+  pasta: string
+}
+
+/** Sem perfil escolhido, o Claude Code usa a configuração normal do usuário. */
+export const PERFIL_PADRAO = 'Padrão'
+
+export const LIMITE_NOME_PERFIL = 40
+
+export interface PerfisApi {
+  listar: () => Promise<PerfilConta[]>
+  /** Pasta nova em ~/.claude-<nome>, ou uma existente escolhida no seletor do Windows. */
+  criar: (nome: string, pastaExistente: boolean) => Promise<PerfilConta | null>
+  /** Tira da Bigorna; a pasta e o login continuam no disco. */
+  remover: (id: string) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
+}
+
+/* ───────────────────────── Automações ───────────────────────── */
+
+/** Quem moveu o card, para a condição "se" da regra. */
+export const QUEM_MOVEU = ['qualquer', 'voce', 'ia'] as const
+export type QuemMoveu = (typeof QUEM_MOVEU)[number]
+
+/**
+ * O que a regra faz. "agente" abre uma aba nova do card e roda o Claude Code
+ * pedindo o subagente do projeto; "comentar" só escreve no card.
+ */
+export const ACOES_AUTOMACAO = ['agente', 'comentar'] as const
+export type AcaoAutomacao = (typeof ACOES_AUTOMACAO)[number]
+
+export interface Automacao {
+  id: string
+  nome: string
+  ligada: boolean
+  /** Quando: o card chegou nesta coluna. */
+  coluna: Coluna
+  /** Se: só cards deste projeto (null = qualquer). */
+  projetoId: string | null
+  /** Se: movido por quem. */
+  quem: QuemMoveu
+  acao: AcaoAutomacao
+  /** Nome do subagente (acao = agente) ou texto do comentário (acao = comentar). */
+  alvo: string
+  /** Pede o seu sim antes de cada execução. */
+  confirmar: boolean
+  limiteDia: number
+  /** Execuções hoje, para mostrar perto do limite. */
+  hoje: number
+}
+
+export type NovaAutomacao = Omit<Automacao, 'id' | 'ligada' | 'hoje'>
+
+export type EstadoDisparo = 'pendente' | 'executado' | 'recusado' | 'limite' | 'erro'
+
+export interface Disparo {
+  id: number
+  automacaoId: string
+  nomeAutomacao: string
+  cardId: string
+  tituloCard: string
+  estado: EstadoDisparo
+  detalhe: string
+  criadoEm: string
+}
+
+export const LIMITES_AUTOMACAO = {
+  nome: 80,
+  comentario: 2_000,
+  limiteDia: [1, 50] as const,
+  /** Quantos disparos o registro mostra. */
+  registro: 200
+} as const
+
+export interface AutomacoesApi {
+  listar: () => Promise<Automacao[]>
+  criar: (nova: NovaAutomacao) => Promise<Automacao>
+  ligar: (id: string, ligada: boolean) => Promise<void>
+  remover: (id: string) => Promise<void>
+  disparos: () => Promise<Disparo[]>
+  /** Responde a um disparo pendente. */
+  confirmar: (disparoId: number) => Promise<void>
+  recusar: (disparoId: number) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
+  /** O main pede uma aba nova do card para rodar o agente de um disparo. */
+  aoAbrirTerminal: (ouvinte: (cardId: string, disparoId: number) => void) => Desinscrever
 }
 
 /* ───────────────────────── Sessões de IA ───────────────────────── */
 
 export type EstadoIa = 'trabalhando' | 'esperando' | 'terminou'
 
-/** Status de um Claude Code aberto pela Bigorna, vindo dos hooks dele. */
+/** Uso de uma janela de limite da conta (5 horas ou 7 dias). */
+export interface LimiteIa {
+  /** De 0 a 100. */
+  pct: number
+  renovaEm: string | null
+}
+
+/**
+ * Números da status line do Claude Code. Tudo estimativa: o custo é calculado
+ * no cliente a preço de tabela, e os limites são da conta inteira.
+ */
+export interface UsoIa {
+  modelo: string | null
+  contextoPct: number | null
+  custoUsd: number | null
+  /** Só para planos Pro, Max e Ultra, e só depois da primeira resposta. */
+  limite5h: LimiteIa | null
+  limite7d: LimiteIa | null
+  em: string
+}
+
+/** Status de um Claude Code aberto pela Bigorna, vindo dos hooks e da status line dele. */
 export interface SessaoIa {
   terminalId: number
   cardId: string | null
   estado: EstadoIa
   desde: string
+  uso: UsoIa | null
+  /** Nome do perfil de conta da sessão. */
+  perfil: string
 }
 
 export interface IaApi {
@@ -165,6 +362,21 @@ export interface DeteccaoProjeto {
   comandos: string[]
 }
 
+/** Servidor MCP configurado fora do projeto (usuário ou local), só para mostrar. */
+export interface McpDeFora {
+  nome: string
+  escopo: 'usuario' | 'local'
+  tipo: string
+  /** Comando com argumentos, ou URL sem query nem usuário. Nunca env nem headers. */
+  alvo: string
+}
+
+/** Liga e desliga dos servidores do .mcp.json guardados pelo próprio Claude Code. */
+export interface AprovacoesMcp {
+  ligados: string[]
+  desligados: string[]
+}
+
 export interface ContextoProjeto {
   projeto: Projeto
   /** CLAUDE.md, .claude/CLAUDE.md e CLAUDE.local.md, existindo ou não. */
@@ -172,7 +384,20 @@ export interface ContextoProjeto {
   regras: ArquivoContexto[]
   agentes: ArquivoContexto[]
   deteccao: DeteccaoProjeto
+  /** .mcp.json da raiz: servidores do projeto, que vão para o Git. */
+  mcp: ArquivoContexto
+  /** .claude/settings.local.json: onde a Bigorna liga e desliga os servidores do projeto. */
+  configLocal: ArquivoContexto
+  /** .claude/settings.json: só leitura aqui, é do time. */
+  configCompartilhada: ArquivoContexto
+  mcpsDeFora: McpDeFora[]
+  aprovacoesLocais: AprovacoesMcp
 }
+
+/** Chaves do settings.local.json que a Bigorna pode mudar. Qualquer outra é recusada. */
+export const CHAVES_MCP_CONFIG = ['enableAllProjectMcpServers', 'enabledMcpjsonServers', 'disabledMcpjsonServers'] as const
+
+export const NOME_MCP = /^[A-Za-z0-9_-]{1,64}$/
 
 export const LIMITES_CONTEXTO = {
   /** Contexto maior que isso já é problema de contexto, não de editor. */
@@ -202,7 +427,37 @@ export interface Evidencia {
   comProgresso: boolean
 }
 
+/**
+ * Matriz júnior → pleno: cada critério é algo observável nos seus cards,
+ * medido sobre os cards forjados. "sem-dados" quando a amostra é pequena
+ * demais para dizer qualquer coisa.
+ */
+export type EixoMatriz = 'tecnica' | 'autonomia' | 'qualidade' | 'colaboracao'
+export type EstadoCriterio = 'atingido' | 'caminho' | 'sem-dados'
+
+export interface CriterioMatriz {
+  id: string
+  /** O comportamento observável, como uma frase sobre você. */
+  texto: string
+  /** Como a Bigorna mede, para você conferir. */
+  como: string
+  valor: number
+  meta: number
+  unidade: '%' | 'cards' | 'stacks' | 'semanas'
+  estado: EstadoCriterio
+  /** Cards que contam a favor (os mais recentes primeiro, no máximo 8). */
+  evidencias: string[]
+}
+
+export interface EixoDaMatriz {
+  id: EixoMatriz
+  nome: string
+  descricao: string
+  criterios: CriterioMatriz[]
+}
+
 export interface ResumoEvolucao {
+  matriz: EixoDaMatriz[]
   xpTotal: number
   porStack: { stack: string; xp: number; cards: number }[]
   /** Cards forjados por semana, da mais antiga (8 semanas atrás) até esta. */
@@ -212,6 +467,39 @@ export interface ResumoEvolucao {
 
 export interface EvolucaoApi {
   resumo: () => Promise<ResumoEvolucao>
+  /**
+   * Salva a matriz e as evidências em Markdown, num arquivo escolhido no
+   * seletor do Windows. O texto é montado no main. Devolve o caminho, ou null se cancelado.
+   */
+  exportar: () => Promise<string | null>
+}
+
+/* ───────────────────────── Prévia ───────────────────────── */
+
+/** Onde desenhar a prévia, em pixels da janela (o main confere e limita). */
+export interface RetanguloPrevia {
+  x: number
+  y: number
+  largura: number
+  altura: number
+}
+
+export interface EstadoPrevia {
+  url: string
+  titulo: string
+  carregando: boolean
+  erro: string | null
+}
+
+/** Prévia do servidor local ao lado do terminal (desenho em docs/seguranca-previa.md). */
+export interface PreviaApi {
+  /** Só http em localhost, 127.0.0.1 ou [::1]; o main recusa o resto. */
+  abrir: (url: string) => Promise<void>
+  /** null esconde (outra tela, painel por cima). */
+  posicionar: (retangulo: RetanguloPrevia | null) => void
+  recarregar: () => Promise<void>
+  fechar: () => Promise<void>
+  aoMudar: (ouvinte: (estado: EstadoPrevia) => void) => Desinscrever
 }
 
 /* ───────────────────────── Terminal ───────────────────────── */
@@ -234,13 +522,19 @@ export interface SessaoTerminal {
 export type Desinscrever = () => void
 
 export interface TerminalApi {
-  /** Com cardId, o shell abre na pasta do projeto do card e sabe de qual card é. */
-  abrir: (tamanho: TamanhoTerminal, cardId?: string) => Promise<SessaoTerminal>
+  /**
+   * Com cardId, o shell abre na pasta do projeto do card e sabe de qual card é.
+   * perfilId: undefined usa o último perfil do card; null, o Padrão.
+   */
+  abrir: (tamanho: TamanhoTerminal, cardId?: string, perfilId?: string | null) => Promise<SessaoTerminal>
   escrever: (id: number, dados: string) => void
   redimensionar: (id: number, tamanho: TamanhoTerminal) => void
   fechar: (id: number) => void
-  /** Pede ao main que rode o Claude Code na sessão, já ligado ao MCP e aos hooks. */
-  abrirClaude: (id: number) => void
+  /**
+   * Pede ao main que rode o Claude Code na sessão, já ligado ao MCP e aos hooks.
+   * Com disparoId, o pedido inicial é o da automação (montado no main).
+   */
+  abrirClaude: (id: number, disparoId?: number) => void
   aoReceber: (ouvinte: (id: number, dados: string) => void) => Desinscrever
   aoSair: (ouvinte: (id: number, codigo: number) => void) => Desinscrever
 }
@@ -251,8 +545,15 @@ export interface ServidorLocalInfo {
   endereco: string | null
 }
 
+export interface Aparencia {
+  tema: 'escuro' | 'claro'
+  mica: boolean
+}
+
 export interface BigornaApi {
   getAppInfo: () => Promise<AppInfo>
+  /** Barra de título no tema e Mica ligada ou não. Devolve se a Mica pegou (Windows 11). */
+  aparencia: (aparencia: Aparencia) => Promise<{ mica: boolean }>
   servidorLocal: () => Promise<ServidorLocalInfo>
   terminal: TerminalApi
   kanban: KanbanApi
@@ -260,12 +561,17 @@ export interface BigornaApi {
   ia: IaApi
   evolucao: EvolucaoApi
   contexto: ContextoApi
+  diario: DiarioApi
+  perfis: PerfisApi
+  automacoes: AutomacoesApi
+  previa: PreviaApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
 export const IPC = {
   appInfo: 'app:info',
   servidorLocal: 'app:servidor-local',
+  aparencia: 'app:aparencia',
   terminalAbrir: 'terminal:abrir',
   terminalEscrever: 'terminal:escrever',
   terminalRedimensionar: 'terminal:redimensionar',
@@ -281,11 +587,34 @@ export const IPC = {
   kanbanSubtarefaMarcar: 'kanban:subtarefa-marcar',
   kanbanSubtarefaRemover: 'kanban:subtarefa-remover',
   kanbanExcluir: 'kanban:excluir',
+  kanbanRemoverWorktree: 'kanban:remover-worktree',
+  kanbanRegistro: 'kanban:registro',
+  diarioDia: 'diario:dia',
+  perfisListar: 'perfis:listar',
+  perfisCriar: 'perfis:criar',
+  perfisRemover: 'perfis:remover',
+  perfisMudou: 'perfis:mudou',
+  automacoesListar: 'automacoes:listar',
+  automacoesCriar: 'automacoes:criar',
+  automacoesLigar: 'automacoes:ligar',
+  automacoesRemover: 'automacoes:remover',
+  automacoesDisparos: 'automacoes:disparos',
+  automacoesConfirmar: 'automacoes:confirmar',
+  automacoesRecusar: 'automacoes:recusar',
+  automacoesMudou: 'automacoes:mudou',
+  automacoesAbrirTerminal: 'automacoes:abrir-terminal',
   projetosListar: 'projetos:listar',
   projetosAdicionar: 'projetos:adicionar',
   projetosRemover: 'projetos:remover',
+  projetosConfigurar: 'projetos:configurar',
   iaListar: 'ia:listar',
   evolucaoResumo: 'evolucao:resumo',
+  evolucaoExportar: 'evolucao:exportar',
+  previaAbrir: 'previa:abrir',
+  previaPosicionar: 'previa:posicionar',
+  previaRecarregar: 'previa:recarregar',
+  previaFechar: 'previa:fechar',
+  previaEstado: 'previa:estado',
   contextoLer: 'contexto:ler',
   contextoSalvar: 'contexto:salvar',
   // main → renderer

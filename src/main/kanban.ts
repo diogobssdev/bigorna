@@ -1,15 +1,21 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { EventEmitter } from 'node:events'
 import { basename } from 'node:path'
 import {
   COLUNAS,
   LIMITES_CARD,
+  LIMITE_REGISTRO,
+  MODOS_PERMISSAO,
   TAMANHOS,
+  type ConfigProjeto,
   type Autor,
   type Card,
   type CardDetalhe,
   type Coluna,
   type EdicaoCard,
   type EventoCard,
+  type EventoComCard,
+  type ModoPermissao,
   type NovoCard,
   type Projeto,
   type Subtarefa,
@@ -30,7 +36,18 @@ export const mudancas = new EventEmitter()
 const avisarCards = (): boolean => mudancas.emit('cards')
 const avisarProjetos = (): boolean => mudancas.emit('projetos')
 
-const agora = (): string => new Date().toISOString()
+export const agora = (): string => new Date().toISOString()
+
+/**
+ * Perfil de conta de quem está agindo agora. O MCP e os hooks rodam o pedido
+ * dentro de comPerfil, e todo evento da IA ou do sistema gravado no meio
+ * leva o nome do perfil, sem passar parâmetro por todas as funções.
+ */
+const perfilDaAcao = new AsyncLocalStorage<string>()
+
+export function comPerfil<T>(perfil: string | null, trabalho: () => T): T {
+  return perfil ? perfilDaAcao.run(perfil, trabalho) : trabalho()
+}
 
 /* ───────────── validação ───────────── */
 
@@ -87,10 +104,13 @@ interface LinhaCard {
   titulo: string
   descricao: string
   criterios: string
+  passagem: string
   coluna: string
   stack: string
   tamanho: string
   projeto_id: string | null
+  worktree: string | null
+  perfil_id: string | null
   ordem: number
   criado_em: string
   atualizado_em: string
@@ -110,10 +130,13 @@ function paraCard(linha: LinhaCard): Card {
     titulo: linha.titulo,
     descricao: linha.descricao,
     criterios: linha.criterios,
+    passagem: linha.passagem,
     coluna: linha.coluna as Coluna,
     stack: pilha,
     tamanho: linha.tamanho as Tamanho,
     projetoId: linha.projeto_id,
+    worktree: linha.worktree,
+    perfilId: linha.perfil_id,
     ordem: linha.ordem,
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
@@ -148,7 +171,7 @@ export function lerCard(id: string): CardDetalhe | null {
   const eventos = (
     banco()
       .prepare('SELECT * FROM eventos WHERE card_id = ? ORDER BY id DESC LIMIT 200')
-      .all(id) as { id: number; card_id: string; tipo: string; autor: string; texto: string; criado_em: string }[]
+      .all(id) as { id: number; card_id: string; tipo: string; autor: string; texto: string; criado_em: string; perfil: string | null }[]
   )
     .reverse()
     .map(
@@ -158,18 +181,67 @@ export function lerCard(id: string): CardDetalhe | null {
         tipo: e.tipo as TipoEvento,
         autor: e.autor as Autor,
         texto: e.texto,
-        criadoEm: e.criado_em
+        criadoEm: e.criado_em,
+        perfil: e.perfil
       })
     )
   return { card: paraCard(linha), subtarefas, eventos }
+}
+
+interface LinhaEventoComCard {
+  id: number
+  card_id: string
+  tipo: string
+  autor: string
+  texto: string
+  criado_em: string
+  perfil: string | null
+  titulo_card: string
+  coluna_card: string
+}
+
+const SELECT_EVENTO_COM_CARD = `
+  SELECT e.*, c.titulo AS titulo_card, c.coluna AS coluna_card
+  FROM eventos e JOIN cards c ON c.id = e.card_id`
+
+function paraEventoComCard(e: LinhaEventoComCard): EventoComCard {
+  return {
+    id: e.id,
+    cardId: e.card_id,
+    tipo: e.tipo as TipoEvento,
+    autor: e.autor as Autor,
+    texto: e.texto,
+    criadoEm: e.criado_em,
+    perfil: e.perfil,
+    tituloCard: e.titulo_card,
+    colunaCard: (COLUNAS as readonly string[]).includes(e.coluna_card) ? (e.coluna_card as Coluna) : 'A fazer'
+  }
+}
+
+/** O que a IA e o sistema fizeram em qualquer card. O que você mesmo fez fica de fora. */
+export function registroRecente(): EventoComCard[] {
+  return (
+    banco()
+      .prepare(`${SELECT_EVENTO_COM_CARD} WHERE e.autor <> 'voce' ORDER BY e.id DESC LIMIT ?`)
+      .all(LIMITE_REGISTRO) as unknown as LinhaEventoComCard[]
+  ).map(paraEventoComCard)
+}
+
+/** Eventos de todos os cards entre dois instantes ISO (início incluso, fim não). */
+export function eventosEntre(inicio: string, fim: string): EventoComCard[] {
+  return (
+    banco()
+      .prepare(`${SELECT_EVENTO_COM_CARD} WHERE e.criado_em >= ? AND e.criado_em < ? ORDER BY e.id LIMIT 5000`)
+      .all(inicio, fim) as unknown as LinhaEventoComCard[]
+  ).map(paraEventoComCard)
 }
 
 /* ───────────── escrita ───────────── */
 
 export function registrarEvento(cardId: string, tipo: TipoEvento, autor: Autor, conteudo: string): void {
   banco()
-    .prepare('INSERT INTO eventos (card_id, tipo, autor, texto, criado_em) VALUES (?, ?, ?, ?, ?)')
-    .run(cardId, tipo, autor, conteudo.slice(0, LIMITES_CARD.comentario), agora())
+    .prepare('INSERT INTO eventos (card_id, tipo, autor, texto, criado_em, perfil) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(cardId, tipo, autor, conteudo.slice(0, LIMITES_CARD.comentario), agora(), autor === 'voce' ? null : (perfilDaAcao.getStore() ?? null))
 }
 
 /** Para eventos que chegam de fora (hooks): avisa a interface depois de gravar. */
@@ -237,6 +309,8 @@ export function editarCard(id: string, edicao: EdicaoCard, autor: Autor): Card {
       edicao.descricao === undefined ? atual.descricao : texto(edicao.descricao, 'Descrição', LIMITES_CARD.descricao),
     criterios:
       edicao.criterios === undefined ? atual.criterios : texto(edicao.criterios, 'Critérios', LIMITES_CARD.criterios),
+    passagem:
+      edicao.passagem === undefined ? atual.passagem : texto(edicao.passagem, 'Passagem', LIMITES_CARD.passagem),
     stack: edicao.stack === undefined ? atual.stack : stack(edicao.stack),
     tamanho: edicao.tamanho === undefined ? atual.tamanho : tamanho(edicao.tamanho),
     projetoId: edicao.projetoId === undefined ? atual.projetoId : projetoId(edicao.projetoId)
@@ -244,11 +318,24 @@ export function editarCard(id: string, edicao: EdicaoCard, autor: Autor): Card {
   const card = transacao(() => {
     banco()
       .prepare(
-        `UPDATE cards SET titulo = ?, descricao = ?, criterios = ?, stack = ?, tamanho = ?, projeto_id = ?, atualizado_em = ?
+        `UPDATE cards SET titulo = ?, descricao = ?, criterios = ?, passagem = ?, stack = ?, tamanho = ?, projeto_id = ?, atualizado_em = ?
          WHERE id = ?`
       )
-      .run(novo.titulo, novo.descricao, novo.criterios, JSON.stringify(novo.stack), novo.tamanho, novo.projetoId, agora(), id)
-    if (autor === 'ia') registrarEvento(id, 'editado', autor, 'A IA editou o card')
+      .run(
+        novo.titulo,
+        novo.descricao,
+        novo.criterios,
+        novo.passagem,
+        JSON.stringify(novo.stack),
+        novo.tamanho,
+        novo.projetoId,
+        agora(),
+        id
+      )
+    if (autor === 'ia') {
+      const soPassagem = Object.keys(edicao).every((campo) => campo === 'passagem')
+      registrarEvento(id, 'editado', autor, soPassagem ? 'A IA atualizou a passagem de contexto' : 'A IA editou o card')
+    }
     return cardOuErro(id)
   })
   avisarCards()
@@ -275,6 +362,8 @@ export function moverCard(id: string, destino: Coluna, indice: number, autor: Au
     }
   })
   avisarCards()
+  // As automações escutam isto; só mudança de coluna conta, não reordenar.
+  if (atual.coluna !== destino) mudancas.emit('movido', { cardId: id, de: atual.coluna, para: destino, autor })
 }
 
 export function comentarCard(id: string, conteudo: unknown, autor: Autor, tipo: 'comentario' | 'progresso' = 'comentario'): void {
@@ -335,28 +424,82 @@ export function excluirCard(id: string): void {
 
 /* ───────────── projetos ───────────── */
 
+interface LinhaProjeto {
+  id: string
+  nome: string
+  pasta: string
+  modo_permissao: string
+  worktree: number
+}
+
+function paraProjeto(linha: LinhaProjeto): Projeto {
+  return {
+    id: linha.id,
+    nome: linha.nome,
+    pasta: linha.pasta,
+    // Valor estranho no banco volta ao modo mais seguro, nunca a um mais solto.
+    modoPermissao: (MODOS_PERMISSAO as readonly string[]).includes(linha.modo_permissao)
+      ? (linha.modo_permissao as ModoPermissao)
+      : 'default',
+    worktree: linha.worktree === 1
+  }
+}
+
+const COLUNAS_PROJETO = 'p.id, p.nome, p.pasta, p.modo_permissao, p.worktree'
+
 export function listarProjetos(): Projeto[] {
-  return banco().prepare('SELECT id, nome, pasta FROM projetos ORDER BY nome').all() as unknown as Projeto[]
+  const linhas = banco().prepare(`SELECT ${COLUNAS_PROJETO} FROM projetos p ORDER BY p.nome`).all()
+  return (linhas as unknown as LinhaProjeto[]).map(paraProjeto)
+}
+
+export function projetoPorId(id: string): Projeto | null {
+  const linha = banco().prepare(`SELECT ${COLUNAS_PROJETO} FROM projetos p WHERE p.id = ?`).get(id)
+  return linha ? paraProjeto(linha as unknown as LinhaProjeto) : null
 }
 
 export function projetoDoCard(cardId: string): Projeto | null {
   const linha = banco()
-    .prepare('SELECT p.id, p.nome, p.pasta FROM cards c JOIN projetos p ON p.id = c.projeto_id WHERE c.id = ?')
-    .get(cardId) as Projeto | undefined
-  return linha ?? null
+    .prepare(`SELECT ${COLUNAS_PROJETO} FROM cards c JOIN projetos p ON p.id = c.projeto_id WHERE c.id = ?`)
+    .get(cardId)
+  return linha ? paraProjeto(linha as unknown as LinhaProjeto) : null
 }
 
 export function adicionarProjeto(pasta: string): Projeto {
-  const existente = banco().prepare('SELECT id, nome, pasta FROM projetos WHERE pasta = ?').get(pasta) as
-    | Projeto
-    | undefined
-  if (existente) return existente
-  const projeto: Projeto = { id: `p${Date.now().toString(36)}`, nome: basename(pasta) || pasta, pasta }
+  const existente = banco().prepare('SELECT id FROM projetos WHERE pasta = ?').get(pasta) as { id: string } | undefined
+  if (existente) return projetoPorId(existente.id) as Projeto
+  const id = `p${Date.now().toString(36)}`
   banco()
     .prepare('INSERT INTO projetos (id, nome, pasta, criado_em) VALUES (?, ?, ?, ?)')
-    .run(projeto.id, projeto.nome, projeto.pasta, agora())
+    .run(id, basename(pasta) || pasta, pasta, agora())
   avisarProjetos()
-  return projeto
+  return projetoPorId(id) as Projeto
+}
+
+export function configurarProjeto(id: unknown, config: ConfigProjeto): Projeto {
+  if (typeof id !== 'string') throw new ErroKanban('Projeto inválido')
+  const atual = projetoPorId(id)
+  if (!atual) throw new ErroKanban('Projeto não encontrado')
+  const modo = config.modoPermissao ?? atual.modoPermissao
+  if (!(MODOS_PERMISSAO as readonly string[]).includes(modo)) throw new ErroKanban('Modo de permissão inválido')
+  const worktree = config.worktree ?? atual.worktree
+  if (typeof worktree !== 'boolean') throw new ErroKanban('Valor inválido')
+  banco()
+    .prepare('UPDATE projetos SET modo_permissao = ?, worktree = ? WHERE id = ?')
+    .run(modo, worktree ? 1 : 0, id)
+  avisarProjetos()
+  return projetoPorId(id) as Projeto
+}
+
+/** Lembra o perfil da última sessão do card, para a próxima abrir no mesmo. */
+export function definirPerfilDoCard(cardId: string, perfilId: string | null): void {
+  banco().prepare('UPDATE cards SET perfil_id = ? WHERE id = ?').run(perfilId, cardId)
+  avisarCards()
+}
+
+/** Guarda (ou limpa) a pasta do worktree do card. Quem cria e remove é o worktree.ts. */
+export function definirWorktree(cardId: string, pasta: string | null): void {
+  banco().prepare('UPDATE cards SET worktree = ? WHERE id = ?').run(pasta, cardId)
+  avisarCards()
 }
 
 export function removerProjeto(id: unknown): void {

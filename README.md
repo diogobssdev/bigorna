@@ -5,6 +5,7 @@ Onde o dev trabalha e se forja, de júnior a pleno.
 A Bigorna é um app desktop para Windows que junta, numa tela só, as tarefas da sprint, a IA trabalhando nelas e a prova do quanto você está evoluindo:
 
 - **Terminal com Claude Code**: o Claude Code oficial num PowerShell embutido, com o seu próprio login.
+- **Prévia do servidor local** ao lado do terminal (botão Prévia): só `http://localhost`, `127.0.0.1` ou `[::1]`, numa sessão isolada que não carrega nada de fora da máquina. O desenho de segurança está em [`docs/seguranca-previa.md`](docs/seguranca-previa.md).
 - **Kanban que a IA enxerga**: cada card vira contexto para o agente, e o agente devolve status para o card.
 - **Agentes e automações** sem editar arquivo na mão.
 - **Trilha de evolução** que transforma tarefas concluídas em evidência de crescimento.
@@ -38,6 +39,11 @@ npx install-electron
 | `npm run typecheck` | checa os tipos |
 | `npm run build` | gera o build de produção em `out/` |
 | `npm run preview` | abre o build de produção |
+| `npm run dist` | gera o instalador do Windows em `release/` (NSIS, x64) |
+
+O instalador é por usuário (não pede administrador), deixa escolher a pasta e cria atalhos na área de trabalho e no menu Iniciar. Ele ainda sai **sem assinatura**: o SmartScreen avisa na primeira execução. Com `CSC_LINK` e `CSC_KEY_PASSWORD` no ambiente, o `electron-builder` assina sozinho. Desinstalar mantém o banco e as preferências.
+
+O app instalado e o `npm run dev` usam a mesma pasta de dados (`%APPDATA%\bigorna`), então enxergam o mesmo Kanban e não abrem ao mesmo tempo.
 
 ## Como usar
 
@@ -45,7 +51,7 @@ npx install-electron
 
 ### Sprint e Claude Code
 
-1. Em **Configurações** (`Ctrl+6`), adicione a pasta de um repositório seu como projeto.
+1. Em **Configurações** (`Ctrl+9`), adicione a pasta de um repositório seu como projeto.
 2. Na **Sprint** (`Ctrl+2`), crie um card, ligue-o ao projeto e escreva os critérios de aceite.
 3. No painel do card, aperte **Começar no terminal**. A Bigorna abre uma aba de terminal na pasta do projeto e inicia o Claude Code já sabendo qual é o card.
 4. O Claude Code lê o card, move para *Em progresso*, cria subtarefas, registra progresso e entrega em *Em revisão*. Comandos rodados e arquivos editados aparecem na linha do tempo do card.
@@ -55,18 +61,22 @@ Por trás disso há um servidor MCP local (só em `127.0.0.1`, com token novo a 
 
 ### Contexto da IA
 
-A tela **Contexto da IA** (`Ctrl+4`) edita o que o Claude Code lê em cada projeto: `CLAUDE.md`, `CLAUDE.local.md`, regras em `.claude/rules` (com `paths` para valer só em parte do código) e subagentes em `.claude/agents`. O editor dá nota ao `CLAUDE.md`, aponta frases vagas e comandos que não existem no `package.json`, oferece blocos prontos com a stack detectada e mostra o diff antes de gravar.
+A tela **Contexto da IA** (`Ctrl+5`) edita o que o Claude Code lê em cada projeto: `CLAUDE.md`, `CLAUDE.local.md`, regras em `.claude/rules` (com `paths` para valer só em parte do código) e subagentes em `.claude/agents`. O editor dá nota ao `CLAUDE.md`, aponta frases vagas e comandos que não existem no `package.json`, oferece blocos prontos com a stack detectada e mostra o diff antes de gravar.
 
 ### Evolução e foco
 
-- **Evolução** (`Ctrl+5`): cada card forjado vira evidência, com XP pelo tamanho (P 10, M 25, G 60), XP por stack e hábitos de dev com IA (critérios, plano, sessão com IA, progresso). Tudo calculado só com os dados da sua máquina.
+- **Evolução** (`Ctrl+6`): cada card forjado vira evidência, com XP pelo tamanho (P 10, M 25, G 60), XP por stack e hábitos de dev com IA (critérios, plano, sessão com IA, progresso). A **matriz júnior → pleno** mostra quatro eixos (técnica, autonomia, qualidade, colaboração), cada critério com a meta e os cards que contam a favor, e exporta tudo em Markdown para levar a uma conversa de feedback. Tudo calculado só com os dados da sua máquina.
 - **Modo foco** (`Ctrl+Shift+F`): esconde a navegação e deixa o terminal com um pomodoro de 25 + 5 minutos.
+- **Diário de bordo** (`Ctrl+4`): os cards mexidos e os seus commits do dia, e um rascunho da daily para copiar. Nada sai da máquina sem você colar.
+- **Perfis de conta** (Configurações): uma conta do Claude Code por perfil, cada uma com a própria pasta (`CLAUDE_CONFIG_DIR`). Você escolhe o perfil no card, e a troca abre uma sessão nova que continua pela passagem de contexto. A Bigorna nunca vê o login.
+- **Automações** (`Ctrl+7`): "quando um card for para Em revisão, rodar o revisor mentor". Cada regra pede sua confirmação (por padrão), tem limite por dia e deixa registro. O agente roda num Claude Code comum, no modo de permissão do projeto.
+- **Segurança** (`Ctrl+8`): o que está ligado, o modo de cada projeto, as ferramentas de cada subagente e o registro do que a IA fez em todos os cards.
 
 ### Atalhos
 
 | Atalho | O que faz |
 | --- | --- |
-| `Ctrl+1` a `Ctrl+6` | Home, Sprint, Terminal, Contexto da IA, Evolução, Configurações |
+| `Ctrl+1` a `Ctrl+9` | Home, Sprint, Terminal, Diário, Contexto da IA, Evolução, Automações, Segurança, Configurações |
 | `Ctrl+K` | paleta: buscar card, começar card, criar card, navegar |
 | `Ctrl+Tab` | próxima aba de terminal |
 | `Alt+←` / `Alt+→` | move o card focado de coluna |
@@ -93,10 +103,10 @@ Electron, electron-vite, React 19 e TypeScript. Terminal com xterm.js e node-pty
 0. Fundação: casca do app, design system e base segura do Electron
 1. MVP: terminal do Claude Code + Kanban conversando por MCP local *(pronto)*
 2. Workspace: abas, worktrees, Home com foco do dia, paleta de comandos *(abas, Home, paleta e modo foco prontos; falta worktree)*
-3. Agentes, automações e editor visual do CLAUDE.md *(editor e agentes prontos; faltam automações)*
-4. Estúdio visual com prévia e notas para a IA
+3. Agentes, automações e editor visual do CLAUDE.md *(pronta)*
+4. Estúdio visual com prévia e notas para a IA *(prévia isolada pronta; faltam as notas)*
 5. Integrações: Azure DevOps e Jira
-6. Trilha de evolução júnior → pleno *(primeira versão pronta)*
+6. Trilha de evolução júnior → pleno *(matriz com quatro eixos e exportação prontas)*
 7. Instalador, atualização automática e release público
 
 ## Segurança

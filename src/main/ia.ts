@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { isAbsolute, relative } from 'node:path'
-import type { EstadoIa, SessaoIa } from '../shared/api'
-import { registrarEventoExterno } from './kanban'
+import { PERFIL_PADRAO, type EstadoIa, type LimiteIa, type SessaoIa, type UsoIa } from '../shared/api'
+import { comPerfil, registrarEventoExterno } from './kanban'
 
 /**
  * Status das sessões do Claude Code abertas pela Bigorna, alimentado pelos
@@ -11,25 +11,47 @@ import { registrarEventoExterno } from './kanban'
 
 export const mudancasIa = new EventEmitter()
 
-/** Terminal → card, registrado pelo main ao abrir cada shell. */
+/** Terminal → card e perfil de conta, registrados pelo main ao abrir cada shell. */
 const terminais = new Map<number, string | null>()
-const sessoes = new Map<number, SessaoIa>()
+const perfis = new Map<number, string>()
+const sessoes = new Map<number, Omit<SessaoIa, 'uso'>>()
+const usos = new Map<number, UsoIa>()
 
 function avisar(): void {
   mudancasIa.emit('sessoes', listarSessoes())
 }
 
 export function listarSessoes(): SessaoIa[] {
-  return [...sessoes.values()]
+  return [...sessoes.values()].map((s) => ({ ...s, uso: usos.get(s.terminalId) ?? null }))
 }
 
-export function registrarTerminalIa(terminalId: number, cardId: string | null): void {
+/** O custo estimado fica no card quando a sessão acaba, para comparar tarefas depois. */
+function registrarUsoFinal(terminalId: number): void {
+  const uso = usos.get(terminalId)
+  usos.delete(terminalId)
+  const cardId = terminais.get(terminalId)
+  if (!cardId || !uso || uso.custoUsd === null) return
+  const partes = [`custo estimado US$ ${uso.custoUsd.toFixed(2).replace('.', ',')}`]
+  if (uso.contextoPct !== null) partes.push(`contexto em ${Math.round(uso.contextoPct)}%`)
+  if (uso.modelo) partes.push(uso.modelo)
+  registrarEventoExterno(cardId, 'sessao', 'sistema', `Uso da sessão: ${partes.join(' · ')}`)
+}
+
+export function registrarTerminalIa(terminalId: number, cardId: string | null, perfil: string): void {
   terminais.set(terminalId, cardId)
+  perfis.set(terminalId, perfil)
+}
+
+/** Nome do perfil do terminal, para marcar os eventos que vierem dele. */
+export function perfilDoTerminal(terminalId: number): string | null {
+  return perfis.get(terminalId) ?? null
 }
 
 /** O shell fechou: o Claude Code que rodava nele também. */
 export function esquecerTerminalIa(terminalId: number): void {
+  comPerfil(perfilDoTerminal(terminalId), () => registrarUsoFinal(terminalId))
   terminais.delete(terminalId)
+  perfis.delete(terminalId)
   if (sessoes.delete(terminalId)) avisar()
 }
 
@@ -40,9 +62,47 @@ function mudarEstado(terminalId: number, estado: EstadoIa): void {
     terminalId,
     cardId: terminais.get(terminalId) ?? null,
     estado,
-    desde: new Date().toISOString()
+    desde: new Date().toISOString(),
+    perfil: perfis.get(terminalId) ?? PERFIL_PADRAO
   })
   avisar()
+}
+
+function numeroEntre(valor: unknown, min: number, max: number): number | null {
+  return typeof valor === 'number' && Number.isFinite(valor) && valor >= min && valor <= max ? valor : null
+}
+
+function campo(valor: unknown, chave: string): unknown {
+  return typeof valor === 'object' && valor !== null ? (valor as Record<string, unknown>)[chave] : undefined
+}
+
+function limiteDe(valor: unknown): LimiteIa | null {
+  const pct = numeroEntre(campo(valor, 'used_percentage'), 0, 100)
+  if (pct === null) return null
+  // resets_at vem em segundos desde 1970.
+  const renova = numeroEntre(campo(valor, 'resets_at'), 0, 1e11)
+  return { pct, renovaEm: renova === null ? null : new Date(renova * 1000).toISOString() }
+}
+
+/**
+ * Recebe o que a status line do Claude Code repassou. Ela roda logo que a
+ * sessão abre, então também serve de sinal de início: o hook SessionStart
+ * por HTTP não chega.
+ */
+export function receberUso(terminalId: number, carga: unknown): void {
+  if (!terminais.has(terminalId) || typeof carga !== 'object' || carga === null) return
+  const limites = campo(carga, 'rate_limits')
+  const modelo = textoDe(campo(campo(carga, 'model'), 'display_name'), 60)
+  usos.set(terminalId, {
+    modelo: modelo || null,
+    contextoPct: numeroEntre(campo(campo(carga, 'context_window'), 'used_percentage'), 0, 100),
+    custoUsd: numeroEntre(campo(campo(carga, 'cost'), 'total_cost_usd'), 0, 1e6),
+    limite5h: limiteDe(campo(limites, 'five_hour')),
+    limite7d: limiteDe(campo(limites, 'seven_day')),
+    em: new Date().toISOString()
+  })
+  if (sessoes.has(terminalId)) avisar()
+  else mudarEstado(terminalId, 'esperando')
 }
 
 function textoDe(valor: unknown, max = 500): string {
@@ -108,6 +168,7 @@ export function receberHook(terminalId: number, carga: unknown): void {
       mudarEstado(terminalId, 'terminou')
       break
     case 'SessionEnd':
+      registrarUsoFinal(terminalId)
       if (sessoes.delete(terminalId)) avisar()
       if (cardId) registrarEventoExterno(cardId, 'sessao', 'sistema', 'Sessão do Claude Code encerrada')
       break

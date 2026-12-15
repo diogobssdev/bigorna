@@ -1,23 +1,43 @@
-import { BrowserWindow, dialog, ipcMain, webContents } from 'electron'
+import { BrowserWindow, app, dialog, ipcMain, webContents } from 'electron'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
   IPC,
   type Card,
   type CardDetalhe,
+  type ConfigProjeto,
+  type Automacao,
   type ContextoProjeto,
+  type Disparo,
+  type DiaDeTrabalho,
   type EdicaoCard,
+  type EventoComCard,
   type NovoCard,
+  type PerfilConta,
   type Projeto,
   type ResumoEvolucao,
   type SessaoIa
 } from '../shared/api'
+import {
+  confirmarDisparo,
+  criarAutomacao,
+  iniciarAutomacoes,
+  ligarAutomacao,
+  listarAutomacoes,
+  listarDisparos,
+  recusarDisparo,
+  removerAutomacao
+} from './automacoes'
 import { lerContexto, salvarContexto } from './contexto'
-import { resumoEvolucao } from './evolucao'
+import { diaDeTrabalho } from './diario'
+import { evolucaoEmMarkdown, resumoEvolucao } from './evolucao'
 import { listarSessoes, mudancasIa } from './ia'
 import {
   ErroKanban,
   adicionarProjeto,
   coluna,
   comentarCard,
+  configurarProjeto,
   criarCard,
   criarSubtarefa,
   editarCard,
@@ -29,10 +49,13 @@ import {
   marcarSubtarefa,
   moverCard,
   mudancas,
+  registroRecente,
   removerProjeto,
   removerSubtarefa
 } from './kanban'
 import { assertTrustedSender } from './security'
+import { criarPerfil, listarPerfis, pastaPadraoDoPerfil, removerPerfil } from './perfis'
+import { removerWorktree } from './worktree'
 
 /** Só copia os campos conhecidos: nada extra que venha do renderer passa adiante. */
 function objeto(valor: unknown): Record<string, unknown> {
@@ -59,10 +82,19 @@ function lerEdicao(valor: unknown): EdicaoCard {
   if ('titulo' in o) edicao.titulo = o.titulo as string
   if ('descricao' in o) edicao.descricao = o.descricao as string
   if ('criterios' in o) edicao.criterios = o.criterios as string
+  if ('passagem' in o) edicao.passagem = o.passagem as string
   if ('stack' in o) edicao.stack = o.stack as string[]
   if ('tamanho' in o) edicao.tamanho = o.tamanho as EdicaoCard['tamanho']
   if ('projetoId' in o) edicao.projetoId = o.projetoId as string | null
   return edicao
+}
+
+function lerConfigProjeto(valor: unknown): ConfigProjeto {
+  const o = objeto(valor)
+  const config: ConfigProjeto = {}
+  if ('modoPermissao' in o) config.modoPermissao = o.modoPermissao as ConfigProjeto['modoPermissao']
+  if ('worktree' in o) config.worktree = o.worktree as boolean
+  return config
 }
 
 function paraTodas(canal: string, ...args: unknown[]): void {
@@ -94,6 +126,9 @@ export function registrarIpcKanban(): void {
   handle(IPC.kanbanSubtarefaMarcar, (subtarefaId, feita): void => marcarSubtarefa(subtarefaId, feita, 'voce'))
   handle(IPC.kanbanSubtarefaRemover, (subtarefaId): void => removerSubtarefa(subtarefaId))
   handle(IPC.kanbanExcluir, (id): void => excluirCard(idCard(id)))
+  handle(IPC.kanbanRemoverWorktree, (id): Promise<void> => removerWorktree(idCard(id)))
+  handle(IPC.kanbanRegistro, (): EventoComCard[] => registroRecente())
+  handle(IPC.diarioDia, (data): Promise<DiaDeTrabalho> => diaDeTrabalho(data))
 
   handle(IPC.projetosListar, (): Projeto[] => listarProjetos())
   ipcMain.handle(IPC.projetosAdicionar, async (event): Promise<Projeto | null> => {
@@ -106,13 +141,55 @@ export function registrarIpcKanban(): void {
     return escolha.canceled || !pasta ? null : adicionarProjeto(pasta)
   })
   handle(IPC.projetosRemover, (id): void => removerProjeto(id))
+  handle(IPC.projetosConfigurar, (id, config): Projeto => configurarProjeto(id, lerConfigProjeto(config)))
+
+  handle(IPC.perfisListar, (): PerfilConta[] => listarPerfis())
+  handle(IPC.perfisRemover, (id): void => removerPerfil(id))
+  ipcMain.handle(IPC.perfisCriar, async (event, nome: unknown, pastaExistente: unknown): Promise<PerfilConta | null> => {
+    assertTrustedSender(event)
+    // Como nos projetos, o caminho nunca vem do renderer: ou é o padrão
+    // calculado aqui, ou o que a pessoa escolheu no seletor do Windows.
+    if (pastaExistente !== true) return criarPerfil(nome, pastaPadraoDoPerfil(String(nome ?? '')))
+    const janela = BrowserWindow.fromWebContents(event.sender)
+    const opcoes = { title: 'Escolha a pasta de configuração do Claude Code', properties: ['openDirectory' as const] }
+    const escolha = janela ? await dialog.showOpenDialog(janela, opcoes) : await dialog.showOpenDialog(opcoes)
+    const [pasta] = escolha.filePaths
+    return escolha.canceled || !pasta ? null : criarPerfil(nome, pasta)
+  })
+
+  handle(IPC.automacoesListar, (): Automacao[] => listarAutomacoes())
+  handle(IPC.automacoesCriar, (nova): Automacao => criarAutomacao(nova))
+  handle(IPC.automacoesLigar, (id, ligada): void => ligarAutomacao(id, ligada))
+  handle(IPC.automacoesRemover, (id): void => removerAutomacao(id))
+  handle(IPC.automacoesDisparos, (): Disparo[] => listarDisparos())
+  handle(IPC.automacoesConfirmar, (id): Promise<void> => confirmarDisparo(id))
+  handle(IPC.automacoesRecusar, (id): void => recusarDisparo(id))
 
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
   handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())
+  ipcMain.handle(IPC.evolucaoExportar, async (event): Promise<string | null> => {
+    assertTrustedSender(event)
+    // O destino vem do seletor e o conteúdo é montado aqui: o renderer não escreve arquivo.
+    const janela = BrowserWindow.fromWebContents(event.sender)
+    const opcoes = {
+      title: 'Salvar evidências',
+      defaultPath: join(app.getPath('documents'), `evolucao-${new Date().toISOString().slice(0, 10)}.md`),
+      filters: [{ name: 'Markdown', extensions: ['md'] }]
+    }
+    const escolha = janela ? await dialog.showSaveDialog(janela, opcoes) : await dialog.showSaveDialog(opcoes)
+    if (escolha.canceled || !escolha.filePath) return null
+    await writeFile(escolha.filePath, evolucaoEmMarkdown(resumoEvolucao()), 'utf8')
+    return escolha.filePath
+  })
   handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
   handle(IPC.contextoSalvar, (projetoId, caminho, conteudo): void => salvarContexto(projetoId, caminho, conteudo))
 
   mudancas.on('cards', () => paraTodas(IPC.kanbanMudou))
   mudancas.on('projetos', () => paraTodas(IPC.projetosMudou))
+  mudancas.on('perfis', () => paraTodas(IPC.perfisMudou))
+  mudancas.on('automacoes', () => paraTodas(IPC.automacoesMudou))
+  // Disparo de agente aprovado: a janela abre uma aba nova do card para ele.
+  mudancas.on('automacao-abrir', (cardId: string, disparoId: number) => paraTodas(IPC.automacoesAbrirTerminal, cardId, disparoId))
+  iniciarAutomacoes()
   mudancasIa.on('sessoes', (sessoes: SessaoIa[]) => paraTodas(IPC.iaMudou, sessoes))
 }

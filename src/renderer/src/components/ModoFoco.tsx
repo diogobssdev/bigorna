@@ -9,12 +9,12 @@ export interface EstadoFoco {
   fimEm: number
   /** Blocos de foco já terminados nesta sessão. */
   blocos: number
+  /** Minutos de cada fase, fixados ao ligar o foco (vêm das Configurações). */
+  duracoes: Record<FaseFoco, number>
 }
 
-export const DURACAO_MIN: Record<FaseFoco, number> = { foco: 25, pausa: 5 }
-
-export function iniciarFoco(): EstadoFoco {
-  return { fase: 'foco', fimEm: Date.now() + DURACAO_MIN.foco * 60_000, blocos: 0 }
+export function iniciarFoco(duracoes: Record<FaseFoco, number>): EstadoFoco {
+  return { fase: 'foco', fimEm: Date.now() + duracoes.foco * 60_000, blocos: 0, duracoes }
 }
 
 /** Próxima fase do pomodoro: foco vira pausa e pausa vira foco. */
@@ -22,8 +22,9 @@ export function proximaFase(estado: EstadoFoco): EstadoFoco {
   const fase: FaseFoco = estado.fase === 'foco' ? 'pausa' : 'foco'
   return {
     fase,
-    fimEm: Date.now() + DURACAO_MIN[fase] * 60_000,
-    blocos: estado.fase === 'foco' ? estado.blocos + 1 : estado.blocos
+    fimEm: Date.now() + estado.duracoes[fase] * 60_000,
+    blocos: estado.fase === 'foco' ? estado.blocos + 1 : estado.blocos,
+    duracoes: estado.duracoes
   }
 }
 
@@ -61,13 +62,13 @@ export function ModoFoco({ estado, onMudar, onSair }: ModoFocoProps): React.JSX.
   useEffect(() => {
     if (agora < estado.fimEm) return
     const proxima = proximaFase(estado)
-    if (proxima.fase === 'pausa') avisar('Hora da pausa', `Bloco ${proxima.blocos} forjado. Levante, beba água, ${DURACAO_MIN.pausa} minutos.`)
-    else avisar('De volta à bigorna', `Mais ${DURACAO_MIN.foco} minutos de foco.`)
+    if (proxima.fase === 'pausa') avisar('Hora da pausa', `Bloco ${proxima.blocos} forjado. Levante, beba água, ${estado.duracoes.pausa} minutos.`)
+    else avisar('De volta à bigorna', `Mais ${estado.duracoes.foco} minutos de foco.`)
     onMudar(proxima)
   }, [agora, estado, onMudar])
 
   const restante = estado.fimEm - agora
-  const duracao = DURACAO_MIN[estado.fase] * 60_000
+  const duracao = estado.duracoes[estado.fase] * 60_000
   const feito = Math.min(1, Math.max(0, 1 - restante / duracao))
 
   return (

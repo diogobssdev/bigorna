@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Card, CardDetalhe, Projeto, SessaoIa } from '../../shared/api'
+import type { Automacao, Card, CardDetalhe, Disparo, LimiteIa, PerfilConta, Projeto, SessaoIa, UsoIa } from '../../shared/api'
 
 /**
  * Dados vivos do main. Cada hook lê uma vez e relê quando o main avisa que
@@ -74,6 +74,46 @@ export function useProjetos(): Projeto[] {
   return projetos
 }
 
+export function usePerfis(): PerfilConta[] {
+  const [perfis, setPerfis] = useState<PerfilConta[]>([])
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.perfis
+        .listar()
+        .then((lista) => vivo && setPerfis(lista))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.perfis.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return perfis
+}
+
+/** Regras e registro de disparos, relidos a cada mudança (inclusive o contador de hoje). */
+export function useAutomacoes(): { automacoes: Automacao[]; disparos: Disparo[] } {
+  const [estado, setEstado] = useState<{ automacoes: Automacao[]; disparos: Disparo[] }>({ automacoes: [], disparos: [] })
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      Promise.all([window.bigorna.automacoes.listar(), window.bigorna.automacoes.disparos()])
+        .then(([automacoes, disparos]) => vivo && setEstado({ automacoes, disparos }))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.automacoes.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return estado
+}
+
 export function useSessoesIa(): SessaoIa[] {
   const [sessoes, setSessoes] = useState<SessaoIa[]>([])
   useEffect(() => {
@@ -104,6 +144,41 @@ export const ROTULO_IA: Record<SessaoIa['estado'], string> = {
   trabalhando: 'IA trabalhando',
   esperando: 'Esperando você',
   terminou: 'IA terminou'
+}
+
+/** "contexto 42% · US$ 0,12": o uso de uma sessão numa linha. */
+export function resumoUso(uso: UsoIa | null): string | null {
+  if (!uso) return null
+  const partes: string[] = []
+  if (uso.contextoPct !== null) partes.push(`contexto ${Math.round(uso.contextoPct)}%`)
+  if (uso.custoUsd !== null) {
+    partes.push(uso.custoUsd.toLocaleString('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }))
+  }
+  return partes.length ? partes.join(' · ') : null
+}
+
+/**
+ * Os limites são da conta, e cada perfil é uma conta: por perfil, vale a
+ * leitura mais recente entre as sessões dele.
+ */
+export function limitesPorConta(sessoes: SessaoIa[]): { perfil: string; h5: LimiteIa | null; d7: LimiteIa | null }[] {
+  const porPerfil = new Map<string, UsoIa>()
+  for (const s of sessoes) {
+    const u = s.uso
+    if (!u || !(u.limite5h || u.limite7d)) continue
+    const atual = porPerfil.get(s.perfil)
+    if (!atual || u.em > atual.em) porPerfil.set(s.perfil, u)
+  }
+  return [...porPerfil].map(([perfil, u]) => ({ perfil, h5: u.limite5h, d7: u.limite7d }))
+}
+
+/** "renova às 14:30" ou "renova sex., 09:00". */
+export function renovacao(iso: string | null): string {
+  if (!iso) return ''
+  const data = new Date(iso)
+  const mesmoDia = data.toDateString() === new Date().toDateString()
+  const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return mesmoDia ? `renova às ${hora}` : `renova ${data.toLocaleDateString('pt-BR', { weekday: 'short' })}, ${hora}`
 }
 
 /** "há 5 min", "ontem", "12/12": datas curtas para a linha do tempo. */

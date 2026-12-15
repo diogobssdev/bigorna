@@ -1,6 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { LIMITES_CONTEXTO, type ArquivoContexto, type ContextoProjeto, type DeteccaoProjeto, type Projeto } from '../shared/api'
+import { isDeepStrictEqual } from 'node:util'
+import {
+  CHAVES_MCP_CONFIG,
+  LIMITES_CONTEXTO,
+  NOME_MCP,
+  type AprovacoesMcp,
+  type ArquivoContexto,
+  type ContextoProjeto,
+  type DeteccaoProjeto,
+  type McpDeFora,
+  type Projeto
+} from '../shared/api'
 import { ErroKanban, listarProjetos } from './kanban'
 
 /**
@@ -12,6 +24,9 @@ import { ErroKanban, listarProjetos } from './kanban'
 const PRINCIPAIS = ['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md'] as const
 const PASTA_REGRAS = '.claude/rules'
 const PASTA_AGENTES = '.claude/agents'
+const ARQ_MCP = '.mcp.json'
+const ARQ_CONFIG_LOCAL = '.claude/settings.local.json'
+const ARQ_CONFIG = '.claude/settings.json'
 
 function projetoOuErro(projetoId: unknown): Projeto {
   const projeto = listarProjetos().find((p) => p.id === projetoId)
@@ -24,6 +39,7 @@ function projetoOuErro(projetoId: unknown): Projeto {
 function caminhoPermitido(caminho: unknown): string {
   if (typeof caminho !== 'string') throw new ErroKanban('Caminho inválido')
   if ((PRINCIPAIS as readonly string[]).includes(caminho)) return caminho
+  if (caminho === ARQ_MCP || caminho === ARQ_CONFIG_LOCAL) return caminho
   const partes = caminho.split('/')
   const pasta = partes.slice(0, -1).join('/')
   const arquivo = partes.at(-1) ?? ''
@@ -35,7 +51,7 @@ function caminhoPermitido(caminho: unknown): string {
   ) {
     return caminho
   }
-  throw new ErroKanban('Só dá para salvar CLAUDE.md, CLAUDE.local.md, regras e agentes do projeto')
+  throw new ErroKanban('Só dá para salvar CLAUDE.md, CLAUDE.local.md, regras, agentes e MCPs do projeto')
 }
 
 /** Garante que o caminho final, seguindo atalhos e links, ainda está dentro do projeto. */
@@ -150,6 +166,116 @@ function detectar(pasta: string): DeteccaoProjeto {
   return { stack: [...stack], comandos }
 }
 
+/* ───────────── MCPs ───────────── */
+
+function objetoJson(texto: string, caminho: string): Record<string, unknown> {
+  let lido: unknown
+  try {
+    lido = JSON.parse(texto)
+  } catch {
+    throw new ErroKanban(`${caminho} não é um JSON válido`)
+  }
+  if (typeof lido !== 'object' || lido === null || Array.isArray(lido)) throw new ErroKanban(`${caminho} precisa ser um objeto JSON`)
+  return lido as Record<string, unknown>
+}
+
+/** .mcp.json: só servidores com nome simples, cada um um objeto. */
+function validarMcp(texto: string): void {
+  const raiz = objetoJson(texto, ARQ_MCP)
+  const servidores = raiz.mcpServers
+  if (servidores === undefined) return
+  if (typeof servidores !== 'object' || servidores === null || Array.isArray(servidores)) {
+    throw new ErroKanban('mcpServers precisa ser um objeto')
+  }
+  for (const [nome, def] of Object.entries(servidores)) {
+    if (!NOME_MCP.test(nome)) throw new ErroKanban(`Nome de servidor inválido: ${nome}`)
+    if (typeof def !== 'object' || def === null || Array.isArray(def)) throw new ErroKanban(`Servidor ${nome} inválido`)
+  }
+}
+
+/**
+ * settings.local.json também guarda permissões e hooks. A Bigorna só pode mexer
+ * no liga e desliga de MCP: qualquer outra chave diferente do que está no disco
+ * é recusada, venha o pedido de onde vier.
+ */
+function validarConfigLocal(texto: string, atual: string): void {
+  const nova = objetoJson(texto, ARQ_CONFIG_LOCAL)
+  const antiga = atual.trim() ? objetoJson(atual, ARQ_CONFIG_LOCAL) : {}
+  const chaves = new Set([...Object.keys(nova), ...Object.keys(antiga)])
+  for (const chave of chaves) {
+    if ((CHAVES_MCP_CONFIG as readonly string[]).includes(chave)) continue
+    if (!isDeepStrictEqual(nova[chave], antiga[chave])) {
+      throw new ErroKanban(`A Bigorna só muda o liga e desliga de MCPs no ${ARQ_CONFIG_LOCAL} (mudou: ${chave})`)
+    }
+  }
+  if (nova.enableAllProjectMcpServers !== undefined && typeof nova.enableAllProjectMcpServers !== 'boolean') {
+    throw new ErroKanban('enableAllProjectMcpServers precisa ser verdadeiro ou falso')
+  }
+  for (const chave of ['enabledMcpjsonServers', 'disabledMcpjsonServers'] as const) {
+    const lista = nova[chave]
+    if (lista === undefined) continue
+    if (!Array.isArray(lista) || !lista.every((n) => typeof n === 'string' && NOME_MCP.test(n))) {
+      throw new ErroKanban(`${chave} precisa ser uma lista de nomes de servidor`)
+    }
+  }
+}
+
+/** Arquivo de configuração do Claude Code (fora do projeto), respeitando CLAUDE_CONFIG_DIR. */
+function arquivoConfigClaude(): string {
+  const pasta = process.env.CLAUDE_CONFIG_DIR
+  return pasta ? join(pasta, '.claude.json') : join(homedir(), '.claude.json')
+}
+
+/** URL sem usuário, senha, query nem fragmento: token costuma morar ali. */
+function urlSegura(url: string): string {
+  try {
+    const u = new URL(url)
+    return `${u.protocol}//${u.host}${u.pathname}`
+  } catch {
+    return '(URL inválida)'
+  }
+}
+
+function resumirServidores(servidores: unknown, escopo: McpDeFora['escopo']): McpDeFora[] {
+  if (typeof servidores !== 'object' || servidores === null) return []
+  return Object.entries(servidores as Record<string, unknown>)
+    .slice(0, 100)
+    .map(([nome, def]): McpDeFora => {
+      const d = (typeof def === 'object' && def !== null ? def : {}) as Record<string, unknown>
+      const comando = typeof d.command === 'string' ? d.command : ''
+      const args = Array.isArray(d.args) ? d.args.filter((a): a is string => typeof a === 'string') : []
+      const tipo = typeof d.type === 'string' ? d.type : comando ? 'stdio' : 'http'
+      const alvo = comando ? [comando, ...args].join(' ') : typeof d.url === 'string' ? urlSegura(d.url) : ''
+      return { nome: nome.slice(0, 64), escopo, tipo, alvo: alvo.slice(0, 300) }
+    })
+}
+
+const mesmaPasta = (a: string, b: string): boolean =>
+  resolve(a).replace(/\\/g, '/').toLowerCase() === resolve(b).replace(/\\/g, '/').toLowerCase()
+
+/**
+ * Do ~/.claude.json só saem nome, tipo e alvo dos servidores (de usuário e
+ * locais deste projeto) e as aprovações do .mcp.json. O resto do arquivo
+ * (conta, histórico, env e headers dos servidores) é descartado na hora.
+ * Os tokens de login do Claude não moram nele.
+ */
+function lerConfigClaude(pasta: string): { mcpsDeFora: McpDeFora[]; aprovacoesLocais: AprovacoesMcp } {
+  const vazio = { mcpsDeFora: [], aprovacoesLocais: { ligados: [], desligados: [] } }
+  const arquivo = arquivoConfigClaude()
+  if (!existsSync(arquivo) || statSync(arquivo).size > 32 * 1024 * 1024) return vazio
+  const raiz = lerJson(arquivo)
+  if (!raiz) return vazio
+  const projetos = (typeof raiz.projects === 'object' && raiz.projects !== null ? raiz.projects : {}) as Record<string, unknown>
+  const chave = Object.keys(projetos).find((k) => mesmaPasta(k, pasta))
+  const local = (chave ? projetos[chave] : {}) as Record<string, unknown>
+  const nomes = (lista: unknown): string[] =>
+    Array.isArray(lista) ? lista.filter((n): n is string => typeof n === 'string' && NOME_MCP.test(n)) : []
+  return {
+    mcpsDeFora: [...resumirServidores(raiz.mcpServers, 'usuario'), ...resumirServidores(local?.mcpServers, 'local')],
+    aprovacoesLocais: { ligados: nomes(local?.enabledMcpjsonServers), desligados: nomes(local?.disabledMcpjsonServers) }
+  }
+}
+
 export function lerContexto(projetoId: unknown): ContextoProjeto {
   const projeto = projetoOuErro(projetoId)
   return {
@@ -157,7 +283,11 @@ export function lerContexto(projetoId: unknown): ContextoProjeto {
     principais: PRINCIPAIS.map((c) => ler(projeto, c)),
     regras: listarPasta(projeto, PASTA_REGRAS),
     agentes: listarPasta(projeto, PASTA_AGENTES),
-    deteccao: detectar(projeto.pasta)
+    deteccao: detectar(projeto.pasta),
+    mcp: ler(projeto, ARQ_MCP),
+    configLocal: ler(projeto, ARQ_CONFIG_LOCAL),
+    configCompartilhada: ler(projeto, ARQ_CONFIG),
+    ...lerConfigClaude(projeto.pasta)
   }
 }
 
@@ -167,6 +297,8 @@ export function salvarContexto(projetoId: unknown, caminho: unknown, conteudo: u
   if (typeof conteudo !== 'string') throw new ErroKanban('Conteúdo inválido')
   if (Buffer.byteLength(conteudo, 'utf8') > LIMITES_CONTEXTO.bytesPorArquivo) throw new ErroKanban('Arquivo grande demais')
   const absoluto = absolutoDentro(projeto, permitido)
+  if (permitido === ARQ_MCP) validarMcp(conteudo)
+  if (permitido === ARQ_CONFIG_LOCAL) validarConfigLocal(conteudo, existsSync(absoluto) ? readFileSync(absoluto, 'utf8') : '')
   mkdirSync(dirname(absoluto), { recursive: true })
   // Grava num temporário e troca: um arquivo pela metade nunca fica no disco.
   const temporario = `${absoluto}.bigorna-${process.pid}.tmp`

@@ -1,0 +1,56 @@
+# Instalador do Windows. Gere com `npm run dist`; sai em release/.
+appId: dev.bigorna.app
+productName: Bigorna
+copyright: Bigorna, licença MIT
+directories:
+  output: release
+  buildResources: build
+
+# Só o build de produção e as dependências de runtime entram no pacote.
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - '!**/*.{map,pdb,ts,md}'
+  - '!**/node_modules/node-pty/{src,deps,third_party,scripts,binding.gyp,typings}/**'
+  - '!**/node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}/**'
+  # O node-pty carrega o binário de prebuilds/win32-x64; a cópia compilada em build/ não é usada.
+  - '!**/node_modules/node-pty/build/**'
+
+# node-pty é módulo nativo: precisa ficar fora do asar para o Windows carregar o .node e o conpty.
+asarUnpack:
+  - '**/node_modules/node-pty/**'
+
+# O node-pty já vem compilado (N-API); recompilar exigiria Visual Studio na máquina do build.
+npmRebuild: false
+nodeGypRebuild: false
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  # Assinatura: com CSC_LINK e CSC_KEY_PASSWORD no ambiente o electron-builder assina sozinho.
+  # Sem eles, o instalador sai sem assinatura e o SmartScreen avisa na primeira execução.
+  signtoolOptions:
+    publisherName: Bigorna
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Bigorna
+  # Desinstalar mantém o banco e as preferências (pasta de dados do app), para uma reinstalação não perder o Kanban.
+  deleteAppDataOnUninstall: false
+  artifactName: Bigorna-${version}-instalador.${ext}
+  # Lateral das telas de boas-vindas e de fim: BMP 164x314 de 24 bits, gerado a partir da arte em build/.
+  installerSidebar: build/instalador-lateral.bmp
+  uninstallerSidebar: build/instalador-lateral.bmp
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+
+# Sem publicação nem atualização automática por enquanto: ver docs/pendencias.md.
+publish: null
