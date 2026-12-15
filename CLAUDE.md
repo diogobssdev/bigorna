@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro e perfis de conta. O que falta está em `docs/pendencias.md`.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro, perfis de conta e automações. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -42,12 +42,13 @@ src/
     diario.ts      eventos e seus commits de um dia, para o diário
     contexto.ts    leitura e escrita de CLAUDE.md, regras, agentes e MCPs (.mcp.json) dos projetos
     evolucao.ts    XP e evidências a partir dos cards forjados
+    automacoes.ts  regras quando/se/então ao mudar de coluna, disparos com confirmação e limite por dia
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
   shared/      tipos e nomes de canais IPC usados pelos dois lados
   renderer/    interface React (sem acesso ao Node)
     src/components/  componentes (Sidebar, TopBar, PainelTerminal, PainelCard, Paleta, ModoFoco...)
-    src/screens/     telas (Home, Sprint, Workspace, Diario, Contexto, Evolucao, Seguranca, Configuracoes)
+    src/screens/     telas (Home, Sprint, Workspace, Diario, Contexto, Evolucao, Automacoes, Seguranca, Configuracoes)
     src/dados.ts     hooks que leem o main e assinam as mudanças
     src/preferencias.ts  preferências de aparência e ritmo (localStorage, sem IPC)
     src/diario.ts    resumo do dia e rascunho da daily (puro)
@@ -104,7 +105,8 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - MCPs: no `.claude/settings.local.json` a Bigorna só muda `enabledMcpjsonServers`, `disabledMcpjsonServers` e `enableAllProjectMcpServers`; o main recusa mudança em qualquer outra chave. Do `~/.claude.json` saem só nome, tipo e alvo dos servidores (URL sem query), nunca env, headers ou dados da conta.
 - Tema: `aplicarAparencia()` em `preferencias.ts` troca `data-tema` no `<html>` antes de qualquer efeito do React e avisa o terminal (`EVENTO_TEMA`), porque o xterm lê a paleta dos tokens em JS. Cor nova entra nos dois temas em `tokens.css`, com contraste AA conferido.
 - Perfil nos eventos: o MCP e os hooks rodam dentro de `comPerfil` (AsyncLocalStorage em `kanban.ts`), e `registrarEvento` grava o perfil sozinho. Ação da IA fora de um pedido (ex.: ao fechar o terminal) precisa de `comPerfil` explícito.
-- Atalhos de tela (Ctrl+1..8) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
+- Automações: `moverCard` emite `movido` só quando a coluna muda, e `automacoes.ts` cria um disparo por regra. O texto pedido ao Claude é montado no main e vale uma vez por `disparoId`; o renderer só abre a aba. O agente precisa existir onde a sessão abre (no worktree, só o que foi commitado).
+- Atalhos de tela (Ctrl+1..9) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.
 

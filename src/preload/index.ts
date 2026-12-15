@@ -19,7 +19,7 @@ const api: BigornaApi = {
     escrever: (id, dados) => ipcRenderer.send(IPC.terminalEscrever, id, dados),
     redimensionar: (id, tamanho) => ipcRenderer.send(IPC.terminalRedimensionar, id, tamanho),
     fechar: (id) => ipcRenderer.send(IPC.terminalFechar, id),
-    abrirClaude: (id) => ipcRenderer.send(IPC.terminalAbrirClaude, id),
+    abrirClaude: (id, disparoId) => ipcRenderer.send(IPC.terminalAbrirClaude, id, disparoId),
     aoReceber: (ouvinte) => {
       const repassar = (_evento: IpcRendererEvent, id: number, dados: string): void =>
         ouvinte(id, dados)
@@ -78,6 +78,21 @@ const api: BigornaApi = {
     criar: (nome, pastaExistente) => ipcRenderer.invoke(IPC.perfisCriar, nome, pastaExistente),
     remover: (id) => ipcRenderer.invoke(IPC.perfisRemover, id),
     aoMudar: (ouvinte) => ouvir(IPC.perfisMudou, ouvinte)
+  },
+  automacoes: {
+    listar: () => ipcRenderer.invoke(IPC.automacoesListar),
+    criar: (nova) => ipcRenderer.invoke(IPC.automacoesCriar, nova),
+    ligar: (id, ligada) => ipcRenderer.invoke(IPC.automacoesLigar, id, ligada),
+    remover: (id) => ipcRenderer.invoke(IPC.automacoesRemover, id),
+    disparos: () => ipcRenderer.invoke(IPC.automacoesDisparos),
+    confirmar: (disparoId) => ipcRenderer.invoke(IPC.automacoesConfirmar, disparoId),
+    recusar: (disparoId) => ipcRenderer.invoke(IPC.automacoesRecusar, disparoId),
+    aoMudar: (ouvinte) => ouvir(IPC.automacoesMudou, ouvinte),
+    aoAbrirTerminal: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, cardId: string, disparoId: number): void => ouvinte(cardId, disparoId)
+      ipcRenderer.on(IPC.automacoesAbrirTerminal, repassar)
+      return () => ipcRenderer.removeListener(IPC.automacoesAbrirTerminal, repassar)
+    }
   }
 }
 

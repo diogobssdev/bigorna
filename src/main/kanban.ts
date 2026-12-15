@@ -362,6 +362,8 @@ export function moverCard(id: string, destino: Coluna, indice: number, autor: Au
     }
   })
   avisarCards()
+  // As automações escutam isto; só mudança de coluna conta, não reordenar.
+  if (atual.coluna !== destino) mudancas.emit('movido', { cardId: id, de: atual.coluna, para: destino, autor })
 }
 
 export function comentarCard(id: string, conteudo: unknown, autor: Autor, tipo: 'comentario' | 'progresso' = 'comentario'): void {
@@ -450,7 +452,7 @@ export function listarProjetos(): Projeto[] {
   return (linhas as unknown as LinhaProjeto[]).map(paraProjeto)
 }
 
-function projetoPorId(id: string): Projeto | null {
+export function projetoPorId(id: string): Projeto | null {
   const linha = banco().prepare(`SELECT ${COLUNAS_PROJETO} FROM projetos p WHERE p.id = ?`).get(id)
   return linha ? paraProjeto(linha as unknown as LinhaProjeto) : null
 }

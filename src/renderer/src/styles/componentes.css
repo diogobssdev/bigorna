@@ -2290,3 +2290,122 @@ h4 .contador {
   outline: none;
   box-shadow: var(--halo-foco);
 }
+
+/* ───────────── automações ───────────── */
+
+.automacao-vazia {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-3);
+}
+
+.automacoes-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.automacoes-lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding-bottom: var(--espaco-3);
+  border-bottom: 1px solid var(--cor-borda-suave);
+}
+
+.automacoes-lista li[data-desligada] .automacao-texto {
+  opacity: 0.55;
+}
+
+.automacao-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--texto-pequeno);
+}
+
+.automacao-texto span {
+  color: var(--cor-texto-secundario);
+}
+
+.automacao-texto code {
+  color: var(--cor-texto-apagado);
+  font-family: var(--fonte-mono);
+  white-space: pre-wrap;
+}
+
+.automacao-form .config-marcar {
+  flex-direction: row;
+  align-items: center;
+}
+
+.automacao-form .config-marcar input {
+  width: auto;
+}
+
+.automacao-form .campo-numero {
+  width: 96px;
+}
+
+.automacoes-lista li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.registro li[data-estado='erro'] .registro-tipo,
+.registro li[data-estado='limite'] .registro-tipo {
+  color: var(--cor-erro);
+}
+
+.registro li[data-estado='pendente'] .registro-tipo {
+  color: var(--cor-atencao);
+}
+
+.avisos-automacao {
+  position: fixed;
+  right: var(--espaco-6);
+  bottom: var(--espaco-6);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  width: min(420px, calc(100vw - 2 * var(--espaco-6)));
+}
+
+.aviso-automacao {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--cor-brasa);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie-elevada);
+  box-shadow: var(--sombra-3);
+  color: var(--cor-brasa);
+  animation: aparecer var(--duracao-painel) var(--curva-saida) both;
+}
+
+.aviso-automacao-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--cor-texto);
+  font-size: var(--texto-pequeno);
+}
+
+.aviso-automacao-texto small {
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.aviso-automacao-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+}

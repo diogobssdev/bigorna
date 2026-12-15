@@ -4,6 +4,7 @@ import { delimiter, join } from 'node:path'
 import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
 import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type PerfilConta, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
+import { consumirPedidoDeAgente } from './automacoes'
 import { esquecerTerminalIa, registrarTerminalIa } from './ia'
 import { ErroKanban, comPerfil, definirPerfilDoCard, idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
 import { nomeDoPerfil, perfilPorId } from './perfis'
@@ -103,7 +104,7 @@ function citar(valor: string, tipo: Shell['tipo']): string {
 }
 
 /** O main monta o comando; o renderer só pede "abra o Claude Code". */
-function comandoClaude(sessao: Sessao): string {
+function comandoClaude(sessao: Sessao, pedido?: string): string {
   const local = conexaoLocal()
   if (!local) return 'claude\r'
   const partes = [
@@ -120,7 +121,7 @@ function comandoClaude(sessao: Sessao): string {
   ]
   // Só o id vai no comando: o conteúdo do card a IA lê pelo MCP. Assim nenhum
   // texto escrito no card chega ao shell como comando.
-  if (sessao.cardId) partes.push(citar(promptDoCard(sessao.cardId), sessao.shell.tipo))
+  if (sessao.cardId) partes.push(citar(pedido ?? promptDoCard(sessao.cardId), sessao.shell.tipo))
   return `${partes.join(' ')}\r`
 }
 
@@ -313,11 +314,18 @@ export function registrarTerminal(): void {
     if (sessao && valido) sessao.pty.resize(valido.cols, valido.rows)
   })
 
-  ipcMain.on(IPC.terminalAbrirClaude, (event, id: unknown) => {
+  ipcMain.on(IPC.terminalAbrirClaude, (event, id: unknown, disparoId: unknown) => {
     if (!confiavel(event)) return
     const sessao = sessaoDe(event.sender, id)
     if (!sessao) return
-    sessao.pty.write(comandoClaude(sessao))
+    // Pedido de automação: o texto vem do main e vale uma vez. Disparo
+    // desconhecido não roda nada, em vez de cair no pedido comum.
+    let pedido: string | undefined
+    if (disparoId !== undefined) {
+      pedido = consumirPedidoDeAgente(disparoId, sessao.cardId) ?? undefined
+      if (!pedido) return
+    }
+    sessao.pty.write(comandoClaude(sessao, pedido))
     const cardId = sessao.cardId
     if (cardId) {
       const nome = nomeDoPerfil(sessao.perfil)

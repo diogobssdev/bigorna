@@ -9,8 +9,10 @@ export interface Aba {
   cardId: string | null
   /** Roda o Claude Code assim que o shell abrir (veio do botão Começar no terminal). */
   iniciarClaude: boolean
-  /** Perfil de conta do Claude Code nesta aba (null = Padrão). Trocar de perfil abre aba nova. */
-  perfilId: string | null
+  /** Perfil de conta do Claude Code nesta aba (null = Padrão, undefined = o do card). Trocar de perfil abre aba nova. */
+  perfilId: string | null | undefined
+  /** Aba de uma automação: roda o agente do disparo e não conta como a aba do card. */
+  disparoId?: number
 }
 
 interface WorkspaceProps {
@@ -68,6 +70,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                   />
                   <span className="workspace-aba-rotulo">{card ? `${card.id} · ${card.titulo}` : 'Terminal'}</span>
                   {perfil && <span className="chip workspace-aba-perfil">{perfil}</span>}
+                  {aba.disparoId !== undefined && <span className="chip workspace-aba-perfil">automação</span>}
                   {estado && <span className="sr-only">{ROTULO_IA[estado]}</span>}
                 </button>
                 <button
@@ -108,6 +111,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                 ativo={ativo && aba.chave === abaAtiva}
                 cardId={aba.cardId}
                 perfilId={aba.perfilId}
+                disparoId={aba.disparoId}
                 iniciarClaude={aba.iniciarClaude}
                 estadoIa={estadoDaAba(aba.chave)}
                 uso={sessaoDaAba(aba.chave)?.uso ?? null}

@@ -1,6 +1,6 @@
 # Pendências
 
-O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 a 4 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
+O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 a 5 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
 
 ## Pacote 1 (15/12/2026), em revisão
 
@@ -34,7 +34,14 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [x] **Revisor mentor** pronto no construtor de agentes: revisa o diff, explica o conceito de cada sugestão e o que estudar. Só lê e roda git (CARD-15).
 - [ ] **Fazer /login em cada perfil novo.** A Bigorna nunca toca no login; a primeira sessão de um perfil pede o login do próprio Claude Code.
 - [ ] **Ver a troca de perfil com o Claude Code de verdade.** O ambiente do shell, a marca de perfil nos eventos (MCP e hooks) e a tela foram testados; uma sessão real com duas contas, não.
-- [ ] **Disparar o revisor sozinho** ao mover para Em revisão fica para as Automações (CARD-12).
+
+## Pacote 5 (15/12/2026), em revisão
+
+- [x] **Automações** (Ctrl+7): quando um card for para uma coluna, se for de um projeto e movido por você ou pela IA, então rodar um subagente do projeto (aba nova do card, no modo de permissão do projeto) ou comentar. Confirmação ligada por padrão, limite por dia e registro de cada disparo (CARD-12).
+- [ ] **Atalhos renumerados de novo**: Automações em Ctrl+7, Segurança em Ctrl+8, Configurações em Ctrl+9.
+- [ ] **Rodar o revisor mentor de verdade por uma regra.** O pedido chega certo ao `claude` (testado com um executável falso); a revisão de um diff real não.
+- [ ] **Agente no worktree**: com worktree ligado, o agente precisa estar commitado. A regra avisa no registro quando não está.
+- [ ] **Mais gatilhos** (subtarefa concluída, horário, card parado) e ações (mover card, avisar no Teams) ficam para depois.
 
 ## Para você decidir ou fazer
 
@@ -52,8 +59,8 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 
 ## Fase 3: agentes e automações
 
-- [ ] **Automações** (ex.: "ao mover para Em revisão, rodar o agente revisor"). O item "Automações" na barra lateral está como "Em breve".
-- [ ] **Disparar agentes automaticamente** (o revisor mentor e o diário já existem; falta a automação).
+- [x] **Automações** ao mudar de coluna (pacote 5). Outros gatilhos ficam para depois.
+- [x] **Disparar agentes automaticamente**: o revisor mentor roda por uma regra das Automações (pacote 5).
 - [ ] **Escopo de usuário** no Contexto da IA (`~/.claude/CLAUDE.md` e agentes pessoais). Hoje a tela só edita arquivos dentro das pastas de projeto cadastradas, de propósito.
 - [ ] **Conferir os agentes gerados no Claude Code de verdade.** O arquivo segue o formato da documentação (frontmatter com `name`, `description`, `tools`, `model`), mas não houve uma sessão real chamando um agente criado pela Bigorna.
 

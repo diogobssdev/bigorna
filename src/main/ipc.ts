@@ -4,7 +4,9 @@ import {
   type Card,
   type CardDetalhe,
   type ConfigProjeto,
+  type Automacao,
   type ContextoProjeto,
+  type Disparo,
   type DiaDeTrabalho,
   type EdicaoCard,
   type EventoComCard,
@@ -14,6 +16,16 @@ import {
   type ResumoEvolucao,
   type SessaoIa
 } from '../shared/api'
+import {
+  confirmarDisparo,
+  criarAutomacao,
+  iniciarAutomacoes,
+  ligarAutomacao,
+  listarAutomacoes,
+  listarDisparos,
+  recusarDisparo,
+  removerAutomacao
+} from './automacoes'
 import { lerContexto, salvarContexto } from './contexto'
 import { diaDeTrabalho } from './diario'
 import { resumoEvolucao } from './evolucao'
@@ -143,6 +155,14 @@ export function registrarIpcKanban(): void {
     return escolha.canceled || !pasta ? null : criarPerfil(nome, pasta)
   })
 
+  handle(IPC.automacoesListar, (): Automacao[] => listarAutomacoes())
+  handle(IPC.automacoesCriar, (nova): Automacao => criarAutomacao(nova))
+  handle(IPC.automacoesLigar, (id, ligada): void => ligarAutomacao(id, ligada))
+  handle(IPC.automacoesRemover, (id): void => removerAutomacao(id))
+  handle(IPC.automacoesDisparos, (): Disparo[] => listarDisparos())
+  handle(IPC.automacoesConfirmar, (id): Promise<void> => confirmarDisparo(id))
+  handle(IPC.automacoesRecusar, (id): void => recusarDisparo(id))
+
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
   handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())
   handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
@@ -151,5 +171,9 @@ export function registrarIpcKanban(): void {
   mudancas.on('cards', () => paraTodas(IPC.kanbanMudou))
   mudancas.on('projetos', () => paraTodas(IPC.projetosMudou))
   mudancas.on('perfis', () => paraTodas(IPC.perfisMudou))
+  mudancas.on('automacoes', () => paraTodas(IPC.automacoesMudou))
+  // Disparo de agente aprovado: a janela abre uma aba nova do card para ele.
+  mudancas.on('automacao-abrir', (cardId: string, disparoId: number) => paraTodas(IPC.automacoesAbrirTerminal, cardId, disparoId))
+  iniciarAutomacoes()
   mudancasIa.on('sessoes', (sessoes: SessaoIa[]) => paraTodas(IPC.iaMudou, sessoes))
 }

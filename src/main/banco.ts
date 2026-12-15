@@ -75,6 +75,32 @@ const MIGRACOES: string[] = [
   );
   ALTER TABLE cards ADD COLUMN perfil_id TEXT REFERENCES perfis(id) ON DELETE SET NULL;
   ALTER TABLE eventos ADD COLUMN perfil TEXT;
+  `,
+  // Automações: regras quando/se/então e o registro de cada disparo.
+  `
+  CREATE TABLE automacoes (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    ligada INTEGER NOT NULL DEFAULT 1,
+    coluna TEXT NOT NULL,
+    projeto_id TEXT REFERENCES projetos(id) ON DELETE CASCADE,
+    quem TEXT NOT NULL DEFAULT 'qualquer',
+    acao TEXT NOT NULL,
+    alvo TEXT NOT NULL,
+    confirmar INTEGER NOT NULL DEFAULT 1,
+    limite_dia INTEGER NOT NULL DEFAULT 5,
+    criado_em TEXT NOT NULL
+  );
+  CREATE TABLE disparos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    automacao_id TEXT NOT NULL REFERENCES automacoes(id) ON DELETE CASCADE,
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    estado TEXT NOT NULL,
+    detalhe TEXT NOT NULL DEFAULT '',
+    criado_em TEXT NOT NULL,
+    resolvido_em TEXT
+  );
+  CREATE INDEX disparos_por_automacao ON disparos(automacao_id, criado_em);
   `
 ]
 

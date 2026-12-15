@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AvisosAutomacao } from './components/AvisosAutomacao'
 import { ModoFoco, iniciarFoco, type EstadoFoco } from './components/ModoFoco'
 import { Paleta } from './components/Paleta'
 import { ITENS, Sidebar, type Tela } from './components/Sidebar'
 import { EVENTO_PALETA } from './components/TopBar'
 import { Configuracoes } from './screens/Configuracoes'
+import { Automacoes } from './screens/Automacoes'
 import { Contexto } from './screens/Contexto'
 import { Diario } from './screens/Diario'
 import { Evolucao } from './screens/Evolucao'
@@ -45,7 +47,7 @@ export function App(): React.JSX.Element {
     const nova = proximaChave.current++
     setTerminais((t) => {
       // Um card tem no máximo uma aba: voltar a ele reaproveita a sessão.
-      const existente = cardId ? t.abas.find((a) => a.cardId === cardId) : undefined
+      const existente = cardId ? t.abas.find((a) => a.cardId === cardId && a.disparoId === undefined) : undefined
       if (existente && existente.perfilId === perfilId) return { ...t, ativa: existente.chave }
       // Outro perfil de conta: a aba antiga fecha (e o shell dela) e uma sessão
       // nova começa lendo a passagem de contexto do card.
@@ -60,6 +62,19 @@ export function App(): React.JSX.Element {
     setTerminais((t) => {
       const resto = t.abas.filter((a) => a.chave !== chave)
       return { abas: resto, ativa: t.ativa === chave ? (resto.at(-1)?.chave ?? null) : t.ativa }
+    })
+  }, [])
+
+  // Automação aprovada: aba própria, ao lado da aba do card, rodando o agente.
+  useEffect(() => {
+    return window.bigorna.automacoes.aoAbrirTerminal((cardId, disparoId) => {
+      const nova = proximaChave.current++
+      setTerminais((t) =>
+        t.abas.length >= MAX_ABAS
+          ? t
+          : { abas: [...t.abas, { chave: nova, cardId, iniciarClaude: true, perfilId: undefined, disparoId }], ativa: nova }
+      )
+      setTela('workspace')
     })
   }, [])
 
@@ -90,7 +105,7 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener(EVENTO_PALETA, abrir)
   }, [])
 
-  // Teclado primeiro: Ctrl+1..8 trocam de tela, Ctrl+K abre a paleta,
+  // Teclado primeiro: Ctrl+1..9 trocam de tela, Ctrl+K abre a paleta,
   // Ctrl+Tab passa pelas abas do terminal e Ctrl+Shift+F liga o modo foco.
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent): void => {
@@ -135,6 +150,7 @@ export function App(): React.JSX.Element {
         {tela === 'diario' && <Diario onVerCard={verCard} />}
         {tela === 'contexto' && <Contexto />}
         {tela === 'evolucao' && <Evolucao />}
+        {tela === 'automacoes' && <Automacoes onVerCard={verCard} />}
         {tela === 'seguranca' && <Seguranca onVerCard={verCard} />}
         {tela === 'config' && <Configuracoes />}
       </main>
@@ -150,6 +166,7 @@ export function App(): React.JSX.Element {
           onVerCard={verCard}
         />
       </main>
+      <AvisosAutomacao />
       {foco && <ModoFoco estado={foco} onMudar={setFoco} onSair={() => setFoco(null)} />}
       {paletaAberta && (
         <Paleta

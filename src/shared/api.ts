@@ -234,6 +234,76 @@ export interface PerfisApi {
   aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
+/* ───────────────────────── Automações ───────────────────────── */
+
+/** Quem moveu o card, para a condição "se" da regra. */
+export const QUEM_MOVEU = ['qualquer', 'voce', 'ia'] as const
+export type QuemMoveu = (typeof QUEM_MOVEU)[number]
+
+/**
+ * O que a regra faz. "agente" abre uma aba nova do card e roda o Claude Code
+ * pedindo o subagente do projeto; "comentar" só escreve no card.
+ */
+export const ACOES_AUTOMACAO = ['agente', 'comentar'] as const
+export type AcaoAutomacao = (typeof ACOES_AUTOMACAO)[number]
+
+export interface Automacao {
+  id: string
+  nome: string
+  ligada: boolean
+  /** Quando: o card chegou nesta coluna. */
+  coluna: Coluna
+  /** Se: só cards deste projeto (null = qualquer). */
+  projetoId: string | null
+  /** Se: movido por quem. */
+  quem: QuemMoveu
+  acao: AcaoAutomacao
+  /** Nome do subagente (acao = agente) ou texto do comentário (acao = comentar). */
+  alvo: string
+  /** Pede o seu sim antes de cada execução. */
+  confirmar: boolean
+  limiteDia: number
+  /** Execuções hoje, para mostrar perto do limite. */
+  hoje: number
+}
+
+export type NovaAutomacao = Omit<Automacao, 'id' | 'ligada' | 'hoje'>
+
+export type EstadoDisparo = 'pendente' | 'executado' | 'recusado' | 'limite' | 'erro'
+
+export interface Disparo {
+  id: number
+  automacaoId: string
+  nomeAutomacao: string
+  cardId: string
+  tituloCard: string
+  estado: EstadoDisparo
+  detalhe: string
+  criadoEm: string
+}
+
+export const LIMITES_AUTOMACAO = {
+  nome: 80,
+  comentario: 2_000,
+  limiteDia: [1, 50] as const,
+  /** Quantos disparos o registro mostra. */
+  registro: 200
+} as const
+
+export interface AutomacoesApi {
+  listar: () => Promise<Automacao[]>
+  criar: (nova: NovaAutomacao) => Promise<Automacao>
+  ligar: (id: string, ligada: boolean) => Promise<void>
+  remover: (id: string) => Promise<void>
+  disparos: () => Promise<Disparo[]>
+  /** Responde a um disparo pendente. */
+  confirmar: (disparoId: number) => Promise<void>
+  recusar: (disparoId: number) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
+  /** O main pede uma aba nova do card para rodar o agente de um disparo. */
+  aoAbrirTerminal: (ouvinte: (cardId: string, disparoId: number) => void) => Desinscrever
+}
+
 /* ───────────────────────── Sessões de IA ───────────────────────── */
 
 export type EstadoIa = 'trabalhando' | 'esperando' | 'terminou'
@@ -397,8 +467,11 @@ export interface TerminalApi {
   escrever: (id: number, dados: string) => void
   redimensionar: (id: number, tamanho: TamanhoTerminal) => void
   fechar: (id: number) => void
-  /** Pede ao main que rode o Claude Code na sessão, já ligado ao MCP e aos hooks. */
-  abrirClaude: (id: number) => void
+  /**
+   * Pede ao main que rode o Claude Code na sessão, já ligado ao MCP e aos hooks.
+   * Com disparoId, o pedido inicial é o da automação (montado no main).
+   */
+  abrirClaude: (id: number, disparoId?: number) => void
   aoReceber: (ouvinte: (id: number, dados: string) => void) => Desinscrever
   aoSair: (ouvinte: (id: number, codigo: number) => void) => Desinscrever
 }
@@ -427,6 +500,7 @@ export interface BigornaApi {
   contexto: ContextoApi
   diario: DiarioApi
   perfis: PerfisApi
+  automacoes: AutomacoesApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -456,6 +530,15 @@ export const IPC = {
   perfisCriar: 'perfis:criar',
   perfisRemover: 'perfis:remover',
   perfisMudou: 'perfis:mudou',
+  automacoesListar: 'automacoes:listar',
+  automacoesCriar: 'automacoes:criar',
+  automacoesLigar: 'automacoes:ligar',
+  automacoesRemover: 'automacoes:remover',
+  automacoesDisparos: 'automacoes:disparos',
+  automacoesConfirmar: 'automacoes:confirmar',
+  automacoesRecusar: 'automacoes:recusar',
+  automacoesMudou: 'automacoes:mudou',
+  automacoesAbrirTerminal: 'automacoes:abrir-terminal',
   projetosListar: 'projetos:listar',
   projetosAdicionar: 'projetos:adicionar',
   projetosRemover: 'projetos:remover',

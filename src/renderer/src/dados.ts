@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Card, CardDetalhe, LimiteIa, PerfilConta, Projeto, SessaoIa, UsoIa } from '../../shared/api'
+import type { Automacao, Card, CardDetalhe, Disparo, LimiteIa, PerfilConta, Projeto, SessaoIa, UsoIa } from '../../shared/api'
 
 /**
  * Dados vivos do main. Cada hook lê uma vez e relê quando o main avisa que
@@ -92,6 +92,26 @@ export function usePerfis(): PerfilConta[] {
     }
   }, [])
   return perfis
+}
+
+/** Regras e registro de disparos, relidos a cada mudança (inclusive o contador de hoje). */
+export function useAutomacoes(): { automacoes: Automacao[]; disparos: Disparo[] } {
+  const [estado, setEstado] = useState<{ automacoes: Automacao[]; disparos: Disparo[] }>({ automacoes: [], disparos: [] })
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      Promise.all([window.bigorna.automacoes.listar(), window.bigorna.automacoes.disparos()])
+        .then(([automacoes, disparos]) => vivo && setEstado({ automacoes, disparos }))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.automacoes.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return estado
 }
 
 export function useSessoesIa(): SessaoIa[] {

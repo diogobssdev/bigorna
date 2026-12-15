@@ -13,8 +13,10 @@ interface PainelTerminalProps {
   ativo: boolean
   /** Card desta aba: o shell abre na pasta do projeto dele. */
   cardId?: string | null
-  /** Perfil de conta: o main põe o CLAUDE_CONFIG_DIR dele no shell. */
+  /** Perfil de conta: o main põe o CLAUDE_CONFIG_DIR dele no shell. undefined = o último do card. */
   perfilId?: string | null
+  /** Aba aberta por uma automação: o Claude Code começa com o pedido dela, montado no main. */
+  disparoId?: number
   /** Roda o Claude Code assim que o shell estiver pronto. */
   iniciarClaude?: boolean
   /** Avisa qual sessão do main ficou ligada a esta aba (para mostrar o status da IA). */
@@ -25,7 +27,7 @@ interface PainelTerminalProps {
   uso?: UsoIa | null
 }
 
-const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', '7', '8', 'k', 'K', 'Tab'])
+const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'k', 'K', 'Tab'])
 
 function token(nome: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
@@ -62,7 +64,8 @@ function temaDosTokens(): ITheme {
 export function PainelTerminal({
   ativo,
   cardId = null,
-  perfilId = null,
+  perfilId,
+  disparoId,
   iniciarClaude = false,
   onSessao,
   estadoIa = null,
@@ -110,7 +113,7 @@ export function PainelTerminal({
     termRef.current = term
 
     // Ctrl+C com seleção copia (como no Windows Terminal); sem seleção, interrompe.
-    // Ctrl+1..8 ficam com o app, para trocar de tela.
+    // Ctrl+1..9 ficam com o app, para trocar de tela.
     term.attachCustomKeyEventHandler((evento) => {
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
@@ -156,7 +159,7 @@ export function PainelTerminal({
           if (claudePendente.current) {
             claudePendente.current = false
             window.setTimeout(() => {
-              if (idRef.current === sessao.id) api.abrirClaude(sessao.id)
+              if (idRef.current === sessao.id) api.abrirClaude(sessao.id, disparoId)
             }, 400)
           }
         }),
