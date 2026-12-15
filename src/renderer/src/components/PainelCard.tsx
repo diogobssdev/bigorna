@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { COLUNAS, TAMANHOS, type CardDetalhe, type Coluna, type EdicaoCard, type EventoCard } from '../../../shared/api'
-import { ROTULO_IA, estadoDoCard, mensagemDeErro, quando, useCard, useProjetos, useSessoesIa } from '../dados'
+import { COLUNAS, PERFIL_PADRAO, TAMANHOS, type CardDetalhe, type Coluna, type EdicaoCard, type EventoCard } from '../../../shared/api'
+import { ROTULO_IA, estadoDoCard, mensagemDeErro, quando, useCard, usePerfis, useProjetos, useSessoesIa } from '../dados'
 import { Icon } from './Icon'
 
 interface PainelCardProps {
   id: string | null
   onFechar: () => void
-  onComecar: (cardId: string) => void
+  onComecar: (cardId: string, perfilId: string | null) => void
   onForjado: (x: number, y: number) => void
 }
 
@@ -55,7 +55,7 @@ export function PainelCard({ id, onFechar, onComecar, onForjado }: PainelCardPro
 interface ConteudoCardProps {
   detalhe: CardDetalhe
   onFechar: () => void
-  onComecar: (cardId: string) => void
+  onComecar: (cardId: string, perfilId: string | null) => void
   onForjado: (x: number, y: number) => void
 }
 
@@ -66,9 +66,19 @@ function ConteudoCard({ detalhe, onFechar, onComecar, onForjado }: ConteudoCardP
   const estadoIa = estadoDoCard(sessoes, card.id)
   const [erro, setErro] = useState<string | null>(null)
   const [confirmarExclusao, setConfirmarExclusao] = useState(false)
+  const perfis = usePerfis()
+  const [perfilEscolhido, setPerfilEscolhido] = useState<string | null>(card.perfilId)
   const kanban = window.bigorna.kanban
 
   useEffect(() => setConfirmarExclusao(false), [card.id])
+  useEffect(() => setPerfilEscolhido(card.perfilId), [card.id, card.perfilId])
+
+  // Com sessão aberta em outro perfil, começar vira trocar: a aba antiga fecha
+  // e a nova sessão retoma pela passagem de contexto.
+  const trocando = estadoIa !== null && perfilEscolhido !== card.perfilId
+  const nomePerfil = (id: string | null): string => perfis.find((p) => p.id === id)?.nome ?? PERFIL_PADRAO
+  // Perfis de cada parte: só vale mostrar quando o card passou por mais de um.
+  const variosPerfis = new Set(eventos.map((e) => e.perfil).filter(Boolean)).size > 1
 
   const tentar = (acao: Promise<unknown>): void => {
     setErro(null)
@@ -178,10 +188,32 @@ function ConteudoCard({ detalhe, onFechar, onComecar, onForjado }: ConteudoCardP
         </div>
       )}
 
+      {trocando && (
+        <p className="dica" data-atencao>
+          A sessão aberta em {nomePerfil(card.perfilId)} fecha e uma nova começa em {nomePerfil(perfilEscolhido)}, lendo a passagem
+          de contexto. Peça antes à IA para atualizar a passagem.
+        </p>
+      )}
       <div className="painel-card-acoes">
-        <button type="button" className="botao botao-brasa botao-grande" onClick={() => onComecar(card.id)}>
+        {perfis.length > 0 && (
+          <select
+            className="painel-card-perfil"
+            value={perfilEscolhido ?? ''}
+            onChange={(e) => setPerfilEscolhido(e.target.value || null)}
+            aria-label="Perfil de conta do Claude Code"
+            title="Conta do Claude Code usada neste card"
+          >
+            <option value="">{PERFIL_PADRAO}</option>
+            {perfis.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nome}
+              </option>
+            ))}
+          </select>
+        )}
+        <button type="button" className="botao botao-brasa botao-grande" onClick={() => onComecar(card.id, perfilEscolhido)}>
           <Icon nome="play" tamanho={14} />
-          Começar no terminal
+          {trocando ? `Trocar para ${nomePerfil(perfilEscolhido)}` : 'Começar no terminal'}
         </button>
         {confirmarExclusao ? (
           <button
@@ -305,7 +337,7 @@ function ConteudoCard({ detalhe, onFechar, onComecar, onForjado }: ConteudoCardP
         <h4>Linha do tempo</h4>
         <ol className="linha-tempo">
           {eventos.map((evento) => (
-            <ItemLinhaTempo key={evento.id} evento={evento} />
+            <ItemLinhaTempo key={evento.id} evento={evento} comPerfil={variosPerfis} />
           ))}
         </ol>
         <EntradaRapida
@@ -322,12 +354,14 @@ function ConteudoCard({ detalhe, onFechar, onComecar, onForjado }: ConteudoCardP
 
 const QUEM: Record<EventoCard['autor'], string> = { voce: 'Você', ia: 'IA', sistema: 'Bigorna' }
 
-function ItemLinhaTempo({ evento }: { evento: EventoCard }): React.JSX.Element {
+function ItemLinhaTempo({ evento, comPerfil }: { evento: EventoCard; comPerfil: boolean }): React.JSX.Element {
+  const perfil = comPerfil && evento.perfil ? <span className="chip lt-perfil">{evento.perfil}</span> : null
   if (evento.tipo === 'comentario' || evento.tipo === 'progresso') {
     return (
       <li className="lt-mensagem" data-tipo={evento.tipo} data-autor={evento.autor}>
         <header>
           <strong>{evento.tipo === 'progresso' ? `${QUEM[evento.autor]} · progresso` : QUEM[evento.autor]}</strong>
+          {perfil}
           <time dateTime={evento.criadoEm} title={new Date(evento.criadoEm).toLocaleString('pt-BR')}>
             {quando(evento.criadoEm)}
           </time>
@@ -341,12 +375,14 @@ function ItemLinhaTempo({ evento }: { evento: EventoCard }): React.JSX.Element {
       <li className="lt-codigo" title={new Date(evento.criadoEm).toLocaleString('pt-BR')}>
         <span className="lt-codigo-rotulo">{evento.tipo === 'comando' ? '$' : '✎'}</span>
         <code>{evento.texto}</code>
+        {perfil}
       </li>
     )
   }
   return (
     <li className="lt-sistema">
       <span>{evento.texto}</span>
+      {perfil}
       <time dateTime={evento.criadoEm}>{quando(evento.criadoEm)}</time>
     </li>
   )

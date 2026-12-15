@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { MODOS_PERMISSAO, type ModoPermissao } from '../../../shared/api'
+import { LIMITE_NOME_PERFIL, MODOS_PERMISSAO, PERFIL_PADRAO, type ModoPermissao } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
-import { mensagemDeErro, useProjetos } from '../dados'
+import { mensagemDeErro, usePerfis, useProjetos } from '../dados'
 import {
   FONTES_TERMINAL,
   LIMITES_PREFERENCIAS,
@@ -22,6 +22,8 @@ import { MODOS } from '../permissoes'
 export function Configuracoes(): React.JSX.Element {
   const projetos = useProjetos()
   const preferencias = usePreferencias()
+  const perfis = usePerfis()
+  const [nomePerfil, setNomePerfil] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
   const tentar = (acao: Promise<unknown>): void => {
@@ -103,6 +105,79 @@ export function Configuracoes(): React.JSX.Element {
             ))}
           </ul>
         )}
+      </article>
+
+      <article className="painel config-secao">
+        <header className="painel-cabecalho">
+          <h3>Perfis do Claude Code</h3>
+        </header>
+        <p className="config-texto">
+          Uma conta por perfil (por exemplo, pessoal e da empresa), cada uma com a própria pasta de configuração. Você escolhe o
+          perfil ao começar um card; trocar abre uma sessão nova que continua pela passagem de contexto.
+        </p>
+        <ul className="config-lista">
+          <li>
+            <Icon nome="escudo" tamanho={16} />
+            <div>
+              <strong>{PERFIL_PADRAO}</strong>
+              <code>a configuração normal do seu Claude Code</code>
+            </div>
+          </li>
+          {perfis.map((p) => (
+            <li key={p.id}>
+              <Icon nome="escudo" tamanho={16} />
+              <div>
+                <strong>{p.nome}</strong>
+                <code>{p.pasta}</code>
+              </div>
+              <button
+                type="button"
+                className="icone-botao"
+                onClick={() => tentar(window.bigorna.perfis.remover(p.id))}
+                aria-label={`Remover perfil ${p.nome}`}
+                title="Remover da Bigorna (a pasta e o login continuam no disco)"
+              >
+                <Icon nome="fechar" tamanho={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <form
+          className="config-perfis-novo"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (nomePerfil.trim()) tentar(window.bigorna.perfis.criar(nomePerfil, false).then(() => setNomePerfil('')))
+          }}
+        >
+          <input
+            value={nomePerfil}
+            maxLength={LIMITE_NOME_PERFIL}
+            placeholder="Nome do perfil, como Trabalho"
+            onChange={(e) => setNomePerfil(e.target.value)}
+            aria-label="Nome do novo perfil"
+          />
+          <button type="submit" className="botao botao-brasa" disabled={!nomePerfil.trim()}>
+            Criar com pasta nova
+          </button>
+          <button
+            type="button"
+            className="botao"
+            disabled={!nomePerfil.trim()}
+            onClick={() =>
+              tentar(
+                window.bigorna.perfis.criar(nomePerfil, true).then((criado) => {
+                  if (criado) setNomePerfil('')
+                })
+              )
+            }
+          >
+            Usar pasta existente
+          </button>
+        </form>
+        <p className="dica">
+          Na primeira sessão de um perfil novo, faça /login no Claude Code. O login fica na pasta do perfil: a Bigorna nunca
+          lê, copia nem apaga o que há nela.
+        </p>
       </article>
 
       <article className="painel config-secao">

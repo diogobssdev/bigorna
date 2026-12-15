@@ -13,6 +13,8 @@ interface PainelTerminalProps {
   ativo: boolean
   /** Card desta aba: o shell abre na pasta do projeto dele. */
   cardId?: string | null
+  /** Perfil de conta: o main põe o CLAUDE_CONFIG_DIR dele no shell. */
+  perfilId?: string | null
   /** Roda o Claude Code assim que o shell estiver pronto. */
   iniciarClaude?: boolean
   /** Avisa qual sessão do main ficou ligada a esta aba (para mostrar o status da IA). */
@@ -60,6 +62,7 @@ function temaDosTokens(): ITheme {
 export function PainelTerminal({
   ativo,
   cardId = null,
+  perfilId = null,
   iniciarClaude = false,
   onSessao,
   estadoIa = null,
@@ -133,7 +136,7 @@ export function PainelTerminal({
       term.open(area)
       ajustar()
 
-      const sessao = await api.abrir({ cols: term.cols, rows: term.rows }, cardId ?? undefined)
+      const sessao = await api.abrir({ cols: term.cols, rows: term.rows }, cardId ?? undefined, perfilId)
       if (cancelado) {
         api.fechar(sessao.id)
         return
@@ -196,7 +199,7 @@ export function PainelTerminal({
       termRef.current = null
       term.dispose()
     }
-  }, [geracao, cardId])
+  }, [geracao, cardId, perfilId])
 
   useEffect(() => {
     if (ativo && estado === 'vivo') termRef.current?.focus()

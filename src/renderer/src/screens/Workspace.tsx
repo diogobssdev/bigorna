@@ -2,13 +2,15 @@ import { useState } from 'react'
 import type { EstadoIa, SessaoIa } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
-import { ROTULO_IA, quando, useCard, useCards, useSessoesIa } from '../dados'
+import { ROTULO_IA, quando, useCard, useCards, usePerfis, useSessoesIa } from '../dados'
 
 export interface Aba {
   chave: number
   cardId: string | null
   /** Roda o Claude Code assim que o shell abrir (veio do botão Começar no terminal). */
   iniciarClaude: boolean
+  /** Perfil de conta do Claude Code nesta aba (null = Padrão). Trocar de perfil abre aba nova. */
+  perfilId: string | null
 }
 
 interface WorkspaceProps {
@@ -28,6 +30,7 @@ interface WorkspaceProps {
 export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, onVerCard }: WorkspaceProps): React.JSX.Element {
   const cards = useCards()
   const sessoes = useSessoesIa()
+  const perfis = usePerfis()
   // Aba → sessão do main, para casar com o status que chega dos hooks.
   const [terminais, setTerminais] = useState<Record<number, number | null>>({})
 
@@ -47,6 +50,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
           {abas.map((aba) => {
             const card = aba.cardId ? cards?.find((c) => c.id === aba.cardId) : undefined
             const estado = estadoDaAba(aba.chave)
+            const perfil = aba.perfilId ? perfis.find((p) => p.id === aba.perfilId)?.nome : undefined
             return (
               <div key={aba.chave} className="workspace-aba" data-ativa={aba.chave === abaAtiva || undefined}>
                 <button
@@ -63,6 +67,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                     aria-hidden="true"
                   />
                   <span className="workspace-aba-rotulo">{card ? `${card.id} · ${card.titulo}` : 'Terminal'}</span>
+                  {perfil && <span className="chip workspace-aba-perfil">{perfil}</span>}
                   {estado && <span className="sr-only">{ROTULO_IA[estado]}</span>}
                 </button>
                 <button
@@ -102,6 +107,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
               <PainelTerminal
                 ativo={ativo && aba.chave === abaAtiva}
                 cardId={aba.cardId}
+                perfilId={aba.perfilId}
                 iniciarClaude={aba.iniciarClaude}
                 estadoIa={estadoDaAba(aba.chave)}
                 uso={sessaoDaAba(aba.chave)?.uso ?? null}

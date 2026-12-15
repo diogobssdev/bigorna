@@ -3,9 +3,10 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
-import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
+import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type PerfilConta, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
 import { esquecerTerminalIa, registrarTerminalIa } from './ia'
-import { ErroKanban, idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
+import { ErroKanban, comPerfil, definirPerfilDoCard, idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
+import { nomeDoPerfil, perfilPorId } from './perfis'
 import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
 import { garantirWorktree } from './worktree'
@@ -14,6 +15,7 @@ interface Sessao {
   pty: IPty
   shell: Shell
   cardId: string | null
+  perfil: PerfilConta | null
   dono: number
   pendente: string
   agendado: NodeJS.Timeout | null
@@ -66,12 +68,16 @@ function escolherShell(): Shell {
 }
 
 /** Ambiente do shell sem as variáveis internas do Electron, que confundem o Node de lá. */
-function ambienteDoShell(terminalId: number, cardId: string | null): Record<string, string> {
+function ambienteDoShell(terminalId: number, cardId: string | null, perfil: PerfilConta | null): Record<string, string> {
   const ambiente: Record<string, string> = {}
   for (const [chave, valor] of Object.entries(process.env)) {
     if (valor === undefined || chave.startsWith('ELECTRON_')) continue
     ambiente[chave] = valor
   }
+  // Perfil de conta: o Claude Code deste shell lê login e configuração da pasta
+  // do perfil. Sem perfil, vale o que o usuário já tinha (~/.claude ou o próprio
+  // CLAUDE_CONFIG_DIR dele).
+  if (perfil) ambiente.CLAUDE_CONFIG_DIR = perfil.pasta
   ambiente.COLORTERM = 'truecolor'
   ambiente.TERM_PROGRAM = 'Bigorna'
   ambiente.TERM_PROGRAM_VERSION = app.getVersion()
@@ -226,7 +232,13 @@ async function pastaDoCard(cardId: string | null): Promise<string> {
   return projeto && existsSync(projeto.pasta) ? projeto.pasta : homedir()
 }
 
-function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | null, pasta: string): SessaoTerminal {
+function abrir(
+  janela: WebContents,
+  tamanho: TamanhoTerminal,
+  cardId: string | null,
+  pasta: string,
+  perfil: PerfilConta | null
+): SessaoTerminal {
   const abertas = [...sessoes.values()].filter((s) => s.dono === janela.id).length
   if (abertas >= LIMITES_TERMINAL.sessoesPorJanela) {
     throw new Error('Limite de terminais abertos nesta janela')
@@ -239,12 +251,12 @@ function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | n
     cols: tamanho.cols,
     rows: tamanho.rows,
     cwd: pasta,
-    env: ambienteDoShell(id, cardId)
+    env: ambienteDoShell(id, cardId, perfil)
   })
 
-  const sessao: Sessao = { pty, shell, cardId, dono: janela.id, pendente: '', agendado: null }
+  const sessao: Sessao = { pty, shell, cardId, perfil, dono: janela.id, pendente: '', agendado: null }
   sessoes.set(id, sessao)
-  registrarTerminalIa(id, cardId)
+  registrarTerminalIa(id, cardId, nomeDoPerfil(perfil))
   observarJanela(janela)
 
   pty.onData((dados) => {
@@ -264,18 +276,27 @@ function abrir(janela: WebContents, tamanho: TamanhoTerminal, cardId: string | n
 }
 
 export function registrarTerminal(): void {
-  ipcMain.handle(IPC.terminalAbrir, async (event, tamanho: unknown, cardId: unknown): Promise<SessaoTerminal> => {
-    assertTrustedSender(event)
-    const valido = lerTamanho(tamanho)
-    if (!valido) throw new Error('Tamanho de terminal inválido')
-    let card: string | null = null
-    if (cardId !== undefined && cardId !== null) {
-      card = idCard(cardId)
-      if (!lerCard(card)) throw new Error('Card não encontrado')
+  ipcMain.handle(
+    IPC.terminalAbrir,
+    async (event, tamanho: unknown, cardId: unknown, perfilId: unknown): Promise<SessaoTerminal> => {
+      assertTrustedSender(event)
+      const valido = lerTamanho(tamanho)
+      if (!valido) throw new Error('Tamanho de terminal inválido')
+      let card: string | null = null
+      if (cardId !== undefined && cardId !== null) {
+        card = idCard(cardId)
+        if (!lerCard(card)) throw new Error('Card não encontrado')
+      }
+      // O renderer só aponta um perfil cadastrado; a pasta vem do banco.
+      // undefined = o último perfil do card; null = Padrão.
+      const pedido = perfilId === undefined ? (card ? lerCard(card)?.card.perfilId : null) : perfilId
+      const perfil = pedido === null || pedido === undefined ? null : perfilPorId(pedido)
+      if (pedido && !perfil && perfilId !== undefined) throw new Error('Perfil não encontrado')
+      if (card && perfilId !== undefined) definirPerfilDoCard(card, perfil?.id ?? null)
+      const pasta = await pastaDoCard(card)
+      return abrir(event.sender, valido, card, pasta, perfil)
     }
-    const pasta = await pastaDoCard(card)
-    return abrir(event.sender, valido, card, pasta)
-  })
+  )
 
   ipcMain.on(IPC.terminalEscrever, (event, id: unknown, dados: unknown) => {
     if (!confiavel(event)) return
@@ -297,7 +318,11 @@ export function registrarTerminal(): void {
     const sessao = sessaoDe(event.sender, id)
     if (!sessao) return
     sessao.pty.write(comandoClaude(sessao))
-    if (sessao.cardId) registrarEventoExterno(sessao.cardId, 'sessao', 'sistema', 'Claude Code aberto neste card')
+    const cardId = sessao.cardId
+    if (cardId) {
+      const nome = nomeDoPerfil(sessao.perfil)
+      comPerfil(nome, () => registrarEventoExterno(cardId, 'sessao', 'sistema', `Claude Code aberto neste card (perfil ${nome})`))
+    }
   })
 
   ipcMain.on(IPC.terminalFechar, (event, id: unknown) => {

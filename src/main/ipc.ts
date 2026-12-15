@@ -9,6 +9,7 @@ import {
   type EdicaoCard,
   type EventoComCard,
   type NovoCard,
+  type PerfilConta,
   type Projeto,
   type ResumoEvolucao,
   type SessaoIa
@@ -39,6 +40,7 @@ import {
   removerSubtarefa
 } from './kanban'
 import { assertTrustedSender } from './security'
+import { criarPerfil, listarPerfis, pastaPadraoDoPerfil, removerPerfil } from './perfis'
 import { removerWorktree } from './worktree'
 
 /** Só copia os campos conhecidos: nada extra que venha do renderer passa adiante. */
@@ -127,6 +129,20 @@ export function registrarIpcKanban(): void {
   handle(IPC.projetosRemover, (id): void => removerProjeto(id))
   handle(IPC.projetosConfigurar, (id, config): Projeto => configurarProjeto(id, lerConfigProjeto(config)))
 
+  handle(IPC.perfisListar, (): PerfilConta[] => listarPerfis())
+  handle(IPC.perfisRemover, (id): void => removerPerfil(id))
+  ipcMain.handle(IPC.perfisCriar, async (event, nome: unknown, pastaExistente: unknown): Promise<PerfilConta | null> => {
+    assertTrustedSender(event)
+    // Como nos projetos, o caminho nunca vem do renderer: ou é o padrão
+    // calculado aqui, ou o que a pessoa escolheu no seletor do Windows.
+    if (pastaExistente !== true) return criarPerfil(nome, pastaPadraoDoPerfil(String(nome ?? '')))
+    const janela = BrowserWindow.fromWebContents(event.sender)
+    const opcoes = { title: 'Escolha a pasta de configuração do Claude Code', properties: ['openDirectory' as const] }
+    const escolha = janela ? await dialog.showOpenDialog(janela, opcoes) : await dialog.showOpenDialog(opcoes)
+    const [pasta] = escolha.filePaths
+    return escolha.canceled || !pasta ? null : criarPerfil(nome, pasta)
+  })
+
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
   handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())
   handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
@@ -134,5 +150,6 @@ export function registrarIpcKanban(): void {
 
   mudancas.on('cards', () => paraTodas(IPC.kanbanMudou))
   mudancas.on('projetos', () => paraTodas(IPC.projetosMudou))
+  mudancas.on('perfis', () => paraTodas(IPC.perfisMudou))
   mudancasIa.on('sessoes', (sessoes: SessaoIa[]) => paraTodas(IPC.iaMudou, sessoes))
 }

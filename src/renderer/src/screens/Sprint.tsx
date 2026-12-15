@@ -14,7 +14,7 @@ interface SprintProps {
   /** Card aberto no painel lateral (a paleta e a Home também abrem cards). */
   selecionado: string | null
   onSelecionar: (id: string | null) => void
-  onComecar: (cardId: string) => void
+  onComecar: (cardId: string, perfilId: string | null) => void
 }
 
 interface Alvo {

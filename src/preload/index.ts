@@ -15,7 +15,7 @@ const api: BigornaApi = {
   servidorLocal: () => ipcRenderer.invoke(IPC.servidorLocal),
   aparencia: (aparencia) => ipcRenderer.invoke(IPC.aparencia, aparencia),
   terminal: {
-    abrir: (tamanho, cardId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId),
+    abrir: (tamanho, cardId, perfilId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId, perfilId),
     escrever: (id, dados) => ipcRenderer.send(IPC.terminalEscrever, id, dados),
     redimensionar: (id, tamanho) => ipcRenderer.send(IPC.terminalRedimensionar, id, tamanho),
     fechar: (id) => ipcRenderer.send(IPC.terminalFechar, id),
@@ -72,6 +72,12 @@ const api: BigornaApi = {
   },
   diario: {
     dia: (data) => ipcRenderer.invoke(IPC.diarioDia, data)
+  },
+  perfis: {
+    listar: () => ipcRenderer.invoke(IPC.perfisListar),
+    criar: (nome, pastaExistente) => ipcRenderer.invoke(IPC.perfisCriar, nome, pastaExistente),
+    remover: (id) => ipcRenderer.invoke(IPC.perfisRemover, id),
+    aoMudar: (ouvinte) => ouvir(IPC.perfisMudou, ouvinte)
   }
 }
 

@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import type { Tela } from '../components/Sidebar'
 import { TopBar } from '../components/TopBar'
-import { ROTULO_IA, estadoDoCard, limitesDaConta, quando, renovacao, resumoUso, useCards, useSessoesIa } from '../dados'
+import { ROTULO_IA, estadoDoCard, limitesPorConta, quando, renovacao, resumoUso, useCards, useSessoesIa } from '../dados'
 
 function saudacao(agora: Date): string {
   const hora = agora.getHours()
@@ -16,7 +16,7 @@ function saudacao(agora: Date): string {
 
 interface HomeProps {
   onVerCard: (cardId: string) => void
-  onComecar: (cardId: string) => void
+  onComecar: (cardId: string, perfilId: string | null) => void
   onNavegar: (tela: Tela) => void
 }
 
@@ -42,7 +42,7 @@ export function Home({ onVerCard, onComecar, onNavegar }: HomeProps): React.JSX.
     [cards]
   )
 
-  const limites = limitesDaConta(sessoes)
+  const contas = limitesPorConta(sessoes)
   const emRevisao = (cards ?? []).filter((c) => c.coluna === 'Em revisão').length
   const tituloDe = (id: string | null): string => {
     if (!id) return 'Terminal livre'
@@ -90,7 +90,7 @@ export function Home({ onVerCard, onComecar, onNavegar }: HomeProps): React.JSX.
                     <button
                       type="button"
                       className="icone-botao"
-                      onClick={() => onComecar(card.id)}
+                      onClick={() => onComecar(card.id, card.perfilId)}
                       aria-label={`Começar ${card.id} no terminal`}
                       title="Começar no terminal"
                     >
@@ -134,14 +134,15 @@ export function Home({ onVerCard, onComecar, onNavegar }: HomeProps): React.JSX.
               ))}
             </ul>
           )}
-          {limites && (
+          {contas.length > 0 && (
             <div className="limites" aria-label="Limites da conta do Claude">
-              {(
-                [
-                  ['Limite de 5 horas', limites.h5],
-                  ['Limite de 7 dias', limites.d7]
-                ] as const
-              ).map(([rotulo, limite]) =>
+              {contas.flatMap((limites) =>
+                (
+                  [
+                    [`Limite de 5 horas${contas.length > 1 ? ` · ${limites.perfil}` : ''}`, limites.h5],
+                    [`Limite de 7 dias${contas.length > 1 ? ` · ${limites.perfil}` : ''}`, limites.d7]
+                  ] as const
+                ).map(([rotulo, limite]) =>
                 limite ? (
                   <div key={rotulo} className="limite">
                     <span>{rotulo}</span>
@@ -153,6 +154,7 @@ export function Home({ onVerCard, onComecar, onNavegar }: HomeProps): React.JSX.
                     </div>
                   </div>
                 ) : null
+                )
               )}
               <p className="dica">Da conta inteira, segundo o próprio Claude Code. Estimativa.</p>
             </div>

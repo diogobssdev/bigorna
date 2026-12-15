@@ -62,6 +62,7 @@ A tela **Contexto da IA** (`Ctrl+5`) edita o que o Claude Code lê em cada proje
 - **Evolução** (`Ctrl+6`): cada card forjado vira evidência, com XP pelo tamanho (P 10, M 25, G 60), XP por stack e hábitos de dev com IA (critérios, plano, sessão com IA, progresso). Tudo calculado só com os dados da sua máquina.
 - **Modo foco** (`Ctrl+Shift+F`): esconde a navegação e deixa o terminal com um pomodoro de 25 + 5 minutos.
 - **Diário de bordo** (`Ctrl+4`): os cards mexidos e os seus commits do dia, e um rascunho da daily para copiar. Nada sai da máquina sem você colar.
+- **Perfis de conta** (Configurações): uma conta do Claude Code por perfil, cada uma com a própria pasta (`CLAUDE_CONFIG_DIR`). Você escolhe o perfil no card, e a troca abre uma sessão nova que continua pela passagem de contexto. A Bigorna nunca vê o login.
 - **Segurança** (`Ctrl+7`): o que está ligado, o modo de cada projeto, as ferramentas de cada subagente e o registro do que a IA fez em todos os cards.
 
 ### Atalhos

@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { isAbsolute, relative } from 'node:path'
-import type { EstadoIa, LimiteIa, SessaoIa, UsoIa } from '../shared/api'
-import { registrarEventoExterno } from './kanban'
+import { PERFIL_PADRAO, type EstadoIa, type LimiteIa, type SessaoIa, type UsoIa } from '../shared/api'
+import { comPerfil, registrarEventoExterno } from './kanban'
 
 /**
  * Status das sessões do Claude Code abertas pela Bigorna, alimentado pelos
@@ -11,8 +11,9 @@ import { registrarEventoExterno } from './kanban'
 
 export const mudancasIa = new EventEmitter()
 
-/** Terminal → card, registrado pelo main ao abrir cada shell. */
+/** Terminal → card e perfil de conta, registrados pelo main ao abrir cada shell. */
 const terminais = new Map<number, string | null>()
+const perfis = new Map<number, string>()
 const sessoes = new Map<number, Omit<SessaoIa, 'uso'>>()
 const usos = new Map<number, UsoIa>()
 
@@ -36,14 +37,21 @@ function registrarUsoFinal(terminalId: number): void {
   registrarEventoExterno(cardId, 'sessao', 'sistema', `Uso da sessão: ${partes.join(' · ')}`)
 }
 
-export function registrarTerminalIa(terminalId: number, cardId: string | null): void {
+export function registrarTerminalIa(terminalId: number, cardId: string | null, perfil: string): void {
   terminais.set(terminalId, cardId)
+  perfis.set(terminalId, perfil)
+}
+
+/** Nome do perfil do terminal, para marcar os eventos que vierem dele. */
+export function perfilDoTerminal(terminalId: number): string | null {
+  return perfis.get(terminalId) ?? null
 }
 
 /** O shell fechou: o Claude Code que rodava nele também. */
 export function esquecerTerminalIa(terminalId: number): void {
-  registrarUsoFinal(terminalId)
+  comPerfil(perfilDoTerminal(terminalId), () => registrarUsoFinal(terminalId))
   terminais.delete(terminalId)
+  perfis.delete(terminalId)
   if (sessoes.delete(terminalId)) avisar()
 }
 
@@ -54,7 +62,8 @@ function mudarEstado(terminalId: number, estado: EstadoIa): void {
     terminalId,
     cardId: terminais.get(terminalId) ?? null,
     estado,
-    desde: new Date().toISOString()
+    desde: new Date().toISOString(),
+    perfil: perfis.get(terminalId) ?? PERFIL_PADRAO
   })
   avisar()
 }

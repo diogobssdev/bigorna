@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo e tela Segurança. O que falta está em `docs/pendencias.md`.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro e perfis de conta. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -37,6 +37,7 @@ src/
     mcp.ts         servidor local: /mcp (ferramentas do Kanban), /hooks e /uso (status e uso da IA)
     ia.ts          estado das sessões do Claude Code a partir dos hooks e da status line
     worktree.ts    git worktree por card (cria e remove, nunca com --force)
+    perfis.ts      perfis de conta (nome + pasta para CLAUDE_CONFIG_DIR; nunca lê o que há nela)
     git.ts         git por execFile, sem shell
     diario.ts      eventos e seus commits de um dia, para o diário
     contexto.ts    leitura e escrita de CLAUDE.md, regras, agentes e MCPs (.mcp.json) dos projetos
@@ -102,6 +103,7 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - A status line da Bigorna (precisa de `node` no PATH) substitui a do usuário nas sessões abertas pelo app. Ela roda logo no início da sessão, então também marca a sessão como aberta.
 - MCPs: no `.claude/settings.local.json` a Bigorna só muda `enabledMcpjsonServers`, `disabledMcpjsonServers` e `enableAllProjectMcpServers`; o main recusa mudança em qualquer outra chave. Do `~/.claude.json` saem só nome, tipo e alvo dos servidores (URL sem query), nunca env, headers ou dados da conta.
 - Tema: `aplicarAparencia()` em `preferencias.ts` troca `data-tema` no `<html>` antes de qualquer efeito do React e avisa o terminal (`EVENTO_TEMA`), porque o xterm lê a paleta dos tokens em JS. Cor nova entra nos dois temas em `tokens.css`, com contraste AA conferido.
+- Perfil nos eventos: o MCP e os hooks rodam dentro de `comPerfil` (AsyncLocalStorage em `kanban.ts`), e `registrarEvento` grava o perfil sozinho. Ação da IA fora de um pedido (ex.: ao fechar o terminal) precisa de `comPerfil` explícito.
 - Atalhos de tela (Ctrl+1..8) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.

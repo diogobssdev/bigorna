@@ -7,7 +7,7 @@ interface PaletaProps {
   onFechar: () => void
   onNavegar: (tela: Tela) => void
   onVerCard: (cardId: string) => void
-  onComecar: (cardId: string) => void
+  onComecar: (cardId: string, perfilId: string | null) => void
   onNovoTerminal: () => void
   focoAtivo: boolean
   onAlternarFoco: () => void
@@ -75,7 +75,7 @@ export function Paleta({ onFechar, onNavegar, onVerCard, onComecar, onNovoTermin
         rotulo: `Começar no terminal: ${card.titulo}`,
         detalhe: card.id,
         icone: 'play' as const,
-        executar: () => onComecar(card.id)
+        executar: () => onComecar(card.id, card.perfilId)
       }
     ])
     const titulo = busca.trim()

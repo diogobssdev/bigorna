@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ArquivoContexto, ContextoProjeto } from '../../../shared/api'
 import { GerenciadorMcp } from '../components/GerenciadorMcp'
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import {
+  AGENTES_PRONTOS,
   FERRAMENTAS_AGENTE,
   agenteEmMarkdown,
   analisar,
@@ -366,11 +367,22 @@ function ConstrutorAgentes({ contexto, onRevisar }: EditorProps): React.JSX.Elem
   const [selecionado, setSelecionado] = useState<string | null>(contexto.agentes[0]?.caminho ?? null)
   const original = contexto.agentes.find((a) => a.caminho === selecionado)
   const [agente, setAgente] = useState<Agente>(() => (original && markdownEmAgente(original.conteudo)) || AGENTE_VAZIO)
+  // Agente pronto escolhido: vale na próxima troca de seleção, em vez do formulário vazio.
+  const pronto = useRef<Agente | null>(null)
 
   useEffect(() => {
     const arquivo = contexto.agentes.find((a) => a.caminho === selecionado)
-    setAgente((arquivo && markdownEmAgente(arquivo.conteudo)) || AGENTE_VAZIO)
+    setAgente((arquivo && markdownEmAgente(arquivo.conteudo)) || pronto.current || AGENTE_VAZIO)
+    pronto.current = null
   }, [selecionado, contexto.agentes])
+
+  const usarPronto = (modelo: Agente): void => {
+    if (selecionado === null) setAgente(modelo)
+    else {
+      pronto.current = modelo
+      setSelecionado(null)
+    }
+  }
 
   const nomeArquivo = nomeDeArquivo(agente.nome)
   const caminho = selecionado ?? `.claude/agents/${nomeArquivo}.md`
@@ -403,6 +415,11 @@ function ConstrutorAgentes({ contexto, onRevisar }: EditorProps): React.JSX.Elem
         <button type="button" className="botao contexto-botao-regra" onClick={() => setSelecionado(null)}>
           <Icon nome="mais" tamanho={14} /> Novo agente
         </button>
+        {AGENTES_PRONTOS.filter((p) => !contexto.agentes.some((a) => a.caminho === `.claude/agents/${p.agente.nome}.md`)).map((p) => (
+          <button key={p.agente.nome} type="button" className="botao contexto-botao-regra" onClick={() => usarPronto(p.agente)}>
+            <Icon nome="mais" tamanho={14} /> {p.rotulo} (pronto)
+          </button>
+        ))}
         <p className="contexto-nota">
           Cada agente vira um subagente do Claude Code em <code>.claude/agents</code>. Ele funciona também fora da Bigorna.
         </p>

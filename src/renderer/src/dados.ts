@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Card, CardDetalhe, LimiteIa, Projeto, SessaoIa, UsoIa } from '../../shared/api'
+import type { Card, CardDetalhe, LimiteIa, PerfilConta, Projeto, SessaoIa, UsoIa } from '../../shared/api'
 
 /**
  * Dados vivos do main. Cada hook lê uma vez e relê quando o main avisa que
@@ -74,6 +74,26 @@ export function useProjetos(): Projeto[] {
   return projetos
 }
 
+export function usePerfis(): PerfilConta[] {
+  const [perfis, setPerfis] = useState<PerfilConta[]>([])
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.perfis
+        .listar()
+        .then((lista) => vivo && setPerfis(lista))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.perfis.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return perfis
+}
+
 export function useSessoesIa(): SessaoIa[] {
   const [sessoes, setSessoes] = useState<SessaoIa[]>([])
   useEffect(() => {
@@ -117,14 +137,19 @@ export function resumoUso(uso: UsoIa | null): string | null {
   return partes.length ? partes.join(' · ') : null
 }
 
-/** Os limites são da conta: vale a leitura mais recente entre todas as sessões. */
-export function limitesDaConta(sessoes: SessaoIa[]): { h5: LimiteIa | null; d7: LimiteIa | null } | null {
-  const comLimite = sessoes
-    .map((s) => s.uso)
-    .filter((u): u is UsoIa => Boolean(u && (u.limite5h || u.limite7d)))
-    .sort((a, b) => b.em.localeCompare(a.em))
-  const [atual] = comLimite
-  return atual ? { h5: atual.limite5h, d7: atual.limite7d } : null
+/**
+ * Os limites são da conta, e cada perfil é uma conta: por perfil, vale a
+ * leitura mais recente entre as sessões dele.
+ */
+export function limitesPorConta(sessoes: SessaoIa[]): { perfil: string; h5: LimiteIa | null; d7: LimiteIa | null }[] {
+  const porPerfil = new Map<string, UsoIa>()
+  for (const s of sessoes) {
+    const u = s.uso
+    if (!u || !(u.limite5h || u.limite7d)) continue
+    const atual = porPerfil.get(s.perfil)
+    if (!atual || u.em > atual.em) porPerfil.set(s.perfil, u)
+  }
+  return [...porPerfil].map(([perfil, u]) => ({ perfil, h5: u.limite5h, d7: u.limite7d }))
 }
 
 /** "renova às 14:30" ou "renova sex., 09:00". */

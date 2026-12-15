@@ -64,6 +64,17 @@ const MIGRACOES: string[] = [
   ALTER TABLE projetos ADD COLUMN modo_permissao TEXT NOT NULL DEFAULT 'default';
   ALTER TABLE projetos ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE cards ADD COLUMN worktree TEXT;
+  `,
+  // Perfis de conta do Claude Code (cada um com seu CLAUDE_CONFIG_DIR) e quem fez cada evento.
+  `
+  CREATE TABLE perfis (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL UNIQUE,
+    pasta TEXT NOT NULL UNIQUE,
+    criado_em TEXT NOT NULL
+  );
+  ALTER TABLE cards ADD COLUMN perfil_id TEXT REFERENCES perfis(id) ON DELETE SET NULL;
+  ALTER TABLE eventos ADD COLUMN perfil TEXT;
   `
 ]
 

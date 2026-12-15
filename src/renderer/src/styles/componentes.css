@@ -2251,3 +2251,42 @@ h4 .contador {
 .mcps .config-texto {
   margin-bottom: var(--espaco-4);
 }
+
+/* ───────────── perfis de conta ───────────── */
+
+.painel-card-perfil {
+  max-width: 160px;
+}
+
+.workspace-aba-perfil {
+  margin-left: var(--espaco-1);
+}
+
+.lt-perfil {
+  flex-shrink: 0;
+  margin-left: var(--espaco-2);
+}
+
+.config-perfis-novo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-3);
+}
+
+.config-perfis-novo input {
+  min-width: 240px;
+  padding: 6px var(--espaco-2);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-elevada);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+}
+
+.config-perfis-novo input:focus-visible {
+  outline: none;
+  box-shadow: var(--halo-foco);
+}

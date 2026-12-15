@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { EventEmitter } from 'node:events'
 import { basename } from 'node:path'
 import {
@@ -35,7 +36,18 @@ export const mudancas = new EventEmitter()
 const avisarCards = (): boolean => mudancas.emit('cards')
 const avisarProjetos = (): boolean => mudancas.emit('projetos')
 
-const agora = (): string => new Date().toISOString()
+export const agora = (): string => new Date().toISOString()
+
+/**
+ * Perfil de conta de quem está agindo agora. O MCP e os hooks rodam o pedido
+ * dentro de comPerfil, e todo evento da IA ou do sistema gravado no meio
+ * leva o nome do perfil, sem passar parâmetro por todas as funções.
+ */
+const perfilDaAcao = new AsyncLocalStorage<string>()
+
+export function comPerfil<T>(perfil: string | null, trabalho: () => T): T {
+  return perfil ? perfilDaAcao.run(perfil, trabalho) : trabalho()
+}
 
 /* ───────────── validação ───────────── */
 
@@ -98,6 +110,7 @@ interface LinhaCard {
   tamanho: string
   projeto_id: string | null
   worktree: string | null
+  perfil_id: string | null
   ordem: number
   criado_em: string
   atualizado_em: string
@@ -123,6 +136,7 @@ function paraCard(linha: LinhaCard): Card {
     tamanho: linha.tamanho as Tamanho,
     projetoId: linha.projeto_id,
     worktree: linha.worktree,
+    perfilId: linha.perfil_id,
     ordem: linha.ordem,
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
@@ -157,7 +171,7 @@ export function lerCard(id: string): CardDetalhe | null {
   const eventos = (
     banco()
       .prepare('SELECT * FROM eventos WHERE card_id = ? ORDER BY id DESC LIMIT 200')
-      .all(id) as { id: number; card_id: string; tipo: string; autor: string; texto: string; criado_em: string }[]
+      .all(id) as { id: number; card_id: string; tipo: string; autor: string; texto: string; criado_em: string; perfil: string | null }[]
   )
     .reverse()
     .map(
@@ -167,7 +181,8 @@ export function lerCard(id: string): CardDetalhe | null {
         tipo: e.tipo as TipoEvento,
         autor: e.autor as Autor,
         texto: e.texto,
-        criadoEm: e.criado_em
+        criadoEm: e.criado_em,
+        perfil: e.perfil
       })
     )
   return { card: paraCard(linha), subtarefas, eventos }
@@ -180,6 +195,7 @@ interface LinhaEventoComCard {
   autor: string
   texto: string
   criado_em: string
+  perfil: string | null
   titulo_card: string
   coluna_card: string
 }
@@ -196,6 +212,7 @@ function paraEventoComCard(e: LinhaEventoComCard): EventoComCard {
     autor: e.autor as Autor,
     texto: e.texto,
     criadoEm: e.criado_em,
+    perfil: e.perfil,
     tituloCard: e.titulo_card,
     colunaCard: (COLUNAS as readonly string[]).includes(e.coluna_card) ? (e.coluna_card as Coluna) : 'A fazer'
   }
@@ -223,8 +240,8 @@ export function eventosEntre(inicio: string, fim: string): EventoComCard[] {
 
 export function registrarEvento(cardId: string, tipo: TipoEvento, autor: Autor, conteudo: string): void {
   banco()
-    .prepare('INSERT INTO eventos (card_id, tipo, autor, texto, criado_em) VALUES (?, ?, ?, ?, ?)')
-    .run(cardId, tipo, autor, conteudo.slice(0, LIMITES_CARD.comentario), agora())
+    .prepare('INSERT INTO eventos (card_id, tipo, autor, texto, criado_em, perfil) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(cardId, tipo, autor, conteudo.slice(0, LIMITES_CARD.comentario), agora(), autor === 'voce' ? null : (perfilDaAcao.getStore() ?? null))
 }
 
 /** Para eventos que chegam de fora (hooks): avisa a interface depois de gravar. */
@@ -469,6 +486,12 @@ export function configurarProjeto(id: unknown, config: ConfigProjeto): Projeto {
     .run(modo, worktree ? 1 : 0, id)
   avisarProjetos()
   return projetoPorId(id) as Projeto
+}
+
+/** Lembra o perfil da última sessão do card, para a próxima abrir no mesmo. */
+export function definirPerfilDoCard(cardId: string, perfilId: string | null): void {
+  banco().prepare('UPDATE cards SET perfil_id = ? WHERE id = ?').run(perfilId, cardId)
+  avisarCards()
 }
 
 /** Guarda (ou limpa) a pasta do worktree do card. Quem cria e remove é o worktree.ts. */

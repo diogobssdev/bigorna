@@ -23,7 +23,7 @@ export function App(): React.JSX.Element {
   const [cardAberto, setCardAberto] = useState<string | null>(null)
   // Abas e aba ativa num estado só: mudam juntas, sem efeito colateral no meio.
   const [terminais, setTerminais] = useState<{ abas: Aba[]; ativa: number | null }>({
-    abas: [{ chave: 1, cardId: null, iniciarClaude: false }],
+    abas: [{ chave: 1, cardId: null, iniciarClaude: false, perfilId: null }],
     ativa: 1
   })
   const { abas, ativa: abaAtiva } = terminais
@@ -40,15 +40,18 @@ export function App(): React.JSX.Element {
       .catch(() => setVersao(undefined))
   }, [])
 
-  const abrirAba = useCallback((cardId: string | null, iniciarClaude: boolean): void => {
+  const abrirAba = useCallback((cardId: string | null, iniciarClaude: boolean, perfilId: string | null = null): void => {
     // A chave sai antes do updater: o StrictMode chama updaters duas vezes.
     const nova = proximaChave.current++
     setTerminais((t) => {
       // Um card tem no máximo uma aba: voltar a ele reaproveita a sessão.
       const existente = cardId ? t.abas.find((a) => a.cardId === cardId) : undefined
-      if (existente) return { ...t, ativa: existente.chave }
-      if (t.abas.length >= MAX_ABAS) return t
-      return { abas: [...t.abas, { chave: nova, cardId, iniciarClaude }], ativa: nova }
+      if (existente && existente.perfilId === perfilId) return { ...t, ativa: existente.chave }
+      // Outro perfil de conta: a aba antiga fecha (e o shell dela) e uma sessão
+      // nova começa lendo a passagem de contexto do card.
+      const abas = existente ? t.abas.filter((a) => a.chave !== existente.chave) : t.abas
+      if (abas.length >= MAX_ABAS) return t
+      return { abas: [...abas, { chave: nova, cardId, iniciarClaude, perfilId }], ativa: nova }
     })
     setTela('workspace')
   }, [])
@@ -61,9 +64,9 @@ export function App(): React.JSX.Element {
   }, [])
 
   const comecarNoTerminal = useCallback(
-    (cardId: string) => {
+    (cardId: string, perfilId: string | null) => {
       setCardAberto(null)
-      abrirAba(cardId, true)
+      abrirAba(cardId, true, perfilId)
     },
     [abrirAba]
   )

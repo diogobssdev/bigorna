@@ -34,6 +34,8 @@ export interface Card {
   projetoId: string | null
   /** Pasta do git worktree do card, quando o projeto usa um por card. */
   worktree: string | null
+  /** Perfil de conta da última sessão aberta no card (null = Padrão). */
+  perfilId: string | null
   ordem: number
   criadoEm: string
   atualizadoEm: string
@@ -68,6 +70,8 @@ export interface EventoCard {
   autor: Autor
   texto: string
   criadoEm: string
+  /** Perfil de conta da sessão que gerou o evento, quando veio da IA ou do sistema. */
+  perfil: string | null
 }
 
 /** Evento com o card a que pertence: para o registro de segurança e o diário. */
@@ -203,6 +207,33 @@ export interface ProjetosApi {
   aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
+/* ───────────────────────── Perfis de conta ───────────────────────── */
+
+/**
+ * Uma conta do Claude Code: só o nome e a pasta de configuração
+ * (CLAUDE_CONFIG_DIR). O login mora nessa pasta, feito pelo próprio Claude
+ * Code; a Bigorna nunca abre o que há dentro dela.
+ */
+export interface PerfilConta {
+  id: string
+  nome: string
+  pasta: string
+}
+
+/** Sem perfil escolhido, o Claude Code usa a configuração normal do usuário. */
+export const PERFIL_PADRAO = 'Padrão'
+
+export const LIMITE_NOME_PERFIL = 40
+
+export interface PerfisApi {
+  listar: () => Promise<PerfilConta[]>
+  /** Pasta nova em ~/.claude-<nome>, ou uma existente escolhida no seletor do Windows. */
+  criar: (nome: string, pastaExistente: boolean) => Promise<PerfilConta | null>
+  /** Tira da Bigorna; a pasta e o login continuam no disco. */
+  remover: (id: string) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
+}
+
 /* ───────────────────────── Sessões de IA ───────────────────────── */
 
 export type EstadoIa = 'trabalhando' | 'esperando' | 'terminou'
@@ -235,6 +266,8 @@ export interface SessaoIa {
   estado: EstadoIa
   desde: string
   uso: UsoIa | null
+  /** Nome do perfil de conta da sessão. */
+  perfil: string
 }
 
 export interface IaApi {
@@ -356,8 +389,11 @@ export interface SessaoTerminal {
 export type Desinscrever = () => void
 
 export interface TerminalApi {
-  /** Com cardId, o shell abre na pasta do projeto do card e sabe de qual card é. */
-  abrir: (tamanho: TamanhoTerminal, cardId?: string) => Promise<SessaoTerminal>
+  /**
+   * Com cardId, o shell abre na pasta do projeto do card e sabe de qual card é.
+   * perfilId: undefined usa o último perfil do card; null, o Padrão.
+   */
+  abrir: (tamanho: TamanhoTerminal, cardId?: string, perfilId?: string | null) => Promise<SessaoTerminal>
   escrever: (id: number, dados: string) => void
   redimensionar: (id: number, tamanho: TamanhoTerminal) => void
   fechar: (id: number) => void
@@ -390,6 +426,7 @@ export interface BigornaApi {
   evolucao: EvolucaoApi
   contexto: ContextoApi
   diario: DiarioApi
+  perfis: PerfisApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -415,6 +452,10 @@ export const IPC = {
   kanbanRemoverWorktree: 'kanban:remover-worktree',
   kanbanRegistro: 'kanban:registro',
   diarioDia: 'diario:dia',
+  perfisListar: 'perfis:listar',
+  perfisCriar: 'perfis:criar',
+  perfisRemover: 'perfis:remover',
+  perfisMudou: 'perfis:mudou',
   projetosListar: 'projetos:listar',
   projetosAdicionar: 'projetos:adicionar',
   projetosRemover: 'projetos:remover',

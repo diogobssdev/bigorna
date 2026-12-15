@@ -1,6 +1,6 @@
 # Pendências
 
-O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 e 2 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
+O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 a 4 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
 
 ## Pacote 1 (15/12/2026), em revisão
 
@@ -28,6 +28,14 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Texto apagado do tema escuro** (#7D7268) dá 3,5 a 3,8:1 sobre o fundo, abaixo do AA para texto pequeno. Não mexi porque muda o visual que você aprovou; clarear para algo como #968A7E resolveria.
 - [ ] **Ver o liga e desliga num Claude Code de verdade.** O formato segue a documentação de settings (`enabledMcpjsonServers` e `disabledMcpjsonServers`), mas não houve uma sessão real conferindo.
 
+## Pacote 4 (15/12/2026), em revisão
+
+- [x] **Perfis de conta** em Configurações: cada perfil é um nome e uma pasta usada como `CLAUDE_CONFIG_DIR` (nova em `~/.claude-<nome>` ou uma existente). O perfil é escolhido no painel do card; trocar com sessão aberta fecha a aba antiga e abre uma nova que lê a passagem. Eventos da IA e do sistema guardam o perfil, e a linha do tempo mostra quando o card passou por mais de um. Limites de uso na Home ficam por perfil (CARD-11).
+- [x] **Revisor mentor** pronto no construtor de agentes: revisa o diff, explica o conceito de cada sugestão e o que estudar. Só lê e roda git (CARD-15).
+- [ ] **Fazer /login em cada perfil novo.** A Bigorna nunca toca no login; a primeira sessão de um perfil pede o login do próprio Claude Code.
+- [ ] **Ver a troca de perfil com o Claude Code de verdade.** O ambiente do shell, a marca de perfil nos eventos (MCP e hooks) e a tela foram testados; uma sessão real com duas contas, não.
+- [ ] **Disparar o revisor sozinho** ao mover para Em revisão fica para as Automações (CARD-12).
+
 ## Para você decidir ou fazer
 
 - [ ] **Revisar e subir a branch.** Os commits estão só na sua máquina, em `feat/mcp-local`. Nada foi enviado ao GitHub e nenhum PR foi aberto: isso espera a sua permissão.
@@ -38,7 +46,6 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 ## Fase 1 e 2: acabamento
 
 - [ ] **Hook `SessionStart` não chega por HTTP** no Claude Code 2.1.346. Contornado: a status line roda no início da sessão e marca o status como "esperando".
-- [ ] **Perfis de conta** com `CLAUDE_CONFIG_DIR` (conta pessoal e da empresa). A passagem de contexto, que é a base disso, já existe.
 - [ ] **Estatística de blocos do modo foco por dia** na Home.
 - [x] **Ligaduras no terminal**: o renderizador DOM do xterm já deixa o Chromium desenhar as ligaduras; ficou só o liga e desliga com prévia. O `@xterm/addon-ligatures` não entrou: ele lê arquivos de fonte do sistema, o que o renderer em sandbox não pode. Se um dia o terminal usar o renderizador WebGL, as ligaduras precisam ser revistas.
 - [ ] **Prévia embutida** de app web (`WebContentsView`) ao lado do terminal: exige afrouxar a regra de conteúdo remoto com uma janela separada, então precisa de desenho de segurança antes.
@@ -46,7 +53,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 ## Fase 3: agentes e automações
 
 - [ ] **Automações** (ex.: "ao mover para Em revisão, rodar o agente revisor"). O item "Automações" na barra lateral está como "Em breve".
-- [ ] **Agente revisor com explicação didática** e **diário do dia** gerado a partir dos eventos dos cards. Os subagentes já podem ser criados na tela Contexto da IA; falta disparar automaticamente.
+- [ ] **Disparar agentes automaticamente** (o revisor mentor e o diário já existem; falta a automação).
 - [ ] **Escopo de usuário** no Contexto da IA (`~/.claude/CLAUDE.md` e agentes pessoais). Hoje a tela só edita arquivos dentro das pastas de projeto cadastradas, de propósito.
 - [ ] **Conferir os agentes gerados no Claude Code de verdade.** O arquivo segue o formato da documentação (frontmatter com `name`, `description`, `tools`, `model`), mas não houve uma sessão real chamando um agente criado pela Bigorna.
 

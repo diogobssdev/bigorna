@@ -8,9 +8,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
 import { COLUNAS, FERRAMENTAS_PRE_LIBERADAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
-import { receberHook, receberUso } from './ia'
+import { perfilDoTerminal, receberHook, receberUso } from './ia'
 import {
   ErroKanban,
+  comPerfil,
   comentarCard,
   criarCard,
   criarSubtarefa,
@@ -375,9 +376,14 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
     return responder(res, 400, 'Corpo inválido')
   }
 
+  const terminal = Number(req.headers['x-bigorna-terminal'])
+  const perfil = Number.isInteger(terminal) ? perfilDoTerminal(terminal) : null
+
   if (url.pathname === CAMINHO_HOOKS || url.pathname === CAMINHO_USO) {
-    const terminal = Number(req.headers['x-bigorna-terminal'])
-    if (Number.isInteger(terminal)) (url.pathname === CAMINHO_HOOKS ? receberHook : receberUso)(terminal, corpo)
+    if (Number.isInteger(terminal)) {
+      const receber = url.pathname === CAMINHO_HOOKS ? receberHook : receberUso
+      comPerfil(perfil, () => receber(terminal, corpo))
+    }
     // Resposta vazia: a Bigorna só observa, nunca decide pelo dev.
     res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
     return
@@ -389,8 +395,11 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
     void transporte.close()
     void mcp.close()
   })
-  await mcp.connect(transporte)
-  await transporte.handleRequest(req, res, corpo)
+  // Tudo que as ferramentas gravarem durante este pedido leva o perfil da sessão.
+  await comPerfil(perfil, async () => {
+    await mcp.connect(transporte)
+    await transporte.handleRequest(req, res, corpo)
+  })
 }
 
 /* ───────────── arquivos para o Claude Code ───────────── */
@@ -462,7 +471,8 @@ function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings:
       bigorna: {
         type: 'http',
         url: '${BIGORNA_MCP_URL}',
-        headers: { Authorization: 'Bearer ${BIGORNA_MCP_TOKEN}' }
+        // O terminal diz de qual sessão (e perfil de conta) vem cada ação da IA no Kanban.
+        headers: { Authorization: 'Bearer ${BIGORNA_MCP_TOKEN}', 'X-Bigorna-Terminal': '${BIGORNA_TERMINAL_ID}' }
       }
     }
   }
