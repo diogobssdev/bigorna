@@ -3,6 +3,14 @@ import { MODOS_PERMISSAO, type ModoPermissao, type ServidorLocalInfo } from '../
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import { mensagemDeErro, useProjetos } from '../dados'
+import {
+  FONTES_TERMINAL,
+  LIMITES_PREFERENCIAS,
+  salvarPreferencias,
+  usePreferencias,
+  type FonteTerminal,
+  type Preferencias
+} from '../preferencias'
 
 const MODOS: Record<ModoPermissao, { rotulo: string; dica: string }> = {
   default: { rotulo: 'Pedir sempre', dica: 'Pede antes de editar arquivos e de rodar comandos. O mais seguro.' },
@@ -16,6 +24,7 @@ const MODOS: Record<ModoPermissao, { rotulo: string; dica: string }> = {
 /** Projetos e um retrato honesto do que a Bigorna liga na sua máquina. */
 export function Configuracoes(): React.JSX.Element {
   const projetos = useProjetos()
+  const preferencias = usePreferencias()
   const [servidor, setServidor] = useState<ServidorLocalInfo | null>(null)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -109,6 +118,46 @@ export function Configuracoes(): React.JSX.Element {
 
       <article className="painel config-secao">
         <header className="painel-cabecalho">
+          <h3>Preferências</h3>
+        </header>
+        <div className="config-preferencias">
+          <label className="config-marcar">
+            <input
+              type="checkbox"
+              checked={preferencias.faiscas}
+              onChange={(e) => salvarPreferencias({ faiscas: e.target.checked })}
+            />
+            <span>Faíscas ao forjar um card</span>
+          </label>
+          <label>
+            <span>Fonte do terminal</span>
+            <select
+              value={preferencias.fonteTerminal}
+              onChange={(e) => salvarPreferencias({ fonteTerminal: e.target.value as FonteTerminal })}
+            >
+              {FONTES_TERMINAL.map((fonte) => (
+                <option key={fonte} value={fonte}>
+                  {fonte}
+                </option>
+              ))}
+            </select>
+          </label>
+          <CampoNumero
+            rotulo="Tamanho (px)"
+            campo="tamanhoTerminal"
+            passo={0.5}
+            valor={preferencias.tamanhoTerminal}
+          />
+          <CampoNumero rotulo="Foco (min)" campo="focoMin" passo={5} valor={preferencias.focoMin} />
+          <CampoNumero rotulo="Pausa (min)" campo="pausaMin" passo={1} valor={preferencias.pausaMin} />
+        </div>
+        <p className="dica">
+          Fonte que não estiver instalada cai na JetBrains Mono. As durações valem no próximo modo foco (Ctrl+Shift+F).
+        </p>
+      </article>
+
+      <article className="painel config-secao">
+        <header className="painel-cabecalho">
           <h3>Segurança e privacidade</h3>
           <Icon nome="escudo" tamanho={18} />
         </header>
@@ -144,5 +193,39 @@ export function Configuracoes(): React.JSX.Element {
         </ul>
       </article>
     </section>
+  )
+}
+
+interface CampoNumeroProps {
+  rotulo: string
+  campo: keyof typeof LIMITES_PREFERENCIAS
+  passo: number
+  valor: number
+}
+
+/** Número com limites: o que passar do limite é trazido de volta ao sair do campo. */
+function CampoNumero({ rotulo, campo, passo, valor }: CampoNumeroProps): React.JSX.Element {
+  const [min, max] = LIMITES_PREFERENCIAS[campo]
+  return (
+    <label>
+      <span>{rotulo}</span>
+      <input
+        key={valor}
+        type="number"
+        className="campo-numero numero"
+        min={min}
+        max={max}
+        step={passo}
+        defaultValue={valor}
+        onBlur={(e) => {
+          const lido = Number.parseFloat(e.target.value)
+          if (Number.isFinite(lido)) salvarPreferencias({ [campo]: lido } as Partial<Preferencias>)
+          else e.target.value = String(valor)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+        }}
+      />
+    </label>
   )
 }

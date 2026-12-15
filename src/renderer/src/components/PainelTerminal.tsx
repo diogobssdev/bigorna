@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { EstadoIa, UsoIa } from '../../../shared/api'
 import { ROTULO_IA, resumoUso } from '../dados'
+import { familiaTerminal, lerPreferencias, usePreferencias } from '../preferencias'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
 
@@ -66,6 +67,8 @@ export function PainelTerminal({
 }: PainelTerminalProps): React.JSX.Element {
   const areaRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
+  const ajustarRef = useRef<() => void>(() => undefined)
+  const { fonteTerminal, tamanhoTerminal } = usePreferencias()
   const idRef = useRef<number | undefined>(undefined)
   const [estado, setEstado] = useState<Estado>('abrindo')
   const [shell, setShell] = useState('Terminal')
@@ -85,9 +88,12 @@ export function PainelTerminal({
     let cancelado = false
     const desfazer: (() => void)[] = []
 
-    const tamanhoFonte = Number.parseFloat(token('--texto-terminal')) || 13.5
+    // Lido aqui, não do hook: mudar a fonte não pode reabrir o shell (o efeito abaixo ajusta ao vivo).
+    const preferencias = lerPreferencias()
+    const tamanhoFonte = preferencias.tamanhoTerminal
+    const familia = familiaTerminal(preferencias.fonteTerminal, token('--fonte-mono'))
     const term = new Terminal({
-      fontFamily: token('--fonte-mono'),
+      fontFamily: familia,
       fontSize: tamanhoFonte,
       lineHeight: 1.2,
       cursorStyle: 'block',
@@ -118,10 +124,11 @@ export function PainelTerminal({
       // Escondido (outra tela ativa) não tem tamanho: medir agora daria 0 colunas.
       if (area.offsetWidth > 0 && area.offsetHeight > 0) ajuste.fit()
     }
+    ajustarRef.current = ajustar
 
     const iniciar = async (): Promise<void> => {
       // Medir antes da fonte carregar deixa as células com a largura errada.
-      await document.fonts.load(`${tamanhoFonte}px "JetBrains Mono"`).catch(() => [])
+      await document.fonts.load(`${tamanhoFonte}px ${familia}`).catch(() => [])
       if (cancelado) return
       term.open(area)
       ajustar()
@@ -194,6 +201,26 @@ export function PainelTerminal({
   useEffect(() => {
     if (ativo && estado === 'vivo') termRef.current?.focus()
   }, [ativo, estado])
+
+  // Fonte nova vale na hora, sem reabrir o shell: o xterm remede as células e o fit recalcula colunas.
+  useEffect(() => {
+    let vivo = true
+    const familia = familiaTerminal(fonteTerminal, token('--fonte-mono'))
+    void document.fonts
+      .load(`${tamanhoTerminal}px ${familia}`)
+      .catch(() => [])
+      .then(() => {
+        const term = termRef.current
+        if (!vivo || !term) return
+        if (term.options.fontFamily === familia && term.options.fontSize === tamanhoTerminal) return
+        term.options.fontFamily = familia
+        term.options.fontSize = tamanhoTerminal
+        ajustarRef.current()
+      })
+    return () => {
+      vivo = false
+    }
+  }, [fonteTerminal, tamanhoTerminal])
 
   const abrirClaude = (): void => {
     if (idRef.current === undefined) return

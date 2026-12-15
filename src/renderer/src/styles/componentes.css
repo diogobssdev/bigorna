@@ -1909,3 +1909,36 @@ h4 .contador {
 .sessao-desde {
   text-align: right;
 }
+
+/* ───────────── preferências ───────────── */
+
+.config-preferencias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3) var(--espaco-6);
+}
+
+.config-preferencias label {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.campo-numero {
+  width: 64px;
+  padding: 6px var(--espaco-2);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-elevada);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+}
+
+.campo-numero:focus-visible {
+  outline: none;
+  box-shadow: var(--halo-foco);
+}

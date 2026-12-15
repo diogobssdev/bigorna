@@ -9,6 +9,7 @@ import { Evolucao } from './screens/Evolucao'
 import { Home } from './screens/Home'
 import { Sprint } from './screens/Sprint'
 import { Workspace, type Aba } from './screens/Workspace'
+import { lerPreferencias } from './preferencias'
 
 const ATALHOS: Record<string, Tela> = { '1': 'home', '2': 'sprint', '3': 'workspace', '4': 'contexto', '5': 'evolucao', '6': 'config' }
 /** O main recusa mais que isso por janela; aqui o limite fica visível antes. */
@@ -67,7 +68,9 @@ export function App(): React.JSX.Element {
 
   // Modo foco: some a navegação, fica o terminal e o relógio do pomodoro.
   const alternarFoco = useCallback((): void => {
-    setFoco((atual) => (atual ? null : iniciarFoco()))
+    // Lido fora do updater: o StrictMode chama updaters duas vezes.
+    const { focoMin, pausaMin } = lerPreferencias()
+    setFoco((atual) => (atual ? null : iniciarFoco({ foco: focoMin, pausa: pausaMin })))
     setTela('workspace')
   }, [])
 
