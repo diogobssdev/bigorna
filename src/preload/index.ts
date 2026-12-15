@@ -44,6 +44,7 @@ const api: BigornaApi = {
     removerSubtarefa: (subtarefaId) => ipcRenderer.invoke(IPC.kanbanSubtarefaRemover, subtarefaId),
     excluir: (id) => ipcRenderer.invoke(IPC.kanbanExcluir, id),
     removerWorktree: (id) => ipcRenderer.invoke(IPC.kanbanRemoverWorktree, id),
+    registro: () => ipcRenderer.invoke(IPC.kanbanRegistro),
     aoMudar: (ouvinte) => ouvir(IPC.kanbanMudou, ouvinte)
   },
   projetos: {
@@ -67,6 +68,9 @@ const api: BigornaApi = {
   contexto: {
     ler: (projetoId) => ipcRenderer.invoke(IPC.contextoLer, projetoId),
     salvar: (projetoId, caminho, conteudo) => ipcRenderer.invoke(IPC.contextoSalvar, projetoId, caminho, conteudo)
+  },
+  diario: {
+    dia: (data) => ipcRenderer.invoke(IPC.diarioDia, data)
   }
 }
 

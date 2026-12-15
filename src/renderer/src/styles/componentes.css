@@ -1958,3 +1958,219 @@ h4 .contador {
   font-family: var(--fonte-mono);
   font-size: var(--texto-pequeno);
 }
+
+/* ───────────── diário de bordo ───────────── */
+
+.diario-dias {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  margin-bottom: var(--espaco-4);
+}
+
+.diario-dia {
+  min-width: 120px;
+  font-family: var(--fonte-mono);
+  font-weight: 500;
+  text-align: center;
+}
+
+.diario-cards,
+.diario-commits {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  list-style: none;
+}
+
+.diario-card {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  width: 100%;
+  padding: var(--espaco-1) 0;
+  border: none;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.diario-card:hover .diario-card-titulo {
+  color: var(--cor-brasa-clara);
+}
+
+.diario-card-titulo {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--duracao-rapida) var(--curva-saida);
+}
+
+.diario-commits-cabecalho {
+  margin-top: var(--espaco-6);
+}
+
+.diario-commits li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--espaco-2);
+  align-items: baseline;
+  font-size: var(--texto-pequeno);
+}
+
+.diario-commits code {
+  color: var(--cor-brasa);
+  font-family: var(--fonte-mono);
+}
+
+.diario-commits small {
+  color: var(--cor-texto-apagado);
+}
+
+.diario-rascunho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.diario-acoes {
+  display: flex;
+  gap: var(--espaco-2);
+}
+
+.diario-texto {
+  min-height: 320px;
+  flex: 1;
+  padding: var(--espaco-3);
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio);
+  resize: vertical;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-pequeno);
+  line-height: var(--entrelinha-codigo);
+}
+
+.diario-texto:focus-visible {
+  outline: none;
+  box-shadow: var(--halo-foco);
+}
+
+/* ───────────── segurança ───────────── */
+
+.chip[data-atencao] {
+  border-color: var(--cor-atencao);
+  color: var(--cor-atencao);
+}
+
+.seguranca-filtros .chip-botao[aria-pressed='true'] {
+  border-color: var(--cor-brasa);
+  background: var(--cor-brasa-tenue);
+  color: var(--cor-texto);
+}
+
+.seguranca-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+}
+
+.seguranca-filtros .chip-botao {
+  background: transparent;
+  color: var(--cor-texto-secundario);
+}
+
+.seguranca-projetos {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  list-style: none;
+}
+
+.seguranca-projeto-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin-bottom: var(--espaco-2);
+}
+
+.seguranca-agentes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding-left: var(--espaco-4);
+  border-left: 2px solid var(--cor-borda-suave);
+  list-style: none;
+}
+
+.seguranca-agentes li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-3);
+  font-size: var(--texto-pequeno);
+}
+
+.seguranca-agente-nome {
+  min-width: 160px;
+  font-family: var(--fonte-mono);
+}
+
+.seguranca-ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+}
+
+.registro {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 480px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.registro li {
+  display: grid;
+  grid-template-columns: 64px 84px 1fr auto;
+  gap: var(--espaco-3);
+  align-items: baseline;
+  padding: var(--espaco-1) 0;
+  border-bottom: 1px solid var(--cor-borda-suave);
+  font-size: var(--texto-pequeno);
+}
+
+.registro time,
+.registro-tipo {
+  color: var(--cor-texto-apagado);
+}
+
+.registro code {
+  overflow: hidden;
+  color: var(--cor-texto);
+  font-family: var(--fonte-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.registro li[data-tipo='comando'] .registro-tipo {
+  color: var(--cor-brasa);
+}
+
+.registro-card {
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.registro-card:hover {
+  color: var(--cor-brasa-clara);
+}

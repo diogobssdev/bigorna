@@ -23,7 +23,7 @@ interface PainelTerminalProps {
   uso?: UsoIa | null
 }
 
-const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', 'k', 'K', 'Tab'])
+const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', '7', '8', 'k', 'K', 'Tab'])
 
 function token(nome: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
@@ -107,7 +107,7 @@ export function PainelTerminal({
     termRef.current = term
 
     // Ctrl+C com seleção copia (como no Windows Terminal); sem seleção, interrompe.
-    // Ctrl+1/2/3 ficam com o app, para trocar de tela.
+    // Ctrl+1..8 ficam com o app, para trocar de tela.
     term.attachCustomKeyEventHandler((evento) => {
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false

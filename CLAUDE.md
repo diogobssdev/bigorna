@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso e preferências. O que falta está em `docs/pendencias.md`.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo e tela Segurança. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -37,6 +37,8 @@ src/
     mcp.ts         servidor local: /mcp (ferramentas do Kanban), /hooks e /uso (status e uso da IA)
     ia.ts          estado das sessões do Claude Code a partir dos hooks e da status line
     worktree.ts    git worktree por card (cria e remove, nunca com --force)
+    git.ts         git por execFile, sem shell
+    diario.ts      eventos e seus commits de um dia, para o diário
     contexto.ts    leitura e escrita de CLAUDE.md, regras e agentes dos projetos
     evolucao.ts    XP e evidências a partir dos cards forjados
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
@@ -44,9 +46,10 @@ src/
   shared/      tipos e nomes de canais IPC usados pelos dois lados
   renderer/    interface React (sem acesso ao Node)
     src/components/  componentes (Sidebar, TopBar, PainelTerminal, PainelCard, Paleta, ModoFoco...)
-    src/screens/     telas (Home, Sprint, Workspace, Contexto, Evolucao, Configuracoes)
+    src/screens/     telas (Home, Sprint, Workspace, Diario, Contexto, Evolucao, Seguranca, Configuracoes)
     src/dados.ts     hooks que leem o main e assinam as mudanças
     src/preferencias.ts  preferências de aparência e ritmo (localStorage, sem IPC)
+    src/diario.ts    resumo do dia e rascunho da daily (puro)
     src/contexto.ts  avaliação do CLAUDE.md, diff e formato dos agentes (puro, sem IPC)
     src/styles/      tokens.css, global.css e componentes.css
 ```
@@ -96,6 +99,8 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - O hook `SessionStart` por HTTP não chega; o evento de sessão é registrado quando o botão abre o Claude.
 - Sessões abertas pela Bigorna sempre passam `--permission-mode` explícito (o do projeto: `default`, `plan` ou `acceptEdits`), para nunca herdar um modo automático do usuário. Não oferecer modos que pulam a pergunta de comando.
 - A status line da Bigorna (precisa de `node` no PATH) substitui a do usuário nas sessões abertas pelo app. Ela roda logo no início da sessão, então também marca a sessão como aberta.
+- Atalhos de tela (Ctrl+1..8) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
+- `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.
 
 ## Git

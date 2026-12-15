@@ -45,7 +45,7 @@ npx install-electron
 
 ### Sprint e Claude Code
 
-1. Em **Configurações** (`Ctrl+6`), adicione a pasta de um repositório seu como projeto.
+1. Em **Configurações** (`Ctrl+8`), adicione a pasta de um repositório seu como projeto.
 2. Na **Sprint** (`Ctrl+2`), crie um card, ligue-o ao projeto e escreva os critérios de aceite.
 3. No painel do card, aperte **Começar no terminal**. A Bigorna abre uma aba de terminal na pasta do projeto e inicia o Claude Code já sabendo qual é o card.
 4. O Claude Code lê o card, move para *Em progresso*, cria subtarefas, registra progresso e entrega em *Em revisão*. Comandos rodados e arquivos editados aparecem na linha do tempo do card.
@@ -55,18 +55,20 @@ Por trás disso há um servidor MCP local (só em `127.0.0.1`, com token novo a 
 
 ### Contexto da IA
 
-A tela **Contexto da IA** (`Ctrl+4`) edita o que o Claude Code lê em cada projeto: `CLAUDE.md`, `CLAUDE.local.md`, regras em `.claude/rules` (com `paths` para valer só em parte do código) e subagentes em `.claude/agents`. O editor dá nota ao `CLAUDE.md`, aponta frases vagas e comandos que não existem no `package.json`, oferece blocos prontos com a stack detectada e mostra o diff antes de gravar.
+A tela **Contexto da IA** (`Ctrl+5`) edita o que o Claude Code lê em cada projeto: `CLAUDE.md`, `CLAUDE.local.md`, regras em `.claude/rules` (com `paths` para valer só em parte do código) e subagentes em `.claude/agents`. O editor dá nota ao `CLAUDE.md`, aponta frases vagas e comandos que não existem no `package.json`, oferece blocos prontos com a stack detectada e mostra o diff antes de gravar.
 
 ### Evolução e foco
 
-- **Evolução** (`Ctrl+5`): cada card forjado vira evidência, com XP pelo tamanho (P 10, M 25, G 60), XP por stack e hábitos de dev com IA (critérios, plano, sessão com IA, progresso). Tudo calculado só com os dados da sua máquina.
+- **Evolução** (`Ctrl+6`): cada card forjado vira evidência, com XP pelo tamanho (P 10, M 25, G 60), XP por stack e hábitos de dev com IA (critérios, plano, sessão com IA, progresso). Tudo calculado só com os dados da sua máquina.
 - **Modo foco** (`Ctrl+Shift+F`): esconde a navegação e deixa o terminal com um pomodoro de 25 + 5 minutos.
+- **Diário de bordo** (`Ctrl+4`): os cards mexidos e os seus commits do dia, e um rascunho da daily para copiar. Nada sai da máquina sem você colar.
+- **Segurança** (`Ctrl+7`): o que está ligado, o modo de cada projeto, as ferramentas de cada subagente e o registro do que a IA fez em todos os cards.
 
 ### Atalhos
 
 | Atalho | O que faz |
 | --- | --- |
-| `Ctrl+1` a `Ctrl+6` | Home, Sprint, Terminal, Contexto da IA, Evolução, Configurações |
+| `Ctrl+1` a `Ctrl+8` | Home, Sprint, Terminal, Diário, Contexto da IA, Evolução, Segurança, Configurações |
 | `Ctrl+K` | paleta: buscar card, começar card, criar card, navegar |
 | `Ctrl+Tab` | próxima aba de terminal |
 | `Alt+←` / `Alt+→` | move o card focado de coluna |

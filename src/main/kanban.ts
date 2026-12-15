@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import {
   COLUNAS,
   LIMITES_CARD,
+  LIMITE_REGISTRO,
   MODOS_PERMISSAO,
   TAMANHOS,
   type ConfigProjeto,
@@ -12,6 +13,7 @@ import {
   type Coluna,
   type EdicaoCard,
   type EventoCard,
+  type EventoComCard,
   type ModoPermissao,
   type NovoCard,
   type Projeto,
@@ -169,6 +171,52 @@ export function lerCard(id: string): CardDetalhe | null {
       })
     )
   return { card: paraCard(linha), subtarefas, eventos }
+}
+
+interface LinhaEventoComCard {
+  id: number
+  card_id: string
+  tipo: string
+  autor: string
+  texto: string
+  criado_em: string
+  titulo_card: string
+  coluna_card: string
+}
+
+const SELECT_EVENTO_COM_CARD = `
+  SELECT e.*, c.titulo AS titulo_card, c.coluna AS coluna_card
+  FROM eventos e JOIN cards c ON c.id = e.card_id`
+
+function paraEventoComCard(e: LinhaEventoComCard): EventoComCard {
+  return {
+    id: e.id,
+    cardId: e.card_id,
+    tipo: e.tipo as TipoEvento,
+    autor: e.autor as Autor,
+    texto: e.texto,
+    criadoEm: e.criado_em,
+    tituloCard: e.titulo_card,
+    colunaCard: (COLUNAS as readonly string[]).includes(e.coluna_card) ? (e.coluna_card as Coluna) : 'A fazer'
+  }
+}
+
+/** O que a IA e o sistema fizeram em qualquer card. O que você mesmo fez fica de fora. */
+export function registroRecente(): EventoComCard[] {
+  return (
+    banco()
+      .prepare(`${SELECT_EVENTO_COM_CARD} WHERE e.autor <> 'voce' ORDER BY e.id DESC LIMIT ?`)
+      .all(LIMITE_REGISTRO) as unknown as LinhaEventoComCard[]
+  ).map(paraEventoComCard)
+}
+
+/** Eventos de todos os cards entre dois instantes ISO (início incluso, fim não). */
+export function eventosEntre(inicio: string, fim: string): EventoComCard[] {
+  return (
+    banco()
+      .prepare(`${SELECT_EVENTO_COM_CARD} WHERE e.criado_em >= ? AND e.criado_em < ? ORDER BY e.id LIMIT 5000`)
+      .all(inicio, fim) as unknown as LinhaEventoComCard[]
+  ).map(paraEventoComCard)
 }
 
 /* ───────────── escrita ───────────── */

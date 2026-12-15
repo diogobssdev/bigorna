@@ -5,13 +5,16 @@ import {
   type CardDetalhe,
   type ConfigProjeto,
   type ContextoProjeto,
+  type DiaDeTrabalho,
   type EdicaoCard,
+  type EventoComCard,
   type NovoCard,
   type Projeto,
   type ResumoEvolucao,
   type SessaoIa
 } from '../shared/api'
 import { lerContexto, salvarContexto } from './contexto'
+import { diaDeTrabalho } from './diario'
 import { resumoEvolucao } from './evolucao'
 import { listarSessoes, mudancasIa } from './ia'
 import {
@@ -31,6 +34,7 @@ import {
   marcarSubtarefa,
   moverCard,
   mudancas,
+  registroRecente,
   removerProjeto,
   removerSubtarefa
 } from './kanban'
@@ -107,6 +111,8 @@ export function registrarIpcKanban(): void {
   handle(IPC.kanbanSubtarefaRemover, (subtarefaId): void => removerSubtarefa(subtarefaId))
   handle(IPC.kanbanExcluir, (id): void => excluirCard(idCard(id)))
   handle(IPC.kanbanRemoverWorktree, (id): Promise<void> => removerWorktree(idCard(id)))
+  handle(IPC.kanbanRegistro, (): EventoComCard[] => registroRecente())
+  handle(IPC.diarioDia, (data): Promise<DiaDeTrabalho> => diaDeTrabalho(data))
 
   handle(IPC.projetosListar, (): Projeto[] => listarProjetos())
   ipcMain.handle(IPC.projetosAdicionar, async (event): Promise<Projeto | null> => {

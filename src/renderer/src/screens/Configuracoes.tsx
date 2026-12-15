@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { MODOS_PERMISSAO, type ModoPermissao, type ServidorLocalInfo } from '../../../shared/api'
+import { useState } from 'react'
+import { MODOS_PERMISSAO, type ModoPermissao } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import { mensagemDeErro, useProjetos } from '../dados'
@@ -11,29 +11,13 @@ import {
   type FonteTerminal,
   type Preferencias
 } from '../preferencias'
+import { MODOS } from '../permissoes'
 
-const MODOS: Record<ModoPermissao, { rotulo: string; dica: string }> = {
-  default: { rotulo: 'Pedir sempre', dica: 'Pede antes de editar arquivos e de rodar comandos. O mais seguro.' },
-  plan: { rotulo: 'Planejar antes', dica: 'Só lê e propõe um plano; nada muda até você aprovar.' },
-  acceptEdits: {
-    rotulo: 'Aceitar edições',
-    dica: 'Edita arquivos sem perguntar. Comandos ainda pedem. Revise o diff antes de commitar.'
-  }
-}
-
-/** Projetos e um retrato honesto do que a Bigorna liga na sua máquina. */
+/** Projetos e preferências. O retrato do que está ligado mora na tela Segurança. */
 export function Configuracoes(): React.JSX.Element {
   const projetos = useProjetos()
   const preferencias = usePreferencias()
-  const [servidor, setServidor] = useState<ServidorLocalInfo | null>(null)
   const [erro, setErro] = useState<string | null>(null)
-
-  useEffect(() => {
-    window.bigorna
-      .servidorLocal()
-      .then(setServidor)
-      .catch(() => setServidor({ ativo: false, endereco: null }))
-  }, [])
 
   const tentar = (acao: Promise<unknown>): void => {
     setErro(null)
@@ -42,7 +26,7 @@ export function Configuracoes(): React.JSX.Element {
 
   return (
     <section className="tela">
-      <TopBar titulo="Configurações" subtitulo="Projetos, segurança e privacidade." />
+      <TopBar titulo="Configurações" subtitulo="Projetos e preferências." />
 
       {erro && (
         <p className="aviso" role="alert">
@@ -167,42 +151,6 @@ export function Configuracoes(): React.JSX.Element {
         </p>
       </article>
 
-      <article className="painel config-secao">
-        <header className="painel-cabecalho">
-          <h3>Segurança e privacidade</h3>
-          <Icon nome="escudo" tamanho={18} />
-        </header>
-        <ul className="config-garantias">
-          <li data-ok={servidor?.ativo || undefined}>
-            <strong>Servidor local (MCP e hooks)</strong>
-            <span>
-              {servidor?.ativo
-                ? `Ouvindo só em ${servidor.endereco}, com token novo a cada início. Nada de fora da máquina alcança.`
-                : 'Desligado: o Claude Code abre sem o Kanban.'}
-            </span>
-          </li>
-          <li data-ok>
-            <strong>Login do Claude</strong>
-            <span>É do próprio Claude Code (/login). A Bigorna nunca lê, guarda ou repassa essas credenciais.</span>
-          </li>
-          <li data-ok>
-            <strong>Permissões do Claude Code</strong>
-            <span>
-              O Claude Code abre no modo que o projeto escolher acima; o padrão pede antes de editar arquivos e rodar
-              comandos. Modos que pulam a pergunta de comando não são oferecidos. Os hooks da Bigorna só observam: nunca
-              aprovam nada por você.
-            </span>
-          </li>
-          <li data-ok>
-            <strong>Dados dos cards</strong>
-            <span>Num banco SQLite na pasta de dados do app, só nesta máquina. Nada sai daqui.</span>
-          </li>
-          <li data-ok>
-            <strong>Telemetria</strong>
-            <span>Nenhuma. Nada é enviado sem você ligar.</span>
-          </li>
-        </ul>
-      </article>
     </section>
   )
 }

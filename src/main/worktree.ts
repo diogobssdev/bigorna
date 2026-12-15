@@ -1,6 +1,6 @@
-import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import { git } from './git'
 import { ErroKanban, definirWorktree, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
 
 /**
@@ -8,20 +8,6 @@ import { ErroKanban, definirWorktree, lerCard, projetoDoCard, registrarEventoExt
  * branch, sem um Claude Code pisar no outro. A Bigorna só cria e remove
  * worktree; nunca força remoção nem apaga branch.
  */
-
-/** O git roda direto, sem shell: nada do card vira comando. */
-function git(pasta: string, args: string[]): Promise<string> {
-  return new Promise((ok, falha) => {
-    execFile('git', ['-C', pasta, ...args], { windowsHide: true, timeout: 60_000 }, (erro, saida, saidaErro) => {
-      if (erro) {
-        const motivo = String(saidaErro).trim().split('\n').at(-1) || erro.message
-        falha(new ErroKanban(`Git: ${motivo}`))
-        return
-      }
-      ok(String(saida).trim())
-    })
-  })
-}
 
 /** Mesma pasta, venha com barra normal (git) ou invertida (Windows). */
 function mesmaPasta(a: string, b: string): boolean {

@@ -7,7 +7,7 @@ import { app } from 'electron'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
-import { COLUNAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
+import { COLUNAS, FERRAMENTAS_PRE_LIBERADAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
 import { receberHook, receberUso } from './ia'
 import {
   ErroKanban,
@@ -486,7 +486,7 @@ function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings:
   const settings = {
     // Só leitura do Kanban dispensa pergunta; tudo que escreve continua pedindo.
     permissions: {
-      allow: ['mcp__bigorna__listar_cards', 'mcp__bigorna__ler_card', 'mcp__bigorna__contexto_do_card']
+      allow: FERRAMENTAS_PRE_LIBERADAS.map((nome) => `mcp__bigorna__${nome}`)
     },
     hooks: Object.fromEntries(EVENTOS_DE_HOOK.map((evento) => [evento, [gancho]])),
     ...statusLine(pasta)

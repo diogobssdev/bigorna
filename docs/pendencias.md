@@ -1,6 +1,6 @@
 # Pendências
 
-O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e do pacote 1 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
+O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 e 2 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
 
 ## Pacote 1 (15/12/2026), em revisão
 
@@ -11,6 +11,13 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [x] **Preferências**: faíscas, fonte e tamanho do terminal, durações do pomodoro (CARD-10).
 - [ ] **Ver o painel de uso numa sessão real.** Foi testado com dados simulados no formato da documentação. Sem `node` no PATH a status line não é instalada.
 - [ ] **A status line da Bigorna substitui a sua** nas sessões abertas pelo app. Se você usa uma própria, dá para encadear as duas depois.
+
+## Pacote 2 (15/12/2026), em revisão
+
+- [x] **Tela Segurança** (Ctrl+7): o que está ligado, modo de cada projeto, ferramentas de cada subagente (as que mudam a máquina em destaque) e o registro recente do que a IA e a Bigorna fizeram em todos os cards, com filtros (CARD-14).
+- [x] **Diário de bordo** (Ctrl+4): cards mexidos e seus commits do dia (autor = `user.email` do git, todas as branches) e rascunho da daily para copiar. Nada sai da máquina sem você colar (CARD-16).
+- [ ] **Atalhos renumerados**: Diário entrou em Ctrl+4 e Segurança em Ctrl+7; Contexto foi para Ctrl+5, Evolução para Ctrl+6 e Configurações para Ctrl+8.
+- [ ] **Rascunho da daily por IA**: hoje o texto sai só dos eventos, sem IA. Um resumo escrito pelo Claude fica para quando houver automações.
 
 ## Para você decidir ou fazer
 

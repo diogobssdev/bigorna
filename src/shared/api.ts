@@ -70,6 +70,12 @@ export interface EventoCard {
   criadoEm: string
 }
 
+/** Evento com o card a que pertence: para o registro de segurança e o diário. */
+export interface EventoComCard extends EventoCard {
+  tituloCard: string
+  colunaCard: Coluna
+}
+
 export interface CardDetalhe {
   card: Card
   subtarefas: Subtarefa[]
@@ -121,9 +127,46 @@ export interface KanbanApi {
   excluir: (id: string) => Promise<void>
   /** Tira o worktree do card. O git recusa se houver mudança não commitada; a branch fica. */
   removerWorktree: (id: string) => Promise<void>
+  /** O que a IA e o sistema fizeram em todos os cards, do mais recente ao mais antigo. */
+  registro: () => Promise<EventoComCard[]>
   /** Avisa quando qualquer card muda (pelo app ou pela IA). */
   aoMudar: (ouvinte: () => void) => Desinscrever
 }
+
+/** Quantos eventos o registro de segurança mostra. */
+export const LIMITE_REGISTRO = 300
+
+/**
+ * Ferramentas do MCP da Bigorna que o Claude Code usa sem perguntar: só leitura.
+ * Todo o resto (mover, comentar, criar) pede a sua aprovação.
+ */
+export const FERRAMENTAS_PRE_LIBERADAS = ['listar_cards', 'ler_card', 'contexto_do_card'] as const
+
+/* ───────────────────────── Diário ───────────────────────── */
+
+export interface CommitDoDia {
+  projeto: string
+  hash: string
+  assunto: string
+  em: string
+}
+
+/** Tudo que aconteceu num dia, para o diário de bordo e o rascunho da daily. */
+export interface DiaDeTrabalho {
+  /** AAAA-MM-DD, no fuso desta máquina. */
+  data: string
+  eventos: EventoComCard[]
+  /** Seus commits do dia (autor = user.email do git), em todas as branches. */
+  commits: CommitDoDia[]
+  /** Projetos onde o git não respondeu (pasta sem repositório, git ausente). */
+  semGit: string[]
+}
+
+export interface DiarioApi {
+  dia: (data: string) => Promise<DiaDeTrabalho>
+}
+
+export const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/
 
 /* ───────────────────────── Projetos ───────────────────────── */
 
@@ -311,6 +354,7 @@ export interface BigornaApi {
   ia: IaApi
   evolucao: EvolucaoApi
   contexto: ContextoApi
+  diario: DiarioApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -333,6 +377,8 @@ export const IPC = {
   kanbanSubtarefaRemover: 'kanban:subtarefa-remover',
   kanbanExcluir: 'kanban:excluir',
   kanbanRemoverWorktree: 'kanban:remover-worktree',
+  kanbanRegistro: 'kanban:registro',
+  diarioDia: 'diario:dia',
   projetosListar: 'projetos:listar',
   projetosAdicionar: 'projetos:adicionar',
   projetosRemover: 'projetos:remover',

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ModoFoco, iniciarFoco, type EstadoFoco } from './components/ModoFoco'
 import { Paleta } from './components/Paleta'
-import { Sidebar, type Tela } from './components/Sidebar'
+import { ITENS, Sidebar, type Tela } from './components/Sidebar'
 import { EVENTO_PALETA } from './components/TopBar'
 import { Configuracoes } from './screens/Configuracoes'
 import { Contexto } from './screens/Contexto'
+import { Diario } from './screens/Diario'
 import { Evolucao } from './screens/Evolucao'
 import { Home } from './screens/Home'
+import { Seguranca } from './screens/Seguranca'
 import { Sprint } from './screens/Sprint'
 import { Workspace, type Aba } from './screens/Workspace'
 import { lerPreferencias } from './preferencias'
 
-const ATALHOS: Record<string, Tela> = { '1': 'home', '2': 'sprint', '3': 'workspace', '4': 'contexto', '5': 'evolucao', '6': 'config' }
+const ATALHOS: Record<string, Tela> = Object.fromEntries(ITENS.map((item) => [item.atalho, item.id]))
 /** O main recusa mais que isso por janela; aqui o limite fica visível antes. */
 const MAX_ABAS = 8
 
@@ -85,7 +87,7 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener(EVENTO_PALETA, abrir)
   }, [])
 
-  // Teclado primeiro: Ctrl+1..6 trocam de tela, Ctrl+K abre a paleta,
+  // Teclado primeiro: Ctrl+1..8 trocam de tela, Ctrl+K abre a paleta,
   // Ctrl+Tab passa pelas abas do terminal e Ctrl+Shift+F liga o modo foco.
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent): void => {
@@ -127,8 +129,10 @@ export function App(): React.JSX.Element {
         {tela === 'sprint' && (
           <Sprint selecionado={cardAberto} onSelecionar={setCardAberto} onComecar={comecarNoTerminal} />
         )}
+        {tela === 'diario' && <Diario onVerCard={verCard} />}
         {tela === 'contexto' && <Contexto />}
         {tela === 'evolucao' && <Evolucao />}
+        {tela === 'seguranca' && <Seguranca onVerCard={verCard} />}
         {tela === 'config' && <Configuracoes />}
       </main>
       {/* Os terminais nunca desmontam: sair da tela não pode matar a sessão do Claude. */}
