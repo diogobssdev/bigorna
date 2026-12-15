@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
-import type { EstadoIa } from '../../../shared/api'
-import { ROTULO_IA } from '../dados'
+import type { EstadoIa, UsoIa } from '../../../shared/api'
+import { ROTULO_IA, resumoUso } from '../dados'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
 
@@ -18,6 +18,8 @@ interface PainelTerminalProps {
   onSessao?: (terminalId: number | null) => void
   /** Status da IA nesta aba, vindo dos hooks do Claude Code. */
   estadoIa?: EstadoIa | null
+  /** Contexto e custo estimado da sessão, vindos da status line. */
+  uso?: UsoIa | null
 }
 
 const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', 'k', 'K', 'Tab'])
@@ -59,7 +61,8 @@ export function PainelTerminal({
   cardId = null,
   iniciarClaude = false,
   onSessao,
-  estadoIa = null
+  estadoIa = null,
+  uso = null
 }: PainelTerminalProps): React.JSX.Element {
   const areaRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
@@ -220,6 +223,11 @@ export function PainelTerminal({
         {pasta && (
           <span className="terminal-pasta" title={pasta}>
             {pasta}
+          </span>
+        )}
+        {resumoUso(uso) && (
+          <span className="terminal-uso numero" title="Estimativa do próprio Claude Code: custo a preço de tabela">
+            {resumoUso(uso)}
           </span>
         )}
         <div className="terminal-acoes">

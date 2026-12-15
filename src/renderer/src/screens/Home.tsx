@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import type { Tela } from '../components/Sidebar'
 import { TopBar } from '../components/TopBar'
-import { ROTULO_IA, estadoDoCard, quando, useCards, useSessoesIa } from '../dados'
+import { ROTULO_IA, estadoDoCard, limitesDaConta, quando, renovacao, resumoUso, useCards, useSessoesIa } from '../dados'
 
 function saudacao(agora: Date): string {
   const hora = agora.getHours()
@@ -42,6 +42,7 @@ export function Home({ onVerCard, onComecar, onNavegar }: HomeProps): React.JSX.
     [cards]
   )
 
+  const limites = limitesDaConta(sessoes)
   const emRevisao = (cards ?? []).filter((c) => c.coluna === 'Em revisão').length
   const tituloDe = (id: string | null): string => {
     if (!id) return 'Terminal livre'
@@ -125,10 +126,36 @@ export function Home({ onVerCard, onComecar, onNavegar }: HomeProps): React.JSX.
                     estado={s.estado === 'terminou' ? 'apagada' : s.estado}
                     rotulo={`${ROTULO_IA[s.estado]} · ${tituloDe(s.cardId)}`}
                   />
-                  <span className="sessao-desde">{quando(s.desde)}</span>
+                  <span className="sessao-desde">
+                    {resumoUso(s.uso) ? `${resumoUso(s.uso)} · ` : ''}
+                    {quando(s.desde)}
+                  </span>
                 </li>
               ))}
             </ul>
+          )}
+          {limites && (
+            <div className="limites" aria-label="Limites da conta do Claude">
+              {(
+                [
+                  ['Limite de 5 horas', limites.h5],
+                  ['Limite de 7 dias', limites.d7]
+                ] as const
+              ).map(([rotulo, limite]) =>
+                limite ? (
+                  <div key={rotulo} className="limite">
+                    <span>{rotulo}</span>
+                    <span className="numero">
+                      {Math.round(limite.pct)}% {renovacao(limite.renovaEm) && `· ${renovacao(limite.renovaEm)}`}
+                    </span>
+                    <div className="medidor" aria-hidden="true">
+                      <span data-passou={limite.pct >= 80 || undefined} style={{ transform: `scaleX(${limite.pct / 100})` }} />
+                    </div>
+                  </div>
+                ) : null
+              )}
+              <p className="dica">Da conta inteira, segundo o próprio Claude Code. Estimativa.</p>
+            </div>
           )}
         </article>
       </div>

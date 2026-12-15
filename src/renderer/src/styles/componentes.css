@@ -1873,3 +1873,39 @@ h4 .contador {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ───────────── uso e limites (status line) ───────────── */
+
+.terminal-uso {
+  flex: none;
+  margin-right: var(--espaco-3);
+  color: var(--cor-texto-apagado);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-mini);
+  white-space: nowrap;
+}
+
+.limites {
+  display: grid;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-4);
+  padding-top: var(--espaco-4);
+  border-top: 1px solid var(--cor-borda-suave);
+}
+
+.limite {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--espaco-1) var(--espaco-3);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.limite .medidor {
+  grid-column: 1 / -1;
+  flex: none;
+}
+
+.sessao-desde {
+  text-align: right;
+}

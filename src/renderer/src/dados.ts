@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Card, CardDetalhe, Projeto, SessaoIa } from '../../shared/api'
+import type { Card, CardDetalhe, LimiteIa, Projeto, SessaoIa, UsoIa } from '../../shared/api'
 
 /**
  * Dados vivos do main. Cada hook lê uma vez e relê quando o main avisa que
@@ -104,6 +104,36 @@ export const ROTULO_IA: Record<SessaoIa['estado'], string> = {
   trabalhando: 'IA trabalhando',
   esperando: 'Esperando você',
   terminou: 'IA terminou'
+}
+
+/** "contexto 42% · US$ 0,12": o uso de uma sessão numa linha. */
+export function resumoUso(uso: UsoIa | null): string | null {
+  if (!uso) return null
+  const partes: string[] = []
+  if (uso.contextoPct !== null) partes.push(`contexto ${Math.round(uso.contextoPct)}%`)
+  if (uso.custoUsd !== null) {
+    partes.push(uso.custoUsd.toLocaleString('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }))
+  }
+  return partes.length ? partes.join(' · ') : null
+}
+
+/** Os limites são da conta: vale a leitura mais recente entre todas as sessões. */
+export function limitesDaConta(sessoes: SessaoIa[]): { h5: LimiteIa | null; d7: LimiteIa | null } | null {
+  const comLimite = sessoes
+    .map((s) => s.uso)
+    .filter((u): u is UsoIa => Boolean(u && (u.limite5h || u.limite7d)))
+    .sort((a, b) => b.em.localeCompare(a.em))
+  const [atual] = comLimite
+  return atual ? { h5: atual.limite5h, d7: atual.limite7d } : null
+}
+
+/** "renova às 14:30" ou "renova sex., 09:00". */
+export function renovacao(iso: string | null): string {
+  if (!iso) return ''
+  const data = new Date(iso)
+  const mesmoDia = data.toDateString() === new Date().toDateString()
+  const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return mesmoDia ? `renova às ${hora}` : `renova ${data.toLocaleDateString('pt-BR', { weekday: 'short' })}, ${hora}`
 }
 
 /** "há 5 min", "ontem", "12/12": datas curtas para a linha do tempo. */

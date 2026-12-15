@@ -1,14 +1,14 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { app } from 'electron'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
 import { COLUNAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
-import { receberHook } from './ia'
+import { receberHook, receberUso } from './ia'
 import {
   ErroKanban,
   comentarCard,
@@ -26,13 +26,15 @@ import {
 /**
  * Servidor local da Bigorna, numa porta só:
  *  - /mcp: servidor MCP "bigorna", por onde o Claude Code enxerga o Kanban;
- *  - /hooks: receptor dos hooks do Claude Code, que viram status no card.
+ *  - /hooks: receptor dos hooks do Claude Code, que viram status no card;
+ *  - /uso: números da status line (contexto, custo estimado, limites).
  * Ouve só em 127.0.0.1 e exige um token gerado a cada início do app.
  */
 
 const HOST = '127.0.0.1'
 const CAMINHO_MCP = '/mcp'
 const CAMINHO_HOOKS = '/hooks'
+const CAMINHO_USO = '/uso'
 /** Pedidos MCP e cargas de hook são JSON pequenos; nada aqui precisa passar disso. */
 const LIMITE_CORPO = 1024 * 1024
 
@@ -358,7 +360,7 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
   if (!tokenConfere(req.headers.authorization, token)) return responder(res, 401, 'Token inválido')
 
   const url = new URL(req.url ?? '/', `http://${HOST}`)
-  if (url.pathname !== CAMINHO_MCP && url.pathname !== CAMINHO_HOOKS) return responder(res, 404, 'Não encontrado')
+  if (![CAMINHO_MCP, CAMINHO_HOOKS, CAMINHO_USO].includes(url.pathname)) return responder(res, 404, 'Não encontrado')
 
   // Sem sessão: cada POST é independente, então GET (fluxo SSE) e DELETE não se aplicam.
   if (req.method !== 'POST') {
@@ -373,9 +375,9 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
     return responder(res, 400, 'Corpo inválido')
   }
 
-  if (url.pathname === CAMINHO_HOOKS) {
+  if (url.pathname === CAMINHO_HOOKS || url.pathname === CAMINHO_USO) {
     const terminal = Number(req.headers['x-bigorna-terminal'])
-    if (Number.isInteger(terminal)) receberHook(terminal, corpo)
+    if (Number.isInteger(terminal)) (url.pathname === CAMINHO_HOOKS ? receberHook : receberUso)(terminal, corpo)
     // Resposta vazia: a Bigorna só observa, nunca decide pelo dev.
     res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
     return
@@ -402,6 +404,47 @@ const EVENTOS_DE_HOOK = [
   'Stop',
   'SessionEnd'
 ] as const
+
+/**
+ * Status line das sessões da Bigorna: mostra uma linha curta e repassa ao app
+ * só os números que ele usa. Roda no Node de quem usa; sem Node no PATH, a
+ * Bigorna não instala a status line e o resto segue igual.
+ */
+const SCRIPT_STATUS_LINE = `// Gerado pela Bigorna a cada início. Não edite: será sobrescrito.
+let entrada = ''
+process.stdin.setEncoding('utf8')
+process.stdin.on('data', (parte) => { entrada += parte })
+process.stdin.on('end', async () => {
+  let d = {}
+  try { d = JSON.parse(entrada) } catch {}
+  const pct = (v) => (typeof v === 'number' ? Math.round(v) + '%' : null)
+  const partes = ['Bigorna', process.env.BIGORNA_CARD_ID, d.model && d.model.display_name]
+  const ctx = pct(d.context_window && d.context_window.used_percentage)
+  if (ctx) partes.push('contexto ' + ctx)
+  const h5 = pct(d.rate_limits && d.rate_limits.five_hour && d.rate_limits.five_hour.used_percentage)
+  if (h5) partes.push('5h ' + h5)
+  console.log(partes.filter(Boolean).join(' · '))
+  const { BIGORNA_MCP_URL: url, BIGORNA_MCP_TOKEN: token, BIGORNA_TERMINAL_ID: terminal } = process.env
+  if (!url || !token || !terminal) return
+  const corpo = { model: d.model, context_window: d.context_window, cost: d.cost, rate_limits: d.rate_limits }
+  try {
+    await fetch(url.replace(/\\/mcp$/, '/uso'), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'X-Bigorna-Terminal': terminal },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(1500)
+    })
+  } catch {}
+})
+`
+
+function temNode(): boolean {
+  const nomes = process.platform === 'win32' ? ['node.exe'] : ['node']
+  return (process.env.PATH ?? '')
+    .split(delimiter)
+    .filter(Boolean)
+    .some((pasta) => nomes.some((nome) => existsSync(join(pasta, nome))))
+}
 
 /**
  * Configs que o Claude Code lê. O token entra por variável de ambiente do
@@ -445,11 +488,20 @@ function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings:
     permissions: {
       allow: ['mcp__bigorna__listar_cards', 'mcp__bigorna__ler_card', 'mcp__bigorna__contexto_do_card']
     },
-    hooks: Object.fromEntries(EVENTOS_DE_HOOK.map((evento) => [evento, [gancho]]))
+    hooks: Object.fromEntries(EVENTOS_DE_HOOK.map((evento) => [evento, [gancho]])),
+    ...statusLine(pasta)
   }
   writeFileSync(arquivoSettings, JSON.stringify(settings, null, 2) + '\n', 'utf8')
 
   return { arquivoMcp, arquivoSettings }
+}
+
+function statusLine(pasta: string): { statusLine?: { type: 'command'; command: string } } {
+  if (!temNode()) return {}
+  const script = join(pasta, 'bigorna-statusline.mjs')
+  writeFileSync(script, SCRIPT_STATUS_LINE, 'utf8')
+  // Barra normal: no Windows o comando pode rodar no Git Bash, que come a invertida.
+  return { statusLine: { type: 'command', command: `node "${script.replaceAll('\\', '/')}"` } }
 }
 
 export async function iniciarServidorLocal(): Promise<ConexaoLocal> {

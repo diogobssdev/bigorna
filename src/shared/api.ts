@@ -164,12 +164,34 @@ export interface ProjetosApi {
 
 export type EstadoIa = 'trabalhando' | 'esperando' | 'terminou'
 
-/** Status de um Claude Code aberto pela Bigorna, vindo dos hooks dele. */
+/** Uso de uma janela de limite da conta (5 horas ou 7 dias). */
+export interface LimiteIa {
+  /** De 0 a 100. */
+  pct: number
+  renovaEm: string | null
+}
+
+/**
+ * Números da status line do Claude Code. Tudo estimativa: o custo é calculado
+ * no cliente a preço de tabela, e os limites são da conta inteira.
+ */
+export interface UsoIa {
+  modelo: string | null
+  contextoPct: number | null
+  custoUsd: number | null
+  /** Só para planos Pro, Max e Ultra, e só depois da primeira resposta. */
+  limite5h: LimiteIa | null
+  limite7d: LimiteIa | null
+  em: string
+}
+
+/** Status de um Claude Code aberto pela Bigorna, vindo dos hooks e da status line dele. */
 export interface SessaoIa {
   terminalId: number
   cardId: string | null
   estado: EstadoIa
   desde: string
+  uso: UsoIa | null
 }
 
 export interface IaApi {

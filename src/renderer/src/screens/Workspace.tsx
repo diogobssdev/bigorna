@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { EstadoIa } from '../../../shared/api'
+import type { EstadoIa, SessaoIa } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
 import { ROTULO_IA, quando, useCard, useCards, useSessoesIa } from '../dados'
@@ -31,11 +31,12 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
   // Aba → sessão do main, para casar com o status que chega dos hooks.
   const [terminais, setTerminais] = useState<Record<number, number | null>>({})
 
-  const estadoDaAba = (chave: number): EstadoIa | null => {
+  const sessaoDaAba = (chave: number): SessaoIa | null => {
     const terminal = terminais[chave]
     if (terminal === undefined || terminal === null) return null
-    return sessoes.find((s) => s.terminalId === terminal)?.estado ?? null
+    return sessoes.find((s) => s.terminalId === terminal) ?? null
   }
+  const estadoDaAba = (chave: number): EstadoIa | null => sessaoDaAba(chave)?.estado ?? null
 
   const ativa = abas.find((a) => a.chave === abaAtiva) ?? null
 
@@ -103,6 +104,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                 cardId={aba.cardId}
                 iniciarClaude={aba.iniciarClaude}
                 estadoIa={estadoDaAba(aba.chave)}
+                uso={sessaoDaAba(aba.chave)?.uso ?? null}
                 onSessao={(terminal) => setTerminais((atual) => ({ ...atual, [aba.chave]: terminal }))}
               />
             </div>
