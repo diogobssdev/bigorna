@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PainelPrevia } from '../components/PainelPrevia'
 import type { EstadoIa, SessaoIa } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
@@ -35,6 +36,11 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
   const perfis = usePerfis()
   // Aba → sessão do main, para casar com o status que chega dos hooks.
   const [terminais, setTerminais] = useState<Record<number, number | null>>({})
+  const [previa, setPrevia] = useState(() => localStorage.getItem('bigorna.previa.aberta') === '1')
+  const alternarPrevia = (aberta: boolean): void => {
+    localStorage.setItem('bigorna.previa.aberta', aberta ? '1' : '0')
+    setPrevia(aberta)
+  }
 
   const sessaoDaAba = (chave: number): SessaoIa | null => {
     const terminal = terminais[chave]
@@ -85,7 +91,16 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
               </div>
             )
           })}
-          <button type="button" className="icone-botao" onClick={onNova} aria-label="Novo terminal" title="Novo terminal">
+          <button
+          type="button"
+          className="botao workspace-botao-previa"
+          aria-pressed={previa}
+          onClick={() => alternarPrevia(!previa)}
+          title="Prévia do servidor local ao lado do terminal"
+        >
+          <Icon nome="globo" tamanho={14} /> Prévia
+        </button>
+        <button type="button" className="icone-botao" onClick={onNova} aria-label="Novo terminal" title="Novo terminal">
             <Icon nome="mais" tamanho={16} />
           </button>
         </div>
@@ -102,7 +117,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
         </div>
       )}
 
-      <div className="workspace-corpo" data-com-card={Boolean(ativa?.cardId) || undefined}>
+      <div className="workspace-corpo" data-com-card={Boolean(ativa?.cardId) || undefined} data-com-previa={(previa && abas.length > 0) || undefined}>
         {ativa?.cardId && <ResumoCard cardId={ativa.cardId} estado={estadoDaAba(ativa.chave)} onVerCard={onVerCard} />}
         <div className="workspace-terminais">
           {abas.map((aba) => (
@@ -120,6 +135,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
             </div>
           ))}
         </div>
+        {previa && abas.length > 0 && <PainelPrevia ativo={ativo} onFechar={() => alternarPrevia(false)} />}
       </div>
     </section>
   )

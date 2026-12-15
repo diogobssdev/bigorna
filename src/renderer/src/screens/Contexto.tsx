@@ -532,7 +532,7 @@ function RevisaoDiff({ pendente, onCancelar, onConfirmar }: RevisaoProps): React
 
   // Portal: a animação de entrada da tela cria um bloco de contenção para position: fixed.
   return createPortal(
-    <div className="paleta-fundo" onMouseDown={(e) => e.target === e.currentTarget && onCancelar()}>
+    <div className="paleta-fundo" data-sobrepoe onMouseDown={(e) => e.target === e.currentTarget && onCancelar()}>
       <div className="paleta-caixa revisao" role="dialog" aria-modal="true" aria-label={`Revisar ${pendente.caminho}`}>
         <header className="revisao-topo">
           <code>{pendente.caminho}</code>

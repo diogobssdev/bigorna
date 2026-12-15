@@ -114,7 +114,7 @@ export function Paleta({ onFechar, onNavegar, onVerCard, onComecar, onNovoTermin
   }
 
   return (
-    <div className="paleta-fundo" onMouseDown={(e) => e.target === e.currentTarget && onFechar()}>
+    <div className="paleta-fundo" data-sobrepoe onMouseDown={(e) => e.target === e.currentTarget && onFechar()}>
       <div className="paleta-caixa" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
         <div className="paleta-busca">
           <Icon nome="busca" tamanho={16} />

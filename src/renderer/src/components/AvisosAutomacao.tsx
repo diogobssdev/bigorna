@@ -22,7 +22,7 @@ export function AvisosAutomacao(): React.JSX.Element | null {
 
   // Portal: a animação de entrada da tela prende position: fixed dentro dela.
   return createPortal(
-    <div className="avisos-automacao" role="region" aria-label="Automações esperando você">
+    <div className="avisos-automacao" data-sobrepoe role="region" aria-label="Automações esperando você">
       {erro && <p className="aviso">{erro}</p>}
       {pendentes.map((d) => {
         const regra = automacoes.find((a) => a.id === d.automacaoId)

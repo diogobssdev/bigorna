@@ -5,6 +5,7 @@ Onde o dev trabalha e se forja, de júnior a pleno.
 A Bigorna é um app desktop para Windows que junta, numa tela só, as tarefas da sprint, a IA trabalhando nelas e a prova do quanto você está evoluindo:
 
 - **Terminal com Claude Code**: o Claude Code oficial num PowerShell embutido, com o seu próprio login.
+- **Prévia do servidor local** ao lado do terminal (botão Prévia): só `http://localhost`, `127.0.0.1` ou `[::1]`, numa sessão isolada que não carrega nada de fora da máquina. O desenho de segurança está em [`docs/seguranca-previa.md`](docs/seguranca-previa.md).
 - **Kanban que a IA enxerga**: cada card vira contexto para o agente, e o agente devolve status para o card.
 - **Agentes e automações** sem editar arquivo na mão.
 - **Trilha de evolução** que transforma tarefas concluídas em evidência de crescimento.
@@ -98,7 +99,7 @@ Electron, electron-vite, React 19 e TypeScript. Terminal com xterm.js e node-pty
 1. MVP: terminal do Claude Code + Kanban conversando por MCP local *(pronto)*
 2. Workspace: abas, worktrees, Home com foco do dia, paleta de comandos *(abas, Home, paleta e modo foco prontos; falta worktree)*
 3. Agentes, automações e editor visual do CLAUDE.md *(pronta)*
-4. Estúdio visual com prévia e notas para a IA
+4. Estúdio visual com prévia e notas para a IA *(prévia isolada pronta; faltam as notas)*
 5. Integrações: Azure DevOps e Jira
 6. Trilha de evolução júnior → pleno *(matriz com quatro eixos e exportação prontas)*
 7. Instalador, atualização automática e release público

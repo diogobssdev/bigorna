@@ -2512,3 +2512,114 @@ h4 .contador {
   flex: none;
   white-space: nowrap;
 }
+
+/* ───────────── prévia ───────────── */
+
+.workspace-corpo[data-com-previa] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.workspace-corpo[data-com-card][data-com-previa] {
+  grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.workspace-botao-previa {
+  flex: none;
+  margin-left: auto;
+}
+
+.workspace-botao-previa[aria-pressed='true'] {
+  border-color: var(--cor-brasa);
+  color: var(--cor-texto);
+}
+
+.previa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+.previa-barra {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-1) var(--espaco-1) var(--espaco-1) var(--espaco-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto-apagado);
+}
+
+.previa-endereco {
+  flex: 1;
+  min-width: 0;
+  padding: var(--espaco-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-pequeno);
+}
+
+.previa-endereco:focus-visible {
+  outline: none;
+}
+
+.previa-barra:focus-within {
+  box-shadow: var(--halo-foco);
+}
+
+.previa-area {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.previa-area[data-carregando]::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--cor-brasa);
+  content: '';
+  transform-origin: left;
+  /* Uma vez só: nada em loop além da brasa da IA. */
+  animation: previa-carregando 4s var(--curva-saida) forwards;
+}
+
+@keyframes previa-carregando {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previa-area[data-carregando]::after {
+    animation: none;
+  }
+}
+
+.previa-aviso {
+  max-width: 320px;
+  margin: 0;
+  padding: var(--espaco-4);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  text-align: center;
+}
+
+.previa-nota {
+  margin: 0;
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}

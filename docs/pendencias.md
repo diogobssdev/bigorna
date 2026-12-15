@@ -1,6 +1,6 @@
 # Pendências
 
-O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 a 6 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
+O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e dos pacotes 1 a 7 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
 
 ## Pacote 1 (15/12/2026), em revisão
 
@@ -49,6 +49,12 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Revisar as metas.** Os números (por exemplo, 80% dos cards com critérios, 3 cards G) são um ponto de partida; vale calibrar com quem te acompanha.
 - [ ] **Checagens dependem dos hooks**: "roda testes ou checagens" só enxerga comandos que o Claude Code rodou pelos hooks; o que você roda à mão no terminal não conta.
 
+## Pacote 7 (15/12/2026), em revisão
+
+- [x] **Prévia embutida isolada** (botão Prévia no Terminal): `WebContentsView` sem preload, sessão própria em memória, só `http` local, toda requisição para fora cancelada, navegação e redirecionamento para fora bloqueados, permissões e downloads negados. Some quando há painel por cima ou em outra tela (CARD-19).
+- [ ] **Revisar o desenho de segurança** em `docs/seguranca-previa.md` (o card pede revisão).
+- [ ] **Páginas que usam CDN aparecem quebradas** na prévia, de propósito. Se isso atrapalhar, a decisão de liberar hosts remotos é sua.
+
 ## Para você decidir ou fazer
 
 - [ ] **Revisar e subir a branch.** Os commits estão só na sua máquina, em `feat/mcp-local`. Nada foi enviado ao GitHub e nenhum PR foi aberto: isso espera a sua permissão.
@@ -61,7 +67,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Hook `SessionStart` não chega por HTTP** no Claude Code 2.1.346. Contornado: a status line roda no início da sessão e marca o status como "esperando".
 - [ ] **Estatística de blocos do modo foco por dia** na Home.
 - [x] **Ligaduras no terminal**: o renderizador DOM do xterm já deixa o Chromium desenhar as ligaduras; ficou só o liga e desliga com prévia. O `@xterm/addon-ligatures` não entrou: ele lê arquivos de fonte do sistema, o que o renderer em sandbox não pode. Se um dia o terminal usar o renderizador WebGL, as ligaduras precisam ser revistas.
-- [ ] **Prévia embutida** de app web (`WebContentsView`) ao lado do terminal: exige afrouxar a regra de conteúdo remoto com uma janela separada, então precisa de desenho de segurança antes.
+- [x] **Prévia embutida** ao lado do terminal (pacote 7), seguindo `docs/seguranca-previa.md`.
 
 ## Fase 3: agentes e automações
 
@@ -72,7 +78,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 
 ## Fases 4 a 7
 
-- [ ] **Fase 4, estúdio visual** com prévia e notas para a IA.
+- [ ] **Fase 4, estúdio visual**: a prévia isolada existe; faltam as notas para a IA sobre a tela.
 - [ ] **Fase 5, integrações Azure DevOps e Jira.** Os tokens precisam ir para o `safeStorage`; antes disso, decidir se os dados da empresa no SQLite também serão criptografados (hoje o banco local não é criptografado, o que é aceitável só enquanto os cards são do próprio usuário).
 - [ ] **Fase 6, evolução**: a primeira versão (XP por tamanho e stack, hábitos e evidências) está pronta. Faltam metas por nível, exportar evidências para avaliação de desempenho e sugestão de estudo a partir das revisões.
 - [ ] **Fase 7, instalador**: empacotar o `node-pty` (binário nativo fora do `asar`), assinatura de código e atualização automática.

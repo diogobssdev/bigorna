@@ -7,6 +7,7 @@ import { registrarIpcKanban } from './ipc'
 import { semearBoasVindas } from './kanban'
 import { conexaoLocal, iniciarServidorLocal, pararServidorLocal } from './mcp'
 import { assertTrustedSender, isAppUrl } from './security'
+import { registrarPrevia } from './previa'
 import { registrarTerminal } from './terminal'
 
 const isDev = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL)
@@ -85,6 +86,7 @@ function registerIpc(): void {
     return { mica }
   })
   registrarTerminal()
+  registrarPrevia()
   registrarIpcKanban()
 }
 

@@ -42,6 +42,7 @@ export function PainelCard({ id, onFechar, onComecar, onForjado }: PainelCardPro
       tabIndex={-1}
       className="painel-card"
       data-aberto={aberto || undefined}
+      data-sobrepoe={aberto || undefined}
       aria-hidden={!aberto}
       aria-label="Detalhes do card"
       inert={!aberto}

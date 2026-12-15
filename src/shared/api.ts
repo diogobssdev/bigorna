@@ -474,6 +474,34 @@ export interface EvolucaoApi {
   exportar: () => Promise<string | null>
 }
 
+/* ───────────────────────── Prévia ───────────────────────── */
+
+/** Onde desenhar a prévia, em pixels da janela (o main confere e limita). */
+export interface RetanguloPrevia {
+  x: number
+  y: number
+  largura: number
+  altura: number
+}
+
+export interface EstadoPrevia {
+  url: string
+  titulo: string
+  carregando: boolean
+  erro: string | null
+}
+
+/** Prévia do servidor local ao lado do terminal (desenho em docs/seguranca-previa.md). */
+export interface PreviaApi {
+  /** Só http em localhost, 127.0.0.1 ou [::1]; o main recusa o resto. */
+  abrir: (url: string) => Promise<void>
+  /** null esconde (outra tela, painel por cima). */
+  posicionar: (retangulo: RetanguloPrevia | null) => void
+  recarregar: () => Promise<void>
+  fechar: () => Promise<void>
+  aoMudar: (ouvinte: (estado: EstadoPrevia) => void) => Desinscrever
+}
+
 /* ───────────────────────── Terminal ───────────────────────── */
 
 /** Tamanho do terminal em células, medido pelo xterm.js no renderer. */
@@ -536,6 +564,7 @@ export interface BigornaApi {
   diario: DiarioApi
   perfis: PerfisApi
   automacoes: AutomacoesApi
+  previa: PreviaApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -581,6 +610,11 @@ export const IPC = {
   iaListar: 'ia:listar',
   evolucaoResumo: 'evolucao:resumo',
   evolucaoExportar: 'evolucao:exportar',
+  previaAbrir: 'previa:abrir',
+  previaPosicionar: 'previa:posicionar',
+  previaRecarregar: 'previa:recarregar',
+  previaFechar: 'previa:fechar',
+  previaEstado: 'previa:estado',
   contextoLer: 'contexto:ler',
   contextoSalvar: 'contexto:salvar',
   // main → renderer
