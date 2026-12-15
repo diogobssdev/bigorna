@@ -1,6 +1,16 @@
 # Pendências
 
-O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`), em ordem de prioridade. Cada item diz o porquê.
+O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`) e do pacote 1 de 15/12/2026 (branch `feat/pacote-1`), em ordem de prioridade. Cada item diz o porquê. O mesmo backlog está em cards no Kanban da própria Bigorna (CARD-6 a CARD-21).
+
+## Pacote 1 (15/12/2026), em revisão
+
+- [x] **Passagem de contexto por card** e ferramentas MCP `contexto_do_card` e `atualizar_passagem` (CARD-6).
+- [x] **Modo de permissão por projeto**: Pedir sempre, Planejar antes ou Aceitar edições (CARD-7).
+- [x] **Git worktree por card**, opcional por projeto, em `<repo>.worktrees/<card>` na branch `bigorna/<card>` (CARD-8).
+- [x] **Painel de uso** pela status line: contexto e custo por aba, limites de 5 h e 7 dias na Home, custo no card ao fechar (CARD-9).
+- [x] **Preferências**: faíscas, fonte e tamanho do terminal, durações do pomodoro (CARD-10).
+- [ ] **Ver o painel de uso numa sessão real.** Foi testado com dados simulados no formato da documentação. Sem `node` no PATH a status line não é instalada.
+- [ ] **A status line da Bigorna substitui a sua** nas sessões abertas pelo app. Se você usa uma própria, dá para encadear as duas depois.
 
 ## Para você decidir ou fazer
 
@@ -8,16 +18,14 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Instalar o PowerShell 7**: `winget install Microsoft.PowerShell`. Sem ele a Bigorna cai no Windows PowerShell 5.1, que funciona mas é mais lento e tem acentuação pior.
 - [ ] **Testar o arrastar e soltar com o mouse de verdade.** Os testes automáticos moveram cards pelo teclado (`Alt+→`) e pela API; o arrasto foi testado só por código.
 - [ ] **Confirmar as dependências novas**: `@modelcontextprotocol/sdk` (você aprovou) e `zod` 4, que já vinha instalado pelo SDK e foi fixado no `package.json` porque o código importa direto dele. Nenhuma outra dependência entrou.
-- [ ] **Modo de permissão do Claude Code.** As sessões que a Bigorna abre usam `--permission-mode default` (sempre pede antes de editar ou rodar comando). Falta uma opção em Configurações para escolher outro modo por projeto, com aviso claro.
 
 ## Fase 1 e 2: acabamento
 
-- [ ] **Hook `SessionStart` não chega por HTTP** no Claude Code 2.1.346. Hoje o status começa em "esperando" só depois do primeiro prompt. Vale testar de novo em versões novas ou trocar por hook `command` que faça o POST.
-- [ ] **Worktree por card**: criar um `git worktree` por card ao começar, para rodar dois cards em paralelo sem conflito. Precisa de cuidado com limpeza e com repositório sujo.
-- [ ] **Painel de uso** (tokens e limite da conta) lendo a status line do Claude Code.
-- [ ] **Perfis de conta** com `CLAUDE_CONFIG_DIR` (conta pessoal e da empresa) e o arquivo de passagem de contexto entre sessões.
-- [ ] **Durações do modo foco configuráveis** (hoje 25 + 5 fixos) e estatística de blocos por dia na Home.
-- [ ] **Tema claro, material Mica do Windows 11, ligaduras e escolha de fonte do terminal.**
+- [ ] **Hook `SessionStart` não chega por HTTP** no Claude Code 2.1.346. Contornado: a status line roda no início da sessão e marca o status como "esperando".
+- [ ] **Perfis de conta** com `CLAUDE_CONFIG_DIR` (conta pessoal e da empresa). A passagem de contexto, que é a base disso, já existe.
+- [ ] **Estatística de blocos do modo foco por dia** na Home.
+- [ ] **Tema claro e material Mica do Windows 11.**
+- [ ] **Ligaduras no terminal**: precisam da dependência `@xterm/addon-ligatures`, que espera a sua aprovação.
 - [ ] **Prévia embutida** de app web (`WebContentsView`) ao lado do terminal: exige afrouxar a regra de conteúdo remoto com uma janela separada, então precisa de desenho de segurança antes.
 
 ## Fase 3: agentes e automações

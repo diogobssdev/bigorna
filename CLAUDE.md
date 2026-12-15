@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução e modo foco. O que falta está em `docs/pendencias.md`.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso e preferências. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -34,8 +34,9 @@ src/
   main/        processo principal (Node): janela, IPC, segurança, terminal (node-pty)
     banco.ts       SQLite e migrações
     kanban.ts      cards, subtarefas, eventos e projetos (toda validação de domínio)
-    mcp.ts         servidor local: /mcp (ferramentas do Kanban) e /hooks (status da IA)
-    ia.ts          estado das sessões do Claude Code a partir dos hooks
+    mcp.ts         servidor local: /mcp (ferramentas do Kanban), /hooks e /uso (status e uso da IA)
+    ia.ts          estado das sessões do Claude Code a partir dos hooks e da status line
+    worktree.ts    git worktree por card (cria e remove, nunca com --force)
     contexto.ts    leitura e escrita de CLAUDE.md, regras e agentes dos projetos
     evolucao.ts    XP e evidências a partir dos cards forjados
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
@@ -45,6 +46,7 @@ src/
     src/components/  componentes (Sidebar, TopBar, PainelTerminal, PainelCard, Paleta, ModoFoco...)
     src/screens/     telas (Home, Sprint, Workspace, Contexto, Evolucao, Configuracoes)
     src/dados.ts     hooks que leem o main e assinam as mudanças
+    src/preferencias.ts  preferências de aparência e ritmo (localStorage, sem IPC)
     src/contexto.ts  avaliação do CLAUDE.md, diff e formato dos agentes (puro, sem IPC)
     src/styles/      tokens.css, global.css e componentes.css
 ```
@@ -92,7 +94,9 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Updaters de `setState` não podem ter efeito colateral (o StrictMode chama duas vezes). Gere ids fora do updater.
 - Claude Code: `--mcp-config` expande `${VAR}` na URL e nos headers; hooks HTTP só expandem `$VAR` nos headers listados em `allowedEnvVars`, e a URL do hook não é expandida (vai literal no arquivo).
 - O hook `SessionStart` por HTTP não chega; o evento de sessão é registrado quando o botão abre o Claude.
-- Sessões abertas pela Bigorna usam `--permission-mode default`, para nunca herdar um modo automático do usuário.
+- Sessões abertas pela Bigorna sempre passam `--permission-mode` explícito (o do projeto: `default`, `plan` ou `acceptEdits`), para nunca herdar um modo automático do usuário. Não oferecer modos que pulam a pergunta de comando.
+- A status line da Bigorna (precisa de `node` no PATH) substitui a do usuário nas sessões abertas pelo app. Ela roda logo no início da sessão, então também marca a sessão como aberta.
+- Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.
 
 ## Git
 
