@@ -259,6 +259,21 @@ export interface DeteccaoProjeto {
   comandos: string[]
 }
 
+/** Servidor MCP configurado fora do projeto (usuário ou local), só para mostrar. */
+export interface McpDeFora {
+  nome: string
+  escopo: 'usuario' | 'local'
+  tipo: string
+  /** Comando com argumentos, ou URL sem query nem usuário. Nunca env nem headers. */
+  alvo: string
+}
+
+/** Liga e desliga dos servidores do .mcp.json guardados pelo próprio Claude Code. */
+export interface AprovacoesMcp {
+  ligados: string[]
+  desligados: string[]
+}
+
 export interface ContextoProjeto {
   projeto: Projeto
   /** CLAUDE.md, .claude/CLAUDE.md e CLAUDE.local.md, existindo ou não. */
@@ -266,7 +281,20 @@ export interface ContextoProjeto {
   regras: ArquivoContexto[]
   agentes: ArquivoContexto[]
   deteccao: DeteccaoProjeto
+  /** .mcp.json da raiz: servidores do projeto, que vão para o Git. */
+  mcp: ArquivoContexto
+  /** .claude/settings.local.json: onde a Bigorna liga e desliga os servidores do projeto. */
+  configLocal: ArquivoContexto
+  /** .claude/settings.json: só leitura aqui, é do time. */
+  configCompartilhada: ArquivoContexto
+  mcpsDeFora: McpDeFora[]
+  aprovacoesLocais: AprovacoesMcp
 }
+
+/** Chaves do settings.local.json que a Bigorna pode mudar. Qualquer outra é recusada. */
+export const CHAVES_MCP_CONFIG = ['enableAllProjectMcpServers', 'enabledMcpjsonServers', 'disabledMcpjsonServers'] as const
+
+export const NOME_MCP = /^[A-Za-z0-9_-]{1,64}$/
 
 export const LIMITES_CONTEXTO = {
   /** Contexto maior que isso já é problema de contexto, não de editor. */

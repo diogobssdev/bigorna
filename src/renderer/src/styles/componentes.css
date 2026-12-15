@@ -2174,3 +2174,80 @@ h4 .contador {
 .registro-card:hover {
   color: var(--cor-brasa-clara);
 }
+
+/* ───────────── MCPs ───────────── */
+
+.mcps {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--espaco-4);
+  align-items: start;
+}
+
+.mcps .aviso {
+  grid-column: 1 / -1;
+}
+
+.mcps-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  margin: 0 0 var(--espaco-4);
+  padding: 0;
+  list-style: none;
+}
+
+.mcps-lista li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding-bottom: var(--espaco-3);
+  border-bottom: 1px solid var(--cor-borda-suave);
+}
+
+.mcps-servidor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.mcps-servidor strong {
+  font-family: var(--fonte-mono);
+}
+
+.mcps-servidor code {
+  flex-basis: 100%;
+  overflow: hidden;
+  color: var(--cor-texto-secundario);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-pequeno);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip[data-estado='ligado'] {
+  border-color: var(--cor-sucesso);
+  color: var(--cor-sucesso);
+}
+
+.chip[data-estado='pergunta'] {
+  border-color: var(--cor-atencao);
+  color: var(--cor-atencao);
+}
+
+.mcps-acoes {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.mcps-campos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-3);
+}
+
+.mcps .config-texto {
+  margin-bottom: var(--espaco-4);
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ArquivoContexto, ContextoProjeto } from '../../../shared/api'
+import { GerenciadorMcp } from '../components/GerenciadorMcp'
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import {
@@ -16,7 +17,7 @@ import {
 } from '../contexto'
 import { mensagemDeErro, useProjetos } from '../dados'
 
-type Aba = 'claude' | 'agentes'
+type Aba = 'claude' | 'agentes' | 'mcps'
 
 interface Pendente {
   caminho: string
@@ -72,7 +73,7 @@ export function Contexto(): React.JSX.Element {
   if (projetos.length === 0) {
     return (
       <section className="tela">
-        <TopBar titulo="Contexto da IA" subtitulo="CLAUDE.md, regras e agentes de cada projeto, com explicação de cada parte." />
+        <TopBar titulo="Contexto da IA" subtitulo="CLAUDE.md, regras, agentes e MCPs de cada projeto, com explicação de cada parte." />
         <div className="workspace-vazio painel">
           <Icon nome="pasta" tamanho={32} />
           <h2>Nenhum projeto ainda</h2>
@@ -107,6 +108,9 @@ export function Contexto(): React.JSX.Element {
           <button type="button" role="tab" aria-selected={aba === 'agentes'} onClick={() => setAba('agentes')}>
             Agentes
           </button>
+          <button type="button" role="tab" aria-selected={aba === 'mcps'} onClick={() => setAba('mcps')}>
+            MCPs
+          </button>
         </div>
         {salvo && (
           <span className="contexto-salvo" role="status">
@@ -133,6 +137,17 @@ export function Contexto(): React.JSX.Element {
       )}
       {contexto && aba === 'agentes' && (
         <ConstrutorAgentes
+          key={contexto.projeto.id}
+          contexto={contexto}
+          onRevisar={(p) => {
+            setSalvo(null)
+            setPendente(p)
+          }}
+        />
+      )}
+
+      {contexto && aba === 'mcps' && (
+        <GerenciadorMcp
           key={contexto.projeto.id}
           contexto={contexto}
           onRevisar={(p) => {

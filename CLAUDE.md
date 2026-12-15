@@ -39,7 +39,7 @@ src/
     worktree.ts    git worktree por card (cria e remove, nunca com --force)
     git.ts         git por execFile, sem shell
     diario.ts      eventos e seus commits de um dia, para o diário
-    contexto.ts    leitura e escrita de CLAUDE.md, regras e agentes dos projetos
+    contexto.ts    leitura e escrita de CLAUDE.md, regras, agentes e MCPs (.mcp.json) dos projetos
     evolucao.ts    XP e evidências a partir dos cards forjados
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
@@ -50,6 +50,7 @@ src/
     src/dados.ts     hooks que leem o main e assinam as mudanças
     src/preferencias.ts  preferências de aparência e ritmo (localStorage, sem IPC)
     src/diario.ts    resumo do dia e rascunho da daily (puro)
+    src/mcps.ts      servidores do .mcp.json, liga e desliga, edição cirúrgica do JSON (puro)
     src/contexto.ts  avaliação do CLAUDE.md, diff e formato dos agentes (puro, sem IPC)
     src/styles/      tokens.css, global.css e componentes.css
 ```
@@ -99,6 +100,7 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - O hook `SessionStart` por HTTP não chega; o evento de sessão é registrado quando o botão abre o Claude.
 - Sessões abertas pela Bigorna sempre passam `--permission-mode` explícito (o do projeto: `default`, `plan` ou `acceptEdits`), para nunca herdar um modo automático do usuário. Não oferecer modos que pulam a pergunta de comando.
 - A status line da Bigorna (precisa de `node` no PATH) substitui a do usuário nas sessões abertas pelo app. Ela roda logo no início da sessão, então também marca a sessão como aberta.
+- MCPs: no `.claude/settings.local.json` a Bigorna só muda `enabledMcpjsonServers`, `disabledMcpjsonServers` e `enableAllProjectMcpServers`; o main recusa mudança em qualquer outra chave. Do `~/.claude.json` saem só nome, tipo e alvo dos servidores (URL sem query), nunca env, headers ou dados da conta.
 - Atalhos de tela (Ctrl+1..8) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.

@@ -19,6 +19,11 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Atalhos renumerados**: Diário entrou em Ctrl+4 e Segurança em Ctrl+7; Contexto foi para Ctrl+5, Evolução para Ctrl+6 e Configurações para Ctrl+8.
 - [ ] **Rascunho da daily por IA**: hoje o texto sai só dos eventos, sem IA. Um resumo escrito pelo Claude fica para quando houver automações.
 
+## Pacote 3 (15/12/2026), em revisão
+
+- [x] **Gerenciador de MCPs** na aba MCPs do Contexto da IA: lista os servidores do `.mcp.json` com estado (ligado, desligado, pergunta ao abrir), liga e desliga pelo `.claude/settings.local.json`, adiciona e remove servidores, sempre com prévia do diff. Servidores de usuário e locais aparecem só para leitura (CARD-13).
+- [ ] **Ver o liga e desliga num Claude Code de verdade.** O formato segue a documentação de settings (`enabledMcpjsonServers` e `disabledMcpjsonServers`), mas não houve uma sessão real conferindo.
+
 ## Para você decidir ou fazer
 
 - [ ] **Revisar e subir a branch.** Os commits estão só na sua máquina, em `feat/mcp-local`. Nada foi enviado ao GitHub e nenhum PR foi aberto: isso espera a sua permissão.
