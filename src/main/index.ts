@@ -1,5 +1,6 @@
 import { release } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, ipcMain, nativeTheme, session, shell } from 'electron'
 import { IPC, type AppInfo, type ServidorLocalInfo } from '../shared/api'
 import { abrirBanco, fecharBanco } from './banco'
@@ -44,9 +45,13 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
 
-  // O renderer só navega dentro do próprio app.
+  // O renderer só navega dentro do próprio app. Um arquivo solto na janela
+  // também chega aqui como file://: só o index do app passa, senão a página
+  // solta ganharia o preload.
+  const indexDoApp = pathToFileURL(join(__dirname, '../renderer/index.html')).href
   win.webContents.on('will-navigate', (event, url) => {
-    if (!isAppUrl(url, process.env.ELECTRON_RENDERER_URL)) event.preventDefault()
+    const doApp = isAppUrl(url, process.env.ELECTRON_RENDERER_URL)
+    if (!doApp || (url.startsWith('file:') && url.split('#')[0] !== indexDoApp)) event.preventDefault()
   })
 
   if (isDev && process.env.ELECTRON_RENDERER_URL) {

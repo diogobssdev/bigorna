@@ -742,6 +742,11 @@ input[type='checkbox'] {
   font-weight: 500;
 }
 
+.workspace-vazio-acoes {
+  display: flex;
+  gap: var(--espaco-2);
+}
+
 .resumo-card {
   display: flex;
   flex-direction: column;
@@ -2642,4 +2647,95 @@ h4 .contador {
   margin: 0;
   color: var(--cor-texto-apagado);
   font-size: var(--texto-mini);
+}
+
+/* ───────────── Conversas antigas (histórico do Claude Code) ───────────── */
+
+.historico-titulo {
+  margin: 0;
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-base);
+  font-weight: 600;
+}
+
+.historico-dica {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.historico-busca {
+  border-color: var(--cor-borda-suave);
+}
+
+.historico-erro {
+  margin: 0;
+  color: var(--cor-erro);
+  font-size: var(--texto-pequeno);
+}
+
+.historico-vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-6) 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  text-align: center;
+}
+
+.historico-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historico-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--espaco-1) var(--espaco-3);
+  padding: var(--espaco-3);
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+}
+
+.historico-pedido {
+  display: -webkit-box;
+  grid-column: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--texto-base);
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.historico-meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1;
+  align-items: center;
+  gap: var(--espaco-1) var(--espaco-3);
+  margin: 0;
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.historico-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+}
+
+.historico-acoes {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-items: center;
+  gap: var(--espaco-2);
 }

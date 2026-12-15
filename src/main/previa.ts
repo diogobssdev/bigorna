@@ -1,3 +1,6 @@
+import { statSync } from 'node:fs'
+import { dirname, isAbsolute, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { BrowserWindow, WebContentsView, ipcMain, session, shell, type Session } from 'electron'
 import { IPC, type EstadoPrevia } from '../shared/api'
 import { assertTrustedSender } from './security'
@@ -11,18 +14,71 @@ import { assertTrustedSender } from './security'
 const PARTICAO = 'bigorna-previa'
 const HOSTS_LOCAIS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
-/** URL da página: só http local, sem usuário e senha. */
+/** file:// só da própria máquina: com host seria um compartilhamento de rede (\\servidor). */
+function arquivoLocal(url: URL): boolean {
+  return url.protocol === 'file:' && url.hostname === ''
+}
+
+/** "C:\pasta\pagina.html" (com ou sem aspas, como o Explorer copia) vira file:///C:/pasta/pagina.html. */
+function caminhoParaUrl(texto: string): URL | null {
+  const caminho = texto.replace(/^"(.*)"$/, '$1')
+  if (caminho.startsWith('\\\\') || caminho.startsWith('//')) return null
+  const absoluto = process.platform === 'win32' ? /^[a-zA-Z]:[\\/]/.test(caminho) : isAbsolute(caminho)
+  return absoluto ? pathToFileURL(caminho) : null
+}
+
+/**
+ * URL da página: http local sem usuário e senha, ou um arquivo deste disco
+ * (caminho absoluto ou file:///).
+ */
 export function enderecoDePrevia(bruto: unknown): URL | null {
   if (typeof bruto !== 'string' || bruto.length > 2_000) return null
+  const texto = bruto.trim()
+  const doCaminho = caminhoParaUrl(texto)
+  if (doCaminho) return doCaminho
   let url: URL
   try {
-    url = new URL(bruto)
+    url = new URL(texto)
   } catch {
     return null
   }
+  if (arquivoLocal(url)) return url
   if (url.protocol !== 'http:' || !HOSTS_LOCAIS.has(url.hostname)) return null
   if (url.username || url.password) return null
   return url
+}
+
+/**
+ * Pasta do arquivo que a pessoa abriu. Uma página do disco lê outros arquivos
+ * com fetch (o Electron trata file:// como uma origem só), então tudo em file:
+ * fica preso a esta pasta e às de dentro: o HTML carrega as próprias imagens,
+ * mas não chega em C:\Users\voce\.ssh. null = nenhum arquivo liberado.
+ */
+let raizDeArquivos: string | null = null
+
+function normalizar(caminho: string): string {
+  const absoluto = resolve(caminho)
+  return process.platform === 'win32' ? absoluto.toLowerCase() : absoluto
+}
+
+function dentroDaRaiz(url: URL): boolean {
+  if (!raizDeArquivos || !arquivoLocal(url)) return false
+  let caminho: string
+  try {
+    caminho = normalizar(fileURLToPath(url))
+  } catch {
+    return false
+  }
+  return caminho === raizDeArquivos || caminho.startsWith(raizDeArquivos.endsWith(sep) ? raizDeArquivos : raizDeArquivos + sep)
+}
+
+/** O arquivo pedido existe e é arquivo (pasta ou caminho quebrado dão aviso, não página de erro). */
+function arquivoExiste(url: URL): boolean {
+  try {
+    return statSync(fileURLToPath(url)).isFile()
+  } catch {
+    return false
+  }
 }
 
 /** Recursos que a página pode pedir: os mesmos hosts locais (http e ws) e dados embutidos. */
@@ -34,6 +90,9 @@ function recursoPermitido(bruto: string): boolean {
     return false
   }
   if (url.protocol === 'data:' || url.protocol === 'blob:') return true
+  // Um HTML aberto do disco carrega as próprias imagens, CSS e scripts, só da
+  // pasta dele. Nada sai da máquina: http só local, como antes.
+  if (url.protocol === 'file:') return dentroDaRaiz(url)
   return (url.protocol === 'http:' || url.protocol === 'ws:') && HOSTS_LOCAIS.has(url.hostname)
 }
 
@@ -75,7 +134,9 @@ function avisar(p: Previa, parcial: Partial<EstadoPrevia> = {}): void {
 }
 
 function bloquearSaida(event: { preventDefault: () => void }, url: string): void {
-  if (enderecoDePrevia(url)) return
+  const destino = enderecoDePrevia(url)
+  // Link entre arquivos vale dentro da pasta aberta; fora dela, só pelo campo de endereço.
+  if (destino && (!arquivoLocal(destino) || dentroDaRaiz(destino))) return
   event.preventDefault()
   // Link para fora abre no navegador do sistema, como no resto do app.
   if (url.startsWith('https://')) void shell.openExternal(url)
@@ -112,7 +173,8 @@ function criar(janela: BrowserWindow): Previa {
   wc.on('did-fail-load', (_e, codigo, descricao, url, principal) => {
     // -3 é navegação interrompida por outra: não é erro para mostrar.
     if (principal && codigo !== -3) {
-      avisar(p, { url, carregando: false, erro: `Não carregou (${descricao}). O servidor está rodando?` })
+      const dica = url.startsWith('file:') ? 'O arquivo ainda existe?' : 'O servidor está rodando?'
+      avisar(p, { url, carregando: false, erro: `Não carregou (${descricao}). ${dica}` })
     }
   })
   wc.on('render-process-gone', () => avisar(p, { carregando: false, erro: 'A página parou. Recarregue.' }))
@@ -156,7 +218,11 @@ export function registrarPrevia(): void {
   ipcMain.handle(IPC.previaAbrir, async (event, bruto: unknown): Promise<void> => {
     assertTrustedSender(event)
     const url = enderecoDePrevia(bruto)
-    if (!url) throw new Error('A prévia só abre endereços locais: http://localhost, 127.0.0.1 ou [::1]')
+    if (!url) {
+      throw new Error('A prévia abre endereços locais (http://localhost, 127.0.0.1 ou [::1]) ou o caminho de um arquivo deste computador')
+    }
+    if (arquivoLocal(url) && !arquivoExiste(url)) throw new Error(`Arquivo não encontrado: ${fileURLToPath(url)}`)
+    raizDeArquivos = arquivoLocal(url) ? normalizar(dirname(fileURLToPath(url))) : null
     const janela = janelaDe(event)
     const p = previas.get(janela.id) ?? criar(janela)
     // Falha de carga chega pelo did-fail-load; aqui só não deixa a promessa estourar.

@@ -435,7 +435,7 @@ process.stdin.on('end', async () => {
   console.log(partes.filter(Boolean).join(' · '))
   const { BIGORNA_MCP_URL: url, BIGORNA_MCP_TOKEN: token, BIGORNA_TERMINAL_ID: terminal } = process.env
   if (!url || !token || !terminal) return
-  const corpo = { model: d.model, context_window: d.context_window, cost: d.cost, rate_limits: d.rate_limits }
+  const corpo = { session_id: d.session_id, cwd: d.cwd, model: d.model, context_window: d.context_window, cost: d.cost, rate_limits: d.rate_limits }
   try {
     await fetch(url.replace(/\\/mcp$/, '/uso'), {
       method: 'POST',

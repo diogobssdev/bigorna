@@ -17,6 +17,7 @@ export type NomeIcone =
   | 'raio'
   | 'recarregar'
   | 'globo'
+  | 'historico'
 
 const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
   diario: (
@@ -26,6 +27,12 @@ const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
     </>
   ),
   raio: <path d="M11 2.5 4.5 11H10l-1 6.5L15.5 9H10z" />,
+  historico: (
+    <>
+      <path d="M4.5 10a5.5 5.5 0 1 0 1.6-3.9" />
+      <path d="M4.5 3.5v3.5H8M10 7v3l2 1.5" />
+    </>
+  ),
   recarregar: (
     <>
       <path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9" />

@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { isAbsolute, relative } from 'node:path'
 import { PERFIL_PADRAO, type EstadoIa, type LimiteIa, type SessaoIa, type UsoIa } from '../shared/api'
+import { conversaFechou, registrarConversa } from './historico'
 import { comPerfil, registrarEventoExterno } from './kanban'
 
 /**
@@ -14,6 +15,7 @@ export const mudancasIa = new EventEmitter()
 /** Terminal → card e perfil de conta, registrados pelo main ao abrir cada shell. */
 const terminais = new Map<number, string | null>()
 const perfis = new Map<number, string>()
+const perfilIds = new Map<number, string | null>()
 const sessoes = new Map<number, Omit<SessaoIa, 'uso'>>()
 const usos = new Map<number, UsoIa>()
 
@@ -37,9 +39,23 @@ function registrarUsoFinal(terminalId: number): void {
   registrarEventoExterno(cardId, 'sessao', 'sistema', `Uso da sessão: ${partes.join(' · ')}`)
 }
 
-export function registrarTerminalIa(terminalId: number, cardId: string | null, perfil: string): void {
+export function registrarTerminalIa(terminalId: number, cardId: string | null, perfil: string, perfilId: string | null): void {
   terminais.set(terminalId, cardId)
   perfis.set(terminalId, perfil)
+  perfilIds.set(terminalId, perfilId)
+}
+
+/** Guarda a conversa no histórico, para retomar depois com --resume. */
+function anotarConversa(terminalId: number, carga: Record<string, unknown>, pedido?: unknown): void {
+  registrarConversa({
+    terminalId,
+    sessaoId: carga.session_id,
+    pasta: carga.cwd,
+    cardId: terminais.get(terminalId) ?? null,
+    perfilId: perfilIds.get(terminalId) ?? null,
+    pedido,
+    custoUsd: usos.get(terminalId)?.custoUsd ?? null
+  })
 }
 
 /** Nome do perfil do terminal, para marcar os eventos que vierem dele. */
@@ -52,6 +68,8 @@ export function esquecerTerminalIa(terminalId: number): void {
   comPerfil(perfilDoTerminal(terminalId), () => registrarUsoFinal(terminalId))
   terminais.delete(terminalId)
   perfis.delete(terminalId)
+  perfilIds.delete(terminalId)
+  conversaFechou(terminalId)
   if (sessoes.delete(terminalId)) avisar()
 }
 
@@ -91,6 +109,7 @@ function limiteDe(valor: unknown): LimiteIa | null {
  */
 export function receberUso(terminalId: number, carga: unknown): void {
   if (!terminais.has(terminalId) || typeof carga !== 'object' || carga === null) return
+  anotarConversa(terminalId, carga as Record<string, unknown>)
   const limites = campo(carga, 'rate_limits')
   const modelo = textoDe(campo(campo(carga, 'model'), 'display_name'), 60)
   usos.set(terminalId, {
@@ -154,6 +173,9 @@ export function receberHook(terminalId: number, carga: unknown): void {
       mudarEstado(terminalId, 'esperando')
       break
     case 'UserPromptSubmit':
+      anotarConversa(terminalId, dados, dados.prompt)
+      mudarEstado(terminalId, 'trabalhando')
+      break
     case 'PreToolUse':
       mudarEstado(terminalId, 'trabalhando')
       break
@@ -165,9 +187,12 @@ export function receberHook(terminalId: number, carga: unknown): void {
       mudarEstado(terminalId, 'esperando')
       break
     case 'Stop':
+      anotarConversa(terminalId, dados)
       mudarEstado(terminalId, 'terminou')
       break
     case 'SessionEnd':
+      anotarConversa(terminalId, dados)
+      conversaFechou(terminalId)
       registrarUsoFinal(terminalId)
       if (sessoes.delete(terminalId)) avisar()
       if (cardId) registrarEventoExterno(cardId, 'sessao', 'sistema', 'Sessão do Claude Code encerrada')

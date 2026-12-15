@@ -37,6 +37,7 @@ src/
     kanban.ts      cards, subtarefas, eventos e projetos (toda validação de domínio)
     mcp.ts         servidor local: /mcp (ferramentas do Kanban), /hooks e /uso (status e uso da IA)
     ia.ts          estado das sessões do Claude Code a partir dos hooks e da status line
+    historico.ts   conversas do Claude Code abertas pelo app (session_id, pasta, perfil) para retomar com --resume
     previa.ts      prévia do servidor local (WebContentsView isolada; desenho em docs/seguranca-previa.md)
     worktree.ts    git worktree por card (cria e remove, nunca com --force)
     perfis.ts      perfis de conta (nome + pasta para CLAUDE_CONFIG_DIR; nunca lê o que há nela)
@@ -111,6 +112,7 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Prévia: a `WebContentsView` fica por cima do HTML. Painel sobreposto novo precisa de `data-sobrepoe` na raiz (quando aberto), senão fica atrás da prévia.
 - Instalador: o `node-pty` sai de `prebuilds/win32-x64` em `app.asar.unpacked` (`npmRebuild: false`). O app instalado divide a pasta de dados e a trava de instância única com o `npm run dev`.
 - Imagens: ilustrações de estado vazio em `src/renderer/src/assets/ilustracoes/` (PNG transparente, traço cinza quente que serve nos dois temas), usadas pelo componente `Ilustracao`. O ícone sai de `build/icon.ico`; a lateral do instalador é BMP de 24 bits, 164x314 (o NSIS não aceita PNG).
+- Shift+Enter no terminal só vira quebra de linha (ESC + CR) com o Claude Code ativo na aba; no shell puro segue Enter, porque o ESC apaga a linha do PSReadLine. Arquivo solto no terminal cola o caminho (`webUtils.getPathForFile` no preload).
 - Atalhos de tela (Ctrl+1..9) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.

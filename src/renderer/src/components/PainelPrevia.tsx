@@ -79,12 +79,26 @@ export function PainelPrevia({ ativo, onFechar }: PainelPreviaProps): React.JSX.
   const aviso = erro ?? estado?.erro ?? null
 
   return (
-    <section className="previa" aria-label="Prévia do servidor local">
+    <section className="previa" aria-label="Prévia do servidor local ou de um arquivo">
       <form
         className="previa-barra"
         onSubmit={(e) => {
           e.preventDefault()
           abrir(endereco.trim())
+        }}
+        // Soltar um arquivo na barra abre ele na prévia.
+        onDragOver={(e) => {
+          if (!Array.from(e.dataTransfer.types).includes('Files')) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'copy'
+        }}
+        onDrop={(e) => {
+          const [arquivo] = Array.from(e.dataTransfer.files)
+          const caminho = arquivo ? window.bigorna.terminal.caminhoDoArquivo(arquivo) : ''
+          if (!caminho) return
+          e.preventDefault()
+          setEndereco(caminho)
+          abrir(caminho)
         }}
       >
         <Icon nome="globo" tamanho={14} />
@@ -92,9 +106,10 @@ export function PainelPrevia({ ativo, onFechar }: PainelPreviaProps): React.JSX.
           className="previa-endereco"
           value={endereco}
           onChange={(e) => setEndereco(e.target.value)}
-          aria-label="Endereço da prévia"
+          aria-label="Endereço ou caminho de arquivo da prévia"
           spellCheck={false}
-          placeholder={URL_PADRAO}
+          placeholder={`${URL_PADRAO} ou C:\\pasta\\pagina.html`}
+          title="Endereço local ou caminho de um arquivo (HTML, imagem, SVG, texto). Também dá para soltar o arquivo aqui."
         />
         <button
           type="button"
@@ -119,7 +134,7 @@ export function PainelPrevia({ ativo, onFechar }: PainelPreviaProps): React.JSX.
           <p className="previa-aviso">A prévia volta quando o painel fechar.</p>
         ) : null}
       </div>
-      <p className="previa-nota">Só endereços locais. Nada que a página pedir de fora da máquina é carregado.</p>
+      <p className="previa-nota">Endereços locais ou arquivos deste computador. Nada que a página pedir de fora da máquina é carregado.</p>
     </section>
   )
 }

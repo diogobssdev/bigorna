@@ -13,6 +13,7 @@ import { Home } from './screens/Home'
 import { Seguranca } from './screens/Seguranca'
 import { Sprint } from './screens/Sprint'
 import { Workspace, type Aba } from './screens/Workspace'
+import type { ConversaAntiga } from '../../shared/api'
 import { lerPreferencias } from './preferencias'
 
 const ATALHOS: Record<string, Tela> = Object.fromEntries(ITENS.map((item) => [item.atalho, item.id]))
@@ -47,13 +48,28 @@ export function App(): React.JSX.Element {
     const nova = proximaChave.current++
     setTerminais((t) => {
       // Um card tem no máximo uma aba: voltar a ele reaproveita a sessão.
-      const existente = cardId ? t.abas.find((a) => a.cardId === cardId && a.disparoId === undefined) : undefined
+      const existente = cardId
+        ? t.abas.find((a) => a.cardId === cardId && a.disparoId === undefined && a.retomarId === undefined)
+        : undefined
       if (existente && existente.perfilId === perfilId) return { ...t, ativa: existente.chave }
       // Outro perfil de conta: a aba antiga fecha (e o shell dela) e uma sessão
       // nova começa lendo a passagem de contexto do card.
       const abas = existente ? t.abas.filter((a) => a.chave !== existente.chave) : t.abas
       if (abas.length >= MAX_ABAS) return t
       return { abas: [...abas, { chave: nova, cardId, iniciarClaude, perfilId }], ativa: nova }
+    })
+    setTela('workspace')
+  }, [])
+
+  // Conversa antiga: aba própria que roda claude --resume onde ela rodou.
+  const retomarConversa = useCallback((conversa: ConversaAntiga): void => {
+    const nova = proximaChave.current++
+    setTerminais((t) => {
+      const existente = t.abas.find((a) => a.retomarId === conversa.id)
+      if (existente) return { ...t, ativa: existente.chave }
+      if (t.abas.length >= MAX_ABAS) return t
+      const aba: Aba = { chave: nova, cardId: conversa.cardId, iniciarClaude: true, perfilId: conversa.perfilId, retomarId: conversa.id }
+      return { abas: [...t.abas, aba], ativa: nova }
     })
     setTela('workspace')
   }, [])
@@ -163,6 +179,7 @@ export function App(): React.JSX.Element {
           onAtivar={setAbaAtiva}
           onFechar={fecharAba}
           onNova={() => abrirAba(null, false)}
+          onRetomar={retomarConversa}
           onVerCard={verCard}
         />
       </main>

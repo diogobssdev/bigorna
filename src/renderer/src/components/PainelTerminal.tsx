@@ -19,6 +19,8 @@ interface PainelTerminalProps {
   disparoId?: number
   /** Roda o Claude Code assim que o shell estiver pronto. */
   iniciarClaude?: boolean
+  /** Conversa do histórico: o shell abre onde ela rodou e o Claude Code a retoma. */
+  retomarId?: string
   /** Avisa qual sessão do main ficou ligada a esta aba (para mostrar o status da IA). */
   onSessao?: (terminalId: number | null) => void
   /** Status da IA nesta aba, vindo dos hooks do Claude Code. */
@@ -28,6 +30,18 @@ interface PainelTerminalProps {
 }
 
 const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'k', 'K', 'Tab'])
+
+/** Quebra de linha no pedido do Claude Code: ESC + Enter, o mesmo que o /terminal-setup configura no VS Code. */
+const NOVA_LINHA_CLAUDE = '\x1b\r'
+
+/** Caminho como o Windows Terminal cola: entre aspas só quando tem espaço. */
+function citarCaminho(caminho: string): string {
+  return /\s/.test(caminho) ? `"${caminho}"` : caminho
+}
+
+function temArquivos(evento: React.DragEvent): boolean {
+  return Array.from(evento.dataTransfer.types).includes('Files')
+}
 
 function token(nome: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
@@ -67,6 +81,7 @@ export function PainelTerminal({
   perfilId,
   disparoId,
   iniciarClaude = false,
+  retomarId,
   onSessao,
   estadoIa = null,
   uso = null
@@ -80,6 +95,10 @@ export function PainelTerminal({
   const [shell, setShell] = useState('Terminal')
   const [codigoSaida, setCodigoSaida] = useState<number>()
   const [pasta, setPasta] = useState('')
+  const [soltando, setSoltando] = useState(false)
+  // Lido no atalho de teclado, que é registrado uma vez por shell.
+  const claudeAberto = useRef(false)
+  claudeAberto.current = estadoIa !== null
   // Só a primeira abertura da aba roda o Claude sozinho; reabrir o shell, não.
   const claudePendente = useRef(iniciarClaude)
   const avisarSessao = useRef(onSessao)
@@ -115,6 +134,17 @@ export function PainelTerminal({
     // Ctrl+C com seleção copia (como no Windows Terminal); sem seleção, interrompe.
     // Ctrl+1..9 ficam com o app, para trocar de tela.
     term.attachCustomKeyEventHandler((evento) => {
+      // Shift+Enter com o Claude Code aberto quebra a linha em vez de enviar.
+      // No shell puro segue como Enter: o ESC apagaria a linha do PowerShell.
+      const shiftEnter = evento.key === 'Enter' && evento.shiftKey && !evento.ctrlKey && !evento.altKey && !evento.metaKey
+      if (shiftEnter && claudeAberto.current) {
+        if (evento.type === 'keydown') {
+          // Sem isso o keypress que vem depois mandaria o Enter mesmo assim.
+          evento.preventDefault()
+          if (idRef.current !== undefined) api.escrever(idRef.current, NOVA_LINHA_CLAUDE)
+        }
+        return false
+      }
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
       if (evento.shiftKey && evento.key.toLowerCase() === 'f') return false
@@ -139,7 +169,8 @@ export function PainelTerminal({
       term.open(area)
       ajustar()
 
-      const sessao = await api.abrir({ cols: term.cols, rows: term.rows }, cardId ?? undefined, perfilId)
+      const tamanho = { cols: term.cols, rows: term.rows }
+      const sessao = retomarId ? await api.retomar(tamanho, retomarId) : await api.abrir(tamanho, cardId ?? undefined, perfilId)
       if (cancelado) {
         api.fechar(sessao.id)
         return
@@ -202,7 +233,7 @@ export function PainelTerminal({
       termRef.current = null
       term.dispose()
     }
-  }, [geracao, cardId, perfilId])
+  }, [geracao, cardId, perfilId, retomarId])
 
   useEffect(() => {
     if (ativo && estado === 'vivo') termRef.current?.focus()
@@ -241,6 +272,28 @@ export function PainelTerminal({
     if (idRef.current === undefined) return
     window.bigorna.terminal.abrirClaude(idRef.current)
     termRef.current?.focus()
+  }
+
+  // Arquivos soltos viram caminhos colados no prompt, como no Windows Terminal.
+  // O Claude Code anexa imagens coladas assim.
+  const aoArrastar = (evento: React.DragEvent): void => {
+    if (estado !== 'vivo' || !temArquivos(evento)) return
+    evento.preventDefault()
+    evento.dataTransfer.dropEffect = 'copy'
+    setSoltando(true)
+  }
+
+  const aoSoltar = (evento: React.DragEvent): void => {
+    setSoltando(false)
+    if (estado !== 'vivo' || !temArquivos(evento)) return
+    evento.preventDefault()
+    const caminhos = Array.from(evento.dataTransfer.files)
+      .map((arquivo) => window.bigorna.terminal.caminhoDoArquivo(arquivo))
+      .filter(Boolean)
+    const term = termRef.current
+    if (!term || caminhos.length === 0) return
+    term.paste(`${caminhos.map(citarCaminho).join(' ')} `)
+    term.focus()
   }
 
   const reabrir = (): void => {
@@ -293,7 +346,16 @@ export function PainelTerminal({
           {estado === 'abrindo' && <span className="terminal-dica">acendendo…</span>}
         </div>
       </div>
-      <div className="terminal-area" ref={areaRef} />
+      <div
+        className="terminal-area"
+        ref={areaRef}
+        data-soltando={soltando || undefined}
+        onDragOver={aoArrastar}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSoltando(false)
+        }}
+        onDrop={aoSoltar}
+      />
     </div>
   )
 }

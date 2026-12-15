@@ -101,6 +101,20 @@ const MIGRACOES: string[] = [
     resolvido_em TEXT
   );
   CREATE INDEX disparos_por_automacao ON disparos(automacao_id, criado_em);
+  `,
+  // Conversas do Claude Code abertas pela Bigorna, para retomar com --resume.
+  `
+  CREATE TABLE conversas (
+    id TEXT PRIMARY KEY,
+    titulo TEXT NOT NULL DEFAULT '',
+    card_id TEXT REFERENCES cards(id) ON DELETE SET NULL,
+    perfil_id TEXT REFERENCES perfis(id) ON DELETE SET NULL,
+    pasta TEXT NOT NULL,
+    iniciada_em TEXT NOT NULL,
+    atualizada_em TEXT NOT NULL,
+    custo_usd REAL
+  );
+  CREATE INDEX conversas_por_data ON conversas(atualizada_em);
   `
 ]
 

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { PainelPrevia } from '../components/PainelPrevia'
-import type { EstadoIa, SessaoIa } from '../../../shared/api'
+import type { ConversaAntiga, EstadoIa, SessaoIa } from '../../../shared/api'
+import { HistoricoConversas } from '../components/HistoricoConversas'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
 import { ROTULO_IA, quando, useCard, useCards, usePerfis, useSessoesIa } from '../dados'
@@ -15,6 +16,8 @@ export interface Aba {
   perfilId: string | null | undefined
   /** Aba de uma automação: roda o agente do disparo e não conta como a aba do card. */
   disparoId?: number
+  /** Aba que retoma uma conversa antiga (claude --resume); também não conta como a aba do card. */
+  retomarId?: string
 }
 
 interface WorkspaceProps {
@@ -24,6 +27,7 @@ interface WorkspaceProps {
   onAtivar: (chave: number) => void
   onFechar: (chave: number) => void
   onNova: () => void
+  onRetomar: (conversa: ConversaAntiga) => void
   onVerCard: (cardId: string) => void
 }
 
@@ -31,13 +35,15 @@ interface WorkspaceProps {
  * A tela onde o dev passa o dia: o card à esquerda e o terminal à direita.
  * Todas as abas ficam montadas, para nenhum shell morrer ao trocar de aba.
  */
-export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, onVerCard }: WorkspaceProps): React.JSX.Element {
+export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, onRetomar, onVerCard }: WorkspaceProps): React.JSX.Element {
   const cards = useCards()
   const sessoes = useSessoesIa()
   const perfis = usePerfis()
   // Aba → sessão do main, para casar com o status que chega dos hooks.
   const [terminais, setTerminais] = useState<Record<number, number | null>>({})
   const [previa, setPrevia] = useState(() => localStorage.getItem('bigorna.previa.aberta') === '1')
+  const [historico, setHistorico] = useState(false)
+  const fecharHistorico = useCallback(() => setHistorico(false), [])
   const alternarPrevia = (aberta: boolean): void => {
     localStorage.setItem('bigorna.previa.aberta', aberta ? '1' : '0')
     setPrevia(aberta)
@@ -78,6 +84,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                   <span className="workspace-aba-rotulo">{card ? `${card.id} · ${card.titulo}` : 'Terminal'}</span>
                   {perfil && <span className="chip workspace-aba-perfil">{perfil}</span>}
                   {aba.disparoId !== undefined && <span className="chip workspace-aba-perfil">automação</span>}
+                  {aba.retomarId !== undefined && <span className="chip workspace-aba-perfil">retomada</span>}
                   {estado && <span className="sr-only">{ROTULO_IA[estado]}</span>}
                 </button>
                 <button
@@ -92,6 +99,15 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
               </div>
             )
           })}
+          <button
+            type="button"
+            className="botao workspace-botao-previa"
+            aria-pressed={historico}
+            onClick={() => setHistorico((h) => !h)}
+            title="Conversas antigas do Claude Code, para retomar"
+          >
+            <Icon nome="historico" tamanho={14} /> Histórico
+          </button>
           <button
           type="button"
           className="botao workspace-botao-previa"
@@ -112,9 +128,14 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
           <Ilustracao nome="forja" tamanho="grande" />
           <h2>Nenhum terminal aberto</h2>
           <p>Abra um card no Sprint e aperte Começar no terminal, ou abra um terminal livre.</p>
-          <button type="button" className="botao botao-brasa" onClick={onNova}>
-            Abrir terminal
-          </button>
+          <div className="workspace-vazio-acoes">
+            <button type="button" className="botao botao-brasa" onClick={onNova}>
+              Abrir terminal
+            </button>
+            <button type="button" className="botao" onClick={() => setHistorico(true)}>
+              <Icon nome="historico" tamanho={14} /> Retomar uma conversa
+            </button>
+          </div>
         </div>
       )}
 
@@ -129,6 +150,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                 perfilId={aba.perfilId}
                 disparoId={aba.disparoId}
                 iniciarClaude={aba.iniciarClaude}
+                retomarId={aba.retomarId}
                 estadoIa={estadoDaAba(aba.chave)}
                 uso={sessaoDaAba(aba.chave)?.uso ?? null}
                 onSessao={(terminal) => setTerminais((atual) => ({ ...atual, [aba.chave]: terminal }))}
@@ -138,6 +160,14 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
         </div>
         {previa && abas.length > 0 && <PainelPrevia ativo={ativo} onFechar={() => alternarPrevia(false)} />}
       </div>
+      <HistoricoConversas
+        aberto={ativo && historico}
+        onFechar={fecharHistorico}
+        onRetomar={(conversa) => {
+          setHistorico(false)
+          onRetomar(conversa)
+        }}
+      />
     </section>
   )
 }

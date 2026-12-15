@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC, type BigornaApi, type Desinscrever, type EstadoPrevia, type SessaoIa } from '../shared/api'
 
 /** Ouvinte sem argumentos: o objeto do evento nunca chega ao renderer. */
@@ -16,6 +16,7 @@ const api: BigornaApi = {
   aparencia: (aparencia) => ipcRenderer.invoke(IPC.aparencia, aparencia),
   terminal: {
     abrir: (tamanho, cardId, perfilId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId, perfilId),
+    retomar: (tamanho, conversaId) => ipcRenderer.invoke(IPC.terminalRetomar, tamanho, conversaId),
     escrever: (id, dados) => ipcRenderer.send(IPC.terminalEscrever, id, dados),
     redimensionar: (id, tamanho) => ipcRenderer.send(IPC.terminalRedimensionar, id, tamanho),
     fechar: (id) => ipcRenderer.send(IPC.terminalFechar, id),
@@ -31,7 +32,21 @@ const api: BigornaApi = {
         ouvinte(id, codigo)
       ipcRenderer.on(IPC.terminalSaiu, repassar)
       return () => ipcRenderer.removeListener(IPC.terminalSaiu, repassar)
+    },
+    // Com sandbox, File.path não existe mais: o caminho só sai por aqui, e só
+    // de um File que a própria pessoa arrastou para a janela.
+    caminhoDoArquivo: (arquivo) => {
+      try {
+        return webUtils.getPathForFile(arquivo)
+      } catch {
+        return ''
+      }
     }
+  },
+  historico: {
+    listar: () => ipcRenderer.invoke(IPC.historicoListar),
+    esquecer: (id) => ipcRenderer.invoke(IPC.historicoEsquecer, id),
+    aoMudar: (ouvinte) => ouvir(IPC.historicoMudou, ouvinte)
   },
   kanban: {
     listar: () => ipcRenderer.invoke(IPC.kanbanListar),

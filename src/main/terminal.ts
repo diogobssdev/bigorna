@@ -5,6 +5,7 @@ import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from '
 import { spawn, type IPty } from 'node-pty'
 import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type PerfilConta, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
 import { consumirPedidoDeAgente } from './automacoes'
+import { lerConversa } from './historico'
 import { esquecerTerminalIa, registrarTerminalIa } from './ia'
 import { ErroKanban, comPerfil, definirPerfilDoCard, idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
 import { nomeDoPerfil, perfilPorId } from './perfis'
@@ -18,6 +19,8 @@ interface Sessao {
   cardId: string | null
   perfil: PerfilConta | null
   dono: number
+  /** Conversa do histórico que o Claude Code retoma ao abrir (--resume). */
+  retomar: string | null
   pendente: string
   agendado: NodeJS.Timeout | null
 }
@@ -119,9 +122,12 @@ function comandoClaude(sessao: Sessao, pedido?: string): string {
     '--settings',
     citar(local.arquivoSettings, sessao.shell.tipo)
   ]
+  // Retomar volta à conversa como ela estava: sem pedido novo. O id foi
+  // conferido (UUID) ao ler o histórico, então não carrega nada para o shell.
+  if (sessao.retomar && !pedido) partes.push('--resume', citar(sessao.retomar, sessao.shell.tipo))
   // Só o id vai no comando: o conteúdo do card a IA lê pelo MCP. Assim nenhum
   // texto escrito no card chega ao shell como comando.
-  if (sessao.cardId) partes.push(citar(pedido ?? promptDoCard(sessao.cardId), sessao.shell.tipo))
+  else if (sessao.cardId) partes.push(citar(pedido ?? promptDoCard(sessao.cardId), sessao.shell.tipo))
   return `${partes.join(' ')}\r`
 }
 
@@ -238,7 +244,8 @@ function abrir(
   tamanho: TamanhoTerminal,
   cardId: string | null,
   pasta: string,
-  perfil: PerfilConta | null
+  perfil: PerfilConta | null,
+  retomar: string | null = null
 ): SessaoTerminal {
   const abertas = [...sessoes.values()].filter((s) => s.dono === janela.id).length
   if (abertas >= LIMITES_TERMINAL.sessoesPorJanela) {
@@ -255,9 +262,9 @@ function abrir(
     env: ambienteDoShell(id, cardId, perfil)
   })
 
-  const sessao: Sessao = { pty, shell, cardId, perfil, dono: janela.id, pendente: '', agendado: null }
+  const sessao: Sessao = { pty, shell, cardId, perfil, dono: janela.id, retomar, pendente: '', agendado: null }
   sessoes.set(id, sessao)
-  registrarTerminalIa(id, cardId, nomeDoPerfil(perfil))
+  registrarTerminalIa(id, cardId, nomeDoPerfil(perfil), perfil?.id ?? null)
   observarJanela(janela)
 
   pty.onData((dados) => {
@@ -298,6 +305,20 @@ export function registrarTerminal(): void {
       return abrir(event.sender, valido, card, pasta, perfil)
     }
   )
+
+  // Tudo sai do histórico no main: o renderer só aponta qual conversa.
+  ipcMain.handle(IPC.terminalRetomar, async (event, tamanho: unknown, conversaId: unknown): Promise<SessaoTerminal> => {
+    assertTrustedSender(event)
+    const valido = lerTamanho(tamanho)
+    if (!valido) throw new Error('Tamanho de terminal inválido')
+    const conversa = lerConversa(conversaId)
+    const card = conversa.cardId && lerCard(conversa.cardId) ? conversa.cardId : null
+    const perfil = conversa.perfilId ? perfilPorId(conversa.perfilId) : null
+    if (conversa.perfilId && !perfil) throw new Error('O perfil de conta desta conversa foi removido')
+    // O Claude Code acha a conversa pela pasta: tem de ser a mesma de antes.
+    if (!existsSync(conversa.pasta)) throw new Error(`A pasta desta conversa não existe mais: ${conversa.pasta}`)
+    return abrir(event.sender, valido, card, conversa.pasta, perfil, conversa.id)
+  })
 
   ipcMain.on(IPC.terminalEscrever, (event, id: unknown, dados: unknown) => {
     if (!confiavel(event)) return

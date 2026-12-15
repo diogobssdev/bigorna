@@ -14,6 +14,16 @@ import { aplicarAparencia } from './preferencias'
 // Antes do primeiro desenho: sem piscar o tema escuro para quem usa o claro.
 aplicarAparencia()
 
+// Arquivo solto fora de um alvo (terminal, prévia) não faz nada: o padrão do
+// Chromium seria abrir o arquivo no lugar do app. Quem aceita o arquivo chama
+// preventDefault antes, e aqui fica só o resto.
+window.addEventListener('dragover', (evento) => {
+  if (evento.defaultPrevented || !evento.dataTransfer) return
+  evento.preventDefault()
+  evento.dataTransfer.dropEffect = 'none'
+})
+window.addEventListener('drop', (evento) => evento.preventDefault())
+
 const root = document.getElementById('root')
 if (!root) throw new Error('Elemento #root não encontrado')
 

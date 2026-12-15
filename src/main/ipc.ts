@@ -16,7 +16,8 @@ import {
   type PerfilConta,
   type Projeto,
   type ResumoEvolucao,
-  type SessaoIa
+  type SessaoIa,
+  type ConversaAntiga
 } from '../shared/api'
 import {
   confirmarDisparo,
@@ -31,6 +32,7 @@ import {
 import { lerContexto, salvarContexto } from './contexto'
 import { diaDeTrabalho } from './diario'
 import { evolucaoEmMarkdown, resumoEvolucao } from './evolucao'
+import { esquecerConversa, listarConversas } from './historico'
 import { listarSessoes, mudancasIa } from './ia'
 import {
   ErroKanban,
@@ -166,6 +168,8 @@ export function registrarIpcKanban(): void {
   handle(IPC.automacoesRecusar, (id): void => recusarDisparo(id))
 
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
+  handle(IPC.historicoListar, (): ConversaAntiga[] => listarConversas())
+  handle(IPC.historicoEsquecer, (id): void => esquecerConversa(id))
   handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())
   ipcMain.handle(IPC.evolucaoExportar, async (event): Promise<string | null> => {
     assertTrustedSender(event)
@@ -188,6 +192,7 @@ export function registrarIpcKanban(): void {
   mudancas.on('projetos', () => paraTodas(IPC.projetosMudou))
   mudancas.on('perfis', () => paraTodas(IPC.perfisMudou))
   mudancas.on('automacoes', () => paraTodas(IPC.automacoesMudou))
+  mudancas.on('historico', () => paraTodas(IPC.historicoMudou))
   // Disparo de agente aprovado: a janela abre uma aba nova do card para ele.
   mudancas.on('automacao-abrir', (cardId: string, disparoId: number) => paraTodas(IPC.automacoesAbrirTerminal, cardId, disparoId))
   iniciarAutomacoes()

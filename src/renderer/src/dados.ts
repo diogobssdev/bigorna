@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Automacao, Card, CardDetalhe, Disparo, LimiteIa, PerfilConta, Projeto, SessaoIa, UsoIa } from '../../shared/api'
+import type { Automacao, Card, CardDetalhe, ConversaAntiga, Disparo, LimiteIa, PerfilConta, Projeto, SessaoIa, UsoIa } from '../../shared/api'
 
 /**
  * Dados vivos do main. Cada hook lê uma vez e relê quando o main avisa que
@@ -112,6 +112,27 @@ export function useAutomacoes(): { automacoes: Automacao[]; disparos: Disparo[] 
     }
   }, [])
   return estado
+}
+
+/** Conversas antigas do Claude Code, para retomar; relidas quando uma começa, avança ou fecha. */
+export function useHistorico(): ConversaAntiga[] | null {
+  const [conversas, setConversas] = useState<ConversaAntiga[] | null>(null)
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.historico
+        .listar()
+        .then((lista) => vivo && setConversas(lista))
+        .catch(() => vivo && setConversas([]))
+    }
+    carregar()
+    const parar = window.bigorna.historico.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return conversas
 }
 
 export function useSessoesIa(): SessaoIa[] {

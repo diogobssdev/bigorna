@@ -493,7 +493,10 @@ export interface EstadoPrevia {
 
 /** Prévia do servidor local ao lado do terminal (desenho em docs/seguranca-previa.md). */
 export interface PreviaApi {
-  /** Só http em localhost, 127.0.0.1 ou [::1]; o main recusa o resto. */
+  /**
+   * http em localhost, 127.0.0.1 ou [::1], ou um arquivo do disco (caminho
+   * absoluto ou file:///); o main recusa o resto.
+   */
   abrir: (url: string) => Promise<void>
   /** null esconde (outra tela, painel por cima). */
   posicionar: (retangulo: RetanguloPrevia | null) => void
@@ -527,6 +530,11 @@ export interface TerminalApi {
    * perfilId: undefined usa o último perfil do card; null, o Padrão.
    */
   abrir: (tamanho: TamanhoTerminal, cardId?: string, perfilId?: string | null) => Promise<SessaoTerminal>
+  /**
+   * Abre um shell para retomar uma conversa antiga do Claude Code: pasta,
+   * card e perfil saem do histórico no main, não do renderer.
+   */
+  retomar: (tamanho: TamanhoTerminal, sessaoClaudeId: string) => Promise<SessaoTerminal>
   escrever: (id: number, dados: string) => void
   redimensionar: (id: number, tamanho: TamanhoTerminal) => void
   fechar: (id: number) => void
@@ -537,6 +545,33 @@ export interface TerminalApi {
   abrirClaude: (id: number, disparoId?: number) => void
   aoReceber: (ouvinte: (id: number, dados: string) => void) => Desinscrever
   aoSair: (ouvinte: (id: number, codigo: number) => void) => Desinscrever
+  /** Caminho no disco de um arquivo arrastado para a janela ("" se não vier do disco). */
+  caminhoDoArquivo: (arquivo: File) => string
+}
+
+/** Conversa do Claude Code aberta pela Bigorna, guardada para retomar depois. */
+export interface ConversaAntiga {
+  /** session_id do Claude Code (UUID). */
+  id: string
+  /** Primeiro pedido da conversa, encurtado. */
+  titulo: string
+  cardId: string | null
+  /** Perfil de conta da conversa (null = Padrão). */
+  perfilId: string | null
+  perfil: string
+  pasta: string
+  iniciadaEm: string
+  atualizadaEm: string
+  custoUsd: number | null
+  /** Aberta agora em alguma aba. */
+  aberta: boolean
+}
+
+export interface HistoricoApi {
+  listar: () => Promise<ConversaAntiga[]>
+  /** Tira da lista; a conversa continua no Claude Code (claude --resume). */
+  esquecer: (id: string) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
 export interface ServidorLocalInfo {
@@ -565,6 +600,7 @@ export interface BigornaApi {
   perfis: PerfisApi
   automacoes: AutomacoesApi
   previa: PreviaApi
+  historico: HistoricoApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -577,6 +613,9 @@ export const IPC = {
   terminalRedimensionar: 'terminal:redimensionar',
   terminalFechar: 'terminal:fechar',
   terminalAbrirClaude: 'terminal:abrir-claude',
+  terminalRetomar: 'terminal:retomar',
+  historicoListar: 'historico:listar',
+  historicoEsquecer: 'historico:esquecer',
   kanbanListar: 'kanban:listar',
   kanbanLer: 'kanban:ler',
   kanbanCriar: 'kanban:criar',
@@ -622,7 +661,8 @@ export const IPC = {
   terminalSaiu: 'terminal:saiu',
   kanbanMudou: 'kanban:mudou',
   projetosMudou: 'projetos:mudou',
-  iaMudou: 'ia:mudou'
+  iaMudou: 'ia:mudou',
+  historicoMudou: 'historico:mudou'
 } as const
 
 /** Limites que o main impõe a tudo que chega do renderer. */
