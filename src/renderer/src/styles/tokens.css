@@ -24,6 +24,7 @@
   --cor-sobre-brasa: #1a1714;
   --cor-sucesso: #7bc47f;
   --cor-atencao: #f0883e;
+  --cor-atencao-tenue: rgb(240 136 62 / 14%);
   --cor-erro: #e5605a;
   --cor-info: #7aa2d4;
 
@@ -121,6 +122,7 @@
   --cor-sobre-brasa: #ffffff;
   --cor-sucesso: #2e7031;
   --cor-atencao: #a8470c;
+  --cor-atencao-tenue: rgb(168 71 12 / 14%);
   --cor-erro: #b42a22;
   --cor-info: #2d5b96;
 

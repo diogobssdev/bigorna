@@ -170,7 +170,7 @@ export function App(): React.JSX.Element {
         {tela === 'contexto' && <Contexto />}
         {tela === 'evolucao' && <Evolucao onVerCard={verCard} />}
         {tela === 'automacoes' && <Automacoes onVerCard={verCard} />}
-        {tela === 'seguranca' && <Seguranca onVerCard={verCard} />}
+        {tela === 'seguranca' && <Seguranca onVerCard={verCard} onNavegar={setTela} />}
         {tela === 'config' && <Configuracoes onIrParaTerminal={() => setTela('workspace')} />}
       </main>
       {/* Os terminais nunca desmontam: sair da tela não pode matar a sessão do Claude. */}
