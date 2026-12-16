@@ -9,7 +9,7 @@ Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban
 - Electron + electron-vite + Vite
 - React 19 + TypeScript (strict)
 - CSS puro com design tokens em `src/renderer/src/styles/tokens.css`
-- Fontes locais via `@fontsource`: Inter (interface) e JetBrains Mono (código e terminal)
+- Fontes locais via `@fontsource`: Inter (interface), Space Grotesk (títulos) e JetBrains Mono (código e terminal)
 - Terminal: `@xterm/xterm` + `@xterm/addon-fit` no renderer, `node-pty` no main (N-API, já vem compilado para Windows; não precisa de electron-rebuild)
 - MCP: `@modelcontextprotocol/sdk` (HTTP sem estado) + `zod` para os esquemas das ferramentas
 - Banco: `node:sqlite` (`DatabaseSync`, embutido no Node do Electron; sem módulo nativo), migrações por `PRAGMA user_version` em `src/main/banco.ts`
@@ -81,12 +81,13 @@ A Bigorna roda agentes que executam comandos na máquina de quem usa. Tudo come�
 
 O visual é prioridade: o app precisa ser bonito e confortável para um dia inteiro de uso.
 
-- Tema: oficina noturna. Grafite quente (`--cor-fundo` #1A1714) e brasa âmbar (`--cor-brasa` #F59E0B) só no que importa: ação principal, foco e IA trabalhando.
+- Tema: oficina noturna (redesign do artefato de design "Bigorna — redesign das telas"). Grafite quase preto (`--cor-fundo` #0D0B09) e brasa âmbar (`--cor-brasa` #FF9A1F) só no que importa: ação principal, foco e IA trabalhando.
 - Use sempre os tokens de `tokens.css` (cor, espaço, raio, sombra, movimento). Nada de cor ou tamanho solto em componente.
 - Grade de 8 px. No máximo três tamanhos de texto por tela. Hierarquia por peso e tamanho, não por cor.
-- Interface em Inter; código, terminal e títulos de tela em JetBrains Mono.
-- Movimento: animar só `transform` e `opacity`. Hover 120 a 180 ms, painéis 200 a 280 ms, curva `--curva-saida`.
-- Nada em loop além do status da IA (a brasa respirando). Respeitar `prefers-reduced-motion`.
+- Interface em Inter; títulos em Space Grotesk (`--fonte-titulo`); código e terminal em JetBrains Mono.
+- Movimento: animar `transform` e `opacity` (e sombra ou fundo só em efeito decorativo). Classes prontas em `styles/movimento.css` (prefixo `mv-`): entrada em cascata, brasa respirando, faíscas, martelo do hero, brilho na borda do card da IA.
+- Loops decorativos só os do redesign (faíscas e martelo no hero, brilho no card com IA trabalhando). Tudo para com `prefers-reduced-motion`.
+- Cor nova vira token nos dois temas; bordas e brilhos translúcidos usam `rgb(var(--borda-rgb) / N%)` e `rgb(var(--brasa-rgb) / N%)`.
 - Foco de teclado sempre visível, com o halo âmbar (`--halo-foco`).
 - Tom do texto: direto e caloroso, tema em pequenas doses ("Forjado" no lugar de "Concluído"). Sem trocadilho em toda tela.
 

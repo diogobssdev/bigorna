@@ -1,0 +1,127 @@
+/*
+ * Movimento do redesign "oficina noturna": entradas em cascata, brasa
+ * respirando, faíscas subindo e o martelo na bigorna do hero. Tudo anima só
+ * transform, opacity e propriedades de pintura (sombra, fundo) e para de vez
+ * com prefers-reduced-motion. Prefixo mv- para não colidir com classes de layout.
+ */
+@keyframes mv-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes mv-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mv-respiro {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--brasa-rgb) / 0%), 0 0 18px rgb(var(--brasa-rgb) / 25%); }
+  50% { box-shadow: 0 0 0 6px rgb(var(--brasa-rgb) / 10%), 0 0 34px rgb(var(--brasa-rgb) / 55%); }
+}
+@keyframes mv-ping { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes mv-faisca {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(var(--dx, 12px), -220px) scale(0.2); opacity: 0; }
+}
+@keyframes mv-brilho { 0%, 100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.08); } }
+@keyframes mv-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes mv-growy { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes mv-draw { from { stroke-dashoffset: var(--len, 1200); } to { stroke-dashoffset: 0; } }
+@keyframes mv-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+@keyframes mv-pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes mv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes mv-martelo { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-28deg); } 80% { transform: rotate(4deg); } }
+@keyframes mv-flash { 0%, 62%, 100% { opacity: 0; transform: scale(0.4); } 72% { opacity: 1; transform: scale(1.2); } }
+
+.mv-rise { animation: mv-rise 0.7s var(--curva-saida) both; }
+.mv-fade { animation: mv-fade 0.9s ease both; }
+.mv-pop { animation: mv-pop 0.6s var(--curva-saida) both; }
+.mv-d1 { animation-delay: 0.06s; }
+.mv-d2 { animation-delay: 0.12s; }
+.mv-d3 { animation-delay: 0.18s; }
+.mv-d4 { animation-delay: 0.24s; }
+.mv-d5 { animation-delay: 0.3s; }
+.mv-d6 { animation-delay: 0.36s; }
+.mv-d7 { animation-delay: 0.42s; }
+.mv-d8 { animation-delay: 0.48s; }
+.mv-d9 { animation-delay: 0.56s; }
+.mv-d10 { animation-delay: 0.66s; }
+
+/* Cascata automática: filhos diretos entram um depois do outro. */
+.mv-cascata > * { animation: mv-rise 0.7s var(--curva-saida) both; }
+.mv-cascata > :nth-child(1) { animation-delay: 0.04s; }
+.mv-cascata > :nth-child(2) { animation-delay: 0.1s; }
+.mv-cascata > :nth-child(3) { animation-delay: 0.16s; }
+.mv-cascata > :nth-child(4) { animation-delay: 0.22s; }
+.mv-cascata > :nth-child(5) { animation-delay: 0.28s; }
+.mv-cascata > :nth-child(6) { animation-delay: 0.34s; }
+.mv-cascata > :nth-child(7) { animation-delay: 0.4s; }
+.mv-cascata > :nth-child(n + 8) { animation-delay: 0.46s; }
+
+.mv-respiro { animation: mv-respiro var(--duracao-respiro) ease-in-out infinite; }
+.mv-ping { position: relative; }
+.mv-ping::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: mv-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.mv-brilho { animation: mv-brilho 6s ease-in-out infinite; }
+.mv-flutua { animation: mv-float 4s ease-in-out infinite; }
+
+.mv-faiscas { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mv-faiscas i {
+  position: absolute;
+  bottom: -6px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffb347;
+  box-shadow: 0 0 8px 2px rgb(var(--brasa-rgb) / 70%);
+  opacity: 0;
+  animation: mv-faisca 5s linear infinite;
+}
+.mv-faiscas i:nth-child(1) { left: 8%; animation-delay: 0s; --dx: 20px; }
+.mv-faiscas i:nth-child(2) { left: 18%; animation-delay: 1.3s; --dx: -14px; animation-duration: 6s; }
+.mv-faiscas i:nth-child(3) { left: 31%; animation-delay: 2.4s; --dx: 30px; }
+.mv-faiscas i:nth-child(4) { left: 44%; animation-delay: 0.7s; --dx: -24px; animation-duration: 4.4s; }
+.mv-faiscas i:nth-child(5) { left: 57%; animation-delay: 3.1s; --dx: 16px; }
+.mv-faiscas i:nth-child(6) { left: 68%; animation-delay: 1.9s; --dx: -8px; animation-duration: 6.6s; }
+.mv-faiscas i:nth-child(7) { left: 79%; animation-delay: 0.3s; --dx: 22px; animation-duration: 5.4s; }
+.mv-faiscas i:nth-child(8) { left: 90%; animation-delay: 2.8s; --dx: -18px; }
+
+.mv-barra { transform-origin: left center; animation: mv-grow 1.3s var(--curva-saida) both; }
+.mv-coluna { transform-origin: bottom center; animation: mv-growy 1.1s var(--curva-saida) both; }
+.mv-traco { stroke-dasharray: var(--len, 1200); animation: mv-draw 2.2s cubic-bezier(0.65, 0, 0.35, 1) both; }
+.mv-brilha-borda {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, rgb(var(--brasa-rgb) / 0%) 30%, rgb(var(--brasa-rgb) / 22%) 50%, rgb(var(--brasa-rgb) / 0%) 70%);
+  background-size: 200% 100%;
+  animation: mv-shimmer 2.6s linear infinite;
+}
+.mv-martelo { transform-box: fill-box; transform-origin: 50% 100%; animation: mv-martelo 2.6s ease-in-out infinite; }
+.mv-estalo { transform-box: fill-box; transform-origin: center; animation: mv-flash 2.6s ease-in-out infinite; }
+
+/* Hovers do redesign */
+.mv-lift {
+  transition:
+    transform 0.25s var(--curva-saida),
+    box-shadow 0.25s var(--curva-saida),
+    border-color 0.25s var(--curva-saida);
+}
+.mv-lift:hover {
+  transform: translateY(-3px);
+  border-color: var(--cor-brasa-borda);
+  box-shadow: var(--sombra-levanta);
+}
+.mv-linha { transition: background-color 0.2s; }
+.mv-linha:hover { background: var(--cor-brasa-tenue); }
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='mv-'],
+  [class*='mv-']::before,
+  [class*='mv-']::after,
+  .mv-faiscas i {
+    animation: none !important;
+    transition: none !important;
+  }
+  .mv-faiscas { display: none; }
+  .mv-lift:hover { transform: none; }
+}

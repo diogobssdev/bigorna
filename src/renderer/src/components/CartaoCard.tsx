@@ -1,5 +1,6 @@
 import type { Card, EstadoIa, Projeto } from '../../../shared/api'
 import { ROTULO_IA } from '../dados'
+import { Icon } from './Icon'
 
 interface CartaoCardProps {
   card: Card
@@ -32,6 +33,7 @@ export function CartaoCard({
       data-selecionado={selecionado || undefined}
       data-arrastando={arrastando || undefined}
       data-feito={card.coluna === 'Feito' || undefined}
+      data-ia={estadoIa ?? undefined}
       draggable
       tabIndex={0}
       role="button"
@@ -41,20 +43,15 @@ export function CartaoCard({
       onDragStart={onArrastar}
       onDragEnd={onSoltarArraste}
     >
+      {estadoIa === 'trabalhando' && <span className="mv-brilha-borda" aria-hidden="true" />}
       <header className="kcard-topo">
         <span className="kcard-id">{card.id}</span>
-        {estadoIa && (
-          <span className="kcard-ia" data-estado={estadoIa} title={ROTULO_IA[estadoIa]}>
-            <span className="brasa-ponto" data-estado={estadoIa === 'terminou' ? 'apagada' : estadoIa} />
-            IA
-          </span>
-        )}
         <span className="kcard-tamanho" title="Tamanho">
           {card.tamanho}
         </span>
       </header>
       <h3 className="kcard-titulo">{card.titulo}</h3>
-      {(card.stack.length > 0 || projeto) && (
+      {(card.stack.length > 0 || projeto || estadoIa || card.coluna === 'Feito') && (
         <footer className="kcard-rodape">
           {projeto && <span className="kcard-projeto">{projeto.nome}</span>}
           {card.stack.slice(0, 3).map((item) => (
@@ -63,6 +60,19 @@ export function CartaoCard({
             </span>
           ))}
           {card.stack.length > 3 && <span className="chip">+{card.stack.length - 3}</span>}
+          {estadoIa ? (
+            <span className="kcard-ia" data-estado={estadoIa} title={ROTULO_IA[estadoIa]}>
+              <span className="brasa-ponto" data-estado={estadoIa === 'terminou' ? 'apagada' : estadoIa} />
+              {estadoIa === 'trabalhando' ? 'IA trabalhando' : ROTULO_IA[estadoIa]}
+            </span>
+          ) : (
+            card.coluna === 'Feito' && (
+              <span className="kcard-ia" data-estado="forjado">
+                <Icon nome="check" tamanho={12} />
+                Forjado
+              </span>
+            )
+          )}
         </footer>
       )}
     </article>
