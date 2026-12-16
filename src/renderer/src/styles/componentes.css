@@ -3799,3 +3799,309 @@ h4 .contador {
 .permissoes-projeto[data-atencao] .seguranca-projeto-cabecalho svg {
   color: var(--cor-atencao);
 }
+
+/* ───────────── Evolução: radar, XP no tempo e trilha ───────────── */
+
+.evolucao-graficos {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--espaco-4);
+  margin-bottom: var(--espaco-8);
+}
+
+.evolucao-trilha {
+  grid-column: 1 / -1;
+}
+
+.radar-anel {
+  fill: none;
+  stroke: var(--cor-borda-suave);
+}
+
+.radar-raio {
+  stroke: var(--cor-borda-suave);
+}
+
+.radar-meta {
+  fill: none;
+  stroke: var(--cor-texto-apagado);
+  stroke-dasharray: 5 5;
+  stroke-width: 1.5;
+}
+
+.radar-antes {
+  fill: none;
+  stroke: var(--cor-info);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+
+.radar-agora {
+  fill: var(--cor-brasa-brilho);
+  stroke: var(--cor-brasa);
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 8px var(--cor-brasa-brilho));
+}
+
+.radar-ponto {
+  fill: var(--cor-brasa);
+  stroke: var(--cor-superficie);
+  stroke-width: 2;
+}
+
+.radar-ponto[data-sem-dados] {
+  fill: var(--cor-superficie);
+  stroke: var(--cor-texto-apagado);
+  stroke-dasharray: 2 2;
+}
+
+.radar-nome {
+  fill: var(--cor-texto);
+  font-family: var(--fonte-ui);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.radar-valor {
+  fill: var(--cor-brasa);
+  font-family: var(--fonte-mono);
+  font-size: 12px;
+}
+
+.radar-valor[data-sem-dados] {
+  fill: var(--cor-texto-apagado);
+  font-family: var(--fonte-ui);
+  font-style: italic;
+}
+
+.xp-nivel {
+  stroke: var(--cor-borda);
+  stroke-dasharray: 3 5;
+}
+
+.xp-nivel[data-alcancado] {
+  stroke: var(--cor-brasa-brilho);
+}
+
+.xp-nivel-nome[data-alcancado] {
+  fill: var(--cor-texto-secundario);
+}
+
+.xp-card {
+  fill: var(--cor-brasa);
+}
+
+.xp-subida rect {
+  fill: var(--cor-brasa-clara);
+  stroke: var(--cor-superficie);
+  stroke-width: 2;
+}
+
+.xp-total {
+  fill: var(--cor-brasa);
+  font-family: var(--fonte-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Trilha de níveis */
+.trilha-pista {
+  position: relative;
+  height: 112px;
+  margin: var(--espaco-6) var(--espaco-10) var(--espaco-4);
+}
+
+.trilha-trilho {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  left: 0;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-elevada);
+}
+
+.trilha-trilho span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cor-brasa-brilho), var(--cor-brasa));
+  transform-origin: left;
+  transition: transform var(--duracao-painel) var(--curva-saida);
+}
+
+.trilha-niveis {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trilha-niveis li {
+  position: absolute;
+  top: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 140px;
+  transform: translateX(-50%);
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-pequeno);
+  text-align: center;
+}
+
+.trilha-nivel-ponto {
+  width: 18px;
+  height: 18px;
+  margin-bottom: var(--espaco-2);
+  border: 2px solid var(--cor-borda);
+  border-radius: 50%;
+  background: var(--cor-superficie);
+}
+
+.trilha-niveis li[data-alcancado] {
+  color: var(--cor-texto-secundario);
+}
+
+.trilha-niveis li[data-alcancado] .trilha-nivel-ponto {
+  border-color: var(--cor-brasa);
+  background: var(--cor-brasa);
+}
+
+.trilha-niveis li[data-atual] {
+  color: var(--cor-texto);
+}
+
+.trilha-niveis li[data-atual] .trilha-nivel-ponto {
+  box-shadow: 0 0 0 4px var(--cor-brasa-brilho), 0 0 16px var(--cor-brasa-brilho);
+}
+
+.trilha-niveis small {
+  color: var(--cor-texto-apagado);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-mini);
+}
+
+.trilha-marco {
+  position: absolute;
+  top: 37px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--cor-superficie);
+  border-radius: 3px;
+  background: var(--cor-brasa-clara);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.trilha-voce {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.trilha-voce span {
+  padding: 2px var(--espaco-2);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-brasa);
+  color: var(--cor-sobre-brasa);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-mini);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.trilha-voce::after {
+  width: 2px;
+  height: 10px;
+  background: var(--cor-brasa);
+  content: '';
+}
+
+.trilha-marcos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-6);
+}
+
+.trilha-marcos h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin: 0 0 var(--espaco-3);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-mini);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.trilha-marcos ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marco {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+  font-size: var(--texto-pequeno);
+}
+
+.marco > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.marco > div > span {
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.marco .medidor {
+  flex: none;
+  height: 4px;
+  margin-top: var(--espaco-1);
+}
+
+.marco-selo {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--cor-superficie-elevada);
+  color: var(--cor-texto-apagado);
+}
+
+.marco[data-atingido] .marco-selo {
+  background: var(--cor-brasa-tenue);
+  color: var(--cor-brasa);
+}
+
+.marco time,
+.marco-conta {
+  color: var(--cor-texto-apagado);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-mini);
+}
+
+.trilha-ver-todos {
+  margin-top: var(--espaco-2);
+}

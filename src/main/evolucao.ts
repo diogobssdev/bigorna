@@ -1,8 +1,11 @@
 import type {
   CriterioMatriz,
   EixoDaMatriz,
+  EixoRadar,
   EstadoCriterio,
   Evidencia,
+  Marco,
+  PontoXp,
   ResumoEvolucao,
   Tamanho
 } from '../shared/api'
@@ -206,9 +209,111 @@ function matriz(cards: Forjado[], semanas: number[]): EixoDaMatriz[] {
   ]
 }
 
+/** Quanto do eixo já cobre as metas: média de valor/meta (até 1) nos critérios com amostra. */
+function notaDoEixo(eixo: EixoDaMatriz): number | null {
+  const comDados = eixo.criterios.filter((c) => c.estado !== 'sem-dados')
+  if (comDados.length === 0) return null
+  return comDados.reduce((soma, c) => soma + Math.min(c.valor / c.meta, 1), 0) / comDados.length
+}
+
+const DIA_MS = 24 * 60 * 60 * 1000
+
+function radar(cards: Forjado[], agora: number): EixoRadar[] {
+  const atual = matriz(cards, semanasAtivas(cards, agora))
+  const corte = agora - 30 * DIA_MS
+  const antigos = cards.filter((c) => new Date(c.concluidoEm).getTime() <= corte)
+  const anterior = matriz(antigos, semanasAtivas(antigos, corte))
+  return atual.map((eixo, i) => ({ id: eixo.id, nome: eixo.nome, agora: notaDoEixo(eixo), antes: notaDoEixo(anterior[i]) }))
+}
+
+/** Maior sequência de semanas seguidas com card forjado, e quando ela chegou a n. */
+function sequenciaDeSemanas(ordem: Forjado[], n: number): { maior: number; chegouEm: Forjado | null } {
+  let maior = 0
+  let atual = 0
+  let ultimaSemana: number | null = null
+  let chegouEm: Forjado | null = null
+  for (const c of ordem) {
+    const semana = Math.floor(new Date(c.concluidoEm).getTime() / (7 * DIA_MS))
+    if (semana === ultimaSemana) continue
+    atual = ultimaSemana !== null && semana === ultimaSemana + 1 ? atual + 1 : 1
+    ultimaSemana = semana
+    maior = Math.max(maior, atual)
+    if (!chegouEm && atual >= n) chegouEm = c
+  }
+  return { maior, chegouEm }
+}
+
+/** Marcos da trilha: cada um aponta o card que fechou a conta. */
+function marcos(ordem: Forjado[], linha: PontoXp[]): Marco[] {
+  const xpEm = (c: Forjado | null): number | null => (c ? (linha.find((p) => p.cardId === c.cardId)?.xp ?? null) : null)
+  const enesimo = (
+    id: string,
+    titulo: string,
+    descricao: string,
+    meta: number,
+    conta: (c: Forjado) => boolean
+  ): Marco => {
+    const que = ordem.filter(conta)
+    const fechou = que[meta - 1] ?? null
+    return { id, titulo, descricao, valor: Math.min(que.length, meta), meta, atingidoEm: fechou?.concluidoEm ?? null, xpNoMarco: xpEm(fechou) }
+  }
+
+  const stacks = new Set<string>()
+  let terceiraStack: Forjado | null = null
+  for (const c of ordem) {
+    for (const s of c.stack) stacks.add(s)
+    if (!terceiraStack && stacks.size >= 3) terceiraStack = c
+  }
+  const ritmo = sequenciaDeSemanas(ordem, 4)
+  const ritmoLongo = sequenciaDeSemanas(ordem, 8)
+
+  return [
+    enesimo('primeiro', 'Primeira peça', 'Forjou o primeiro card', 1, () => true),
+    enesimo('revisao', 'Olho de fora', 'Primeiro card que passou por revisão', 1, (c) => c.passouRevisao),
+    enesimo('grande', 'Peça grande', 'Primeiro card G forjado', 1, (c) => c.tamanho === 'G'),
+    enesimo('criterios', 'Pronto bem definido', '10 cards com critérios de aceite', 10, (c) => c.comCriterios),
+    {
+      id: 'stacks',
+      titulo: 'Várias bigornas',
+      descricao: 'Cards em 3 stacks diferentes',
+      valor: Math.min(stacks.size, 3),
+      meta: 3,
+      atingidoEm: terceiraStack?.concluidoEm ?? null,
+      xpNoMarco: xpEm(terceiraStack)
+    },
+    enesimo('checagem', 'Confere antes', '10 cards com teste, lint ou typecheck', 10, (c) => c.comChecagem),
+    {
+      id: 'ritmo',
+      titulo: 'Forja acesa',
+      descricao: '4 semanas seguidas com card forjado',
+      valor: Math.min(ritmo.maior, 4),
+      meta: 4,
+      atingidoEm: ritmo.chegouEm?.concluidoEm ?? null,
+      xpNoMarco: xpEm(ritmo.chegouEm)
+    },
+    enesimo('passagem', 'Bastão passado', '5 cards com passagem de contexto', 5, (c) => c.comPassagem),
+    enesimo('vinte-cinco', 'Oficina cheia', '25 cards forjados', 25, () => true),
+    enesimo('grandes', 'Peças de mestre', '10 cards G forjados', 10, (c) => c.tamanho === 'G'),
+    {
+      id: 'ritmo-longo',
+      titulo: 'Fogo que não apaga',
+      descricao: '8 semanas seguidas com card forjado',
+      valor: Math.min(ritmoLongo.maior, 8),
+      meta: 8,
+      atingidoEm: ritmoLongo.chegouEm?.concluidoEm ?? null,
+      xpNoMarco: xpEm(ritmoLongo.chegouEm)
+    },
+    enesimo('cinquenta', 'Meio cento', '50 cards forjados', 50, () => true)
+  ]
+}
+
 export function resumoEvolucao(): ResumoEvolucao {
   const cards = forjados()
-  const semanas = semanasAtivas(cards, Date.now())
+  const agora = Date.now()
+  const semanas = semanasAtivas(cards, agora)
+  const ordem = [...cards].sort((a, b) => a.concluidoEm.localeCompare(b.concluidoEm))
+  let acumulado = 0
+  const linhaXp: PontoXp[] = ordem.map((c) => ({ data: c.concluidoEm, xp: (acumulado += c.xp), cardId: c.cardId }))
 
   const porStack = new Map<string, { xp: number; cards: number }>()
   for (const c of cards) {
@@ -232,6 +337,9 @@ export function resumoEvolucao(): ResumoEvolucao {
   }))
 
   return {
+    linhaXp,
+    radar: radar(cards, agora),
+    marcos: marcos(ordem, linhaXp),
     matriz: matriz(cards, semanas),
     xpTotal: cards.reduce((soma, c) => soma + c.xp, 0),
     porStack: [...porStack.entries()].map(([stack, v]) => ({ stack, ...v })).sort((a, b) => b.xp - a.xp),

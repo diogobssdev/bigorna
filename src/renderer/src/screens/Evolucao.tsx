@@ -4,22 +4,11 @@ import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import { mensagemDeErro, quando } from '../dados'
 import { Ilustracao } from '../components/Ilustracao'
-
-/** Níveis da oficina: um jeito de ver o caminho, não um título de cargo. */
-const NIVEIS = [
-  { nome: 'Aprendiz', desde: 0 },
-  { nome: 'Ferreiro', desde: 100 },
-  { nome: 'Artesão', desde: 400 },
-  { nome: 'Mestre ferreiro', desde: 1000 }
-]
-
-function nivelDe(xp: number): { nome: string; proximo: { nome: string; desde: number } | null; progresso: number } {
-  const indice = NIVEIS.findLastIndex((n) => xp >= n.desde)
-  const atual = NIVEIS[Math.max(indice, 0)]
-  const proximo = NIVEIS[indice + 1] ?? null
-  const progresso = proximo ? (xp - atual.desde) / (proximo.desde - atual.desde) : 1
-  return { nome: atual.nome, proximo, progresso }
-}
+import { nivelDe } from '../evolucao'
+import { GraficoRadar } from '../components/GraficoRadar'
+import { GraficoXp } from '../components/GraficoXp'
+import { LegendaGrafico } from '../components/LegendaGrafico'
+import { TrilhaNiveis } from '../components/TrilhaNiveis'
 
 interface HabitoProps {
   nome: string
@@ -204,6 +193,45 @@ export function Evolucao({ onVerCard }: EvolucaoProps): React.JSX.Element {
             <Habito nome="Trabalho com IA" descricao="cards com sessão do Claude Code" valor={conta('comIa')} total={total} />
             <Habito nome="Acompanhamento" descricao="cards com progresso registrado" valor={conta('comProgresso')} total={total} />
           </ul>
+        </article>
+      </div>
+
+      <h3 className="secao-titulo">Sua evolução</h3>
+      <div className="evolucao-graficos">
+        <article className="painel">
+          <header className="painel-cabecalho">
+            <h3>Competências</h3>
+            <span className="dica">quanto das metas de pleno você cobre</span>
+          </header>
+          <GraficoRadar eixos={resumo.radar} />
+          <LegendaGrafico
+            series={[
+              { chave: 'agora', rotulo: 'Você hoje', tom: 'brasa' },
+              { chave: 'antes', rotulo: 'Há 30 dias', tom: 'info' },
+              { chave: 'meta', rotulo: 'Meta de pleno', tom: 'apagado', tracejado: true }
+            ]}
+          />
+        </article>
+        <article className="painel">
+          <header className="painel-cabecalho">
+            <h3>XP no tempo</h3>
+            <span className="dica">cada degrau é um card forjado</span>
+          </header>
+          {resumo.linhaXp.length === 0 ? (
+            <div className="vazio-ilustrado">
+              <Ilustracao nome="escada" />
+              <p className="painel-vazio">A linha começa no primeiro card forjado.</p>
+            </div>
+          ) : (
+            <GraficoXp linha={resumo.linhaXp} />
+          )}
+        </article>
+        <article className="painel evolucao-trilha">
+          <header className="painel-cabecalho">
+            <h3>Trilha da oficina</h3>
+            <span className="dica">marcos que você conquistou e os próximos</span>
+          </header>
+          <TrilhaNiveis xp={resumo.xpTotal} marcos={resumo.marcos} />
         </article>
       </div>
 

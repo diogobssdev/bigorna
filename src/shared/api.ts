@@ -456,7 +456,40 @@ export interface EixoDaMatriz {
   criterios: CriterioMatriz[]
 }
 
+/** XP acumulado logo depois de cada card forjado, do mais antigo ao mais novo. */
+export interface PontoXp {
+  data: string
+  xp: number
+  cardId: string
+}
+
+/** Um eixo do radar: quanto das metas de pleno você já cobre (0 a 1). */
+export interface EixoRadar {
+  id: EixoMatriz
+  nome: string
+  /** null quando nenhum critério do eixo tem amostra suficiente: sem dado não é zero. */
+  agora: number | null
+  /** O mesmo, contando só o que estava forjado há 30 dias. */
+  antes: number | null
+}
+
+/** Conquista observável na trilha, com a data em que aconteceu. */
+export interface Marco {
+  id: string
+  titulo: string
+  descricao: string
+  valor: number
+  meta: number
+  /** Quando foi atingido (o card que fechou a conta), ou null. */
+  atingidoEm: string | null
+  /** XP acumulado naquele momento, para pôr o marco na trilha. */
+  xpNoMarco: number | null
+}
+
 export interface ResumoEvolucao {
+  linhaXp: PontoXp[]
+  radar: EixoRadar[]
+  marcos: Marco[]
   matriz: EixoDaMatriz[]
   xpTotal: number
   porStack: { stack: string; xp: number; cards: number }[]
