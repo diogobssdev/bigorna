@@ -5,6 +5,7 @@ import type {
   CardDetalhe,
   ConversaAntiga,
   Disparo,
+  EstadoAtualizacao,
   LimiteIa,
   MetricasSprint,
   NovoSprint,
@@ -189,6 +190,41 @@ export function useSessoesIa(): SessaoIa[] {
     }
   }, [])
   return sessoes
+}
+
+export function useAtualizacao(): EstadoAtualizacao {
+  const [estado, setEstado] = useState<EstadoAtualizacao>({ fase: 'parada' })
+  useEffect(() => {
+    let vivo = true
+    window.bigorna.atualizacao
+      .ler()
+      .then((lido) => vivo && setEstado(lido))
+      .catch(() => undefined)
+    const parar = window.bigorna.atualizacao.aoMudar((novo) => vivo && setEstado(novo))
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return estado
+}
+
+/** Primeira procura um pouco depois de abrir, para não disputar com o início do app. */
+const ESPERA_PRIMEIRA_PROCURA_MS = 15 * 1000
+const INTERVALO_PROCURA_MS = 4 * 60 * 60 * 1000
+
+/** Procura versão nova ao abrir e a cada 4 horas, se a preferência estiver ligada. */
+export function useProcurarAtualizacao(ligada: boolean): void {
+  useEffect(() => {
+    if (!ligada) return
+    const procurar = (): void => void window.bigorna.atualizacao.procurar().catch(() => undefined)
+    const primeira = window.setTimeout(procurar, ESPERA_PRIMEIRA_PROCURA_MS)
+    const depois = window.setInterval(procurar, INTERVALO_PROCURA_MS)
+    return () => {
+      window.clearTimeout(primeira)
+      window.clearInterval(depois)
+    }
+  }, [ligada])
 }
 
 /** O status mais urgente entre as sessões de um card: esperando você vence trabalhando. */

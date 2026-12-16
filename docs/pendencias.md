@@ -57,7 +57,8 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 
 - [x] **Instalador do Windows** (`npm run dist`, CARD-21): NSIS x64 por usuário, `node-pty` em `app.asar.unpacked` (o binário de `prebuilds/win32-x64`, sem recompilar), sem os binários de macOS, ARM e `.pdb`. Testado: instalação silenciosa, terminal no app instalado com o `conpty.node` do pacote e desinstalação limpa.
 - [ ] **Certificado de assinatura de código.** Sem ele o SmartScreen avisa. Comprar (ou usar o Azure Trusted Signing) é decisão sua; a configuração já lê `CSC_LINK` e `CSC_KEY_PASSWORD`.
-- [ ] **Atualização automática.** Precisa de um lugar para publicar as versões (ex.: Releases do GitHub) e do `electron-updater`, que é dependência nova. Como checar atualização fala com a internet, deve ser opção ligada por você, não padrão.
+- [x] **Atualização automática** (`electron-updater`, GitHub Releases): procura ao abrir e a cada 4 h (ligada por padrão, por escolha sua; desliga em Configurações), baixa em segundo plano e avisa quando está pronta. Testado com um feed local: a 0.1.0 achou a 0.2.0, baixou, conferiu o sha512 e mostrou o aviso. O clique em Atualizar (instalação silenciosa e reabrir) não foi testado aqui para não sobrescrever o app instalado.
+- [ ] **Primeiro release no GitHub.** `npm run release` com `GH_TOKEN` e publicar o rascunho.
 - [x] **Ícone próprio.** `build/icon.ico` (16 a 256 px) no app e no instalador, `resources/icon.png` na janela do `npm run dev` e a lateral do instalador em `build/instalador-lateral.bmp`.
 
 ## Oficina v2 (15/12/2026), branch feat/oficina-v2
@@ -97,7 +98,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Fase 4, estúdio visual**: a prévia isolada existe; faltam as notas para a IA sobre a tela.
 - [ ] **Fase 5, integrações Azure DevOps e Jira.** Os tokens precisam ir para o `safeStorage`; antes disso, decidir se os dados da empresa no SQLite também serão criptografados (hoje o banco local não é criptografado, o que é aceitável só enquanto os cards são do próprio usuário).
 - [ ] **Fase 6, evolução**: a primeira versão (XP por tamanho e stack, hábitos e evidências) está pronta. Faltam metas por nível, exportar evidências para avaliação de desempenho e sugestão de estudo a partir das revisões.
-- [x] **Fase 7, instalador** (pacote 7): `npm run dist` gera o NSIS com o `node-pty` fora do `asar`. Faltam assinatura (certificado) e atualização automática.
+- [x] **Fase 7, instalador** (pacote 7): `npm run dist` gera o NSIS com o `node-pty` fora do `asar`. Atualização automática pronta; falta assinatura (certificado).
 
 ## Notas do teste
 

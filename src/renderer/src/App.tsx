@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AvisoAtualizacao } from './components/AvisoAtualizacao'
 import { AvisosAutomacao } from './components/AvisosAutomacao'
 import { ModoFoco, iniciarFoco, type EstadoFoco } from './components/ModoFoco'
 import { Paleta } from './components/Paleta'
@@ -14,7 +15,8 @@ import { Seguranca } from './screens/Seguranca'
 import { Sprint } from './screens/Sprint'
 import { Workspace, type Aba } from './screens/Workspace'
 import type { ConversaAntiga } from '../../shared/api'
-import { lerPreferencias } from './preferencias'
+import { useAtualizacao, useProcurarAtualizacao } from './dados'
+import { lerPreferencias, usePreferencias } from './preferencias'
 
 const ATALHOS: Record<string, Tela> = Object.fromEntries(ITENS.map((item) => [item.atalho, item.id]))
 /** O main recusa mais que isso por janela; aqui o limite fica visível antes. */
@@ -33,6 +35,11 @@ export function App(): React.JSX.Element {
   const [paletaAberta, setPaletaAberta] = useState(false)
   const [foco, setFoco] = useState<EstadoFoco | null>(null)
   const proximaChave = useRef(2)
+  const { procurarAtualizacao } = usePreferencias()
+  const atualizacao = useAtualizacao()
+  // "Depois" vale até o app fechar: aí a versão já entra sozinha.
+  const [atualizacaoAdiada, setAtualizacaoAdiada] = useState<string | null>(null)
+  useProcurarAtualizacao(procurarAtualizacao)
 
   const setAbaAtiva = useCallback((chave: number) => setTerminais((t) => ({ ...t, ativa: chave })), [])
 
@@ -190,7 +197,14 @@ export function App(): React.JSX.Element {
           onVerCard={verCard}
         />
       </main>
-      <AvisosAutomacao onAbrirSprint={() => setTela('sprint')} />
+      <AvisosAutomacao
+        onAbrirSprint={() => setTela('sprint')}
+        topo={
+          atualizacao.fase === 'pronta' && atualizacao.versao && atualizacao.versao !== atualizacaoAdiada ? (
+            <AvisoAtualizacao versao={atualizacao.versao} onDepois={() => setAtualizacaoAdiada(atualizacao.versao ?? null)} />
+          ) : null
+        }
+      />
       {foco && <ModoFoco estado={foco} onMudar={setFoco} onSair={() => setFoco(null)} />}
       {paletaAberta && (
         <Paleta

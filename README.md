@@ -40,8 +40,21 @@ npx install-electron
 | `npm run build` | gera o build de produção em `out/` |
 | `npm run preview` | abre o build de produção |
 | `npm run dist` | gera o instalador do Windows em `release/` (NSIS, x64) |
+| `npm run release` | gera o instalador e sobe como rascunho no GitHub Releases (precisa de `GH_TOKEN`) |
 
 O instalador é por usuário (não pede administrador), deixa escolher a pasta e cria atalhos na área de trabalho e no menu Iniciar. Ele ainda sai **sem assinatura**: o SmartScreen avisa na primeira execução. Com `CSC_LINK` e `CSC_KEY_PASSWORD` no ambiente, o `electron-builder` assina sozinho. Desinstalar mantém o banco e as preferências.
+
+### Atualização automática
+
+O app instalado procura versão nova no GitHub Releases ao abrir e a cada 4 horas (dá para desligar em Configurações; a procura só manda a versão em uso). Achando uma, baixa em segundo plano, confere o sha512 do `latest.yml` e mostra um aviso: **Atualizar** reinicia já na versão nova; **Depois** deixa ela entrar quando o app fechar.
+
+Para publicar uma versão:
+
+1. Suba o `version` do `package.json` (por exemplo, `0.2.0`) e faça o commit.
+2. Rode `npm run release` com um `GH_TOKEN` que possa escrever no repositório. Ele cria um **rascunho** de release com o instalador, o `.blockmap` e o `latest.yml`.
+3. Publique o rascunho no GitHub. Só a partir daí quem usa recebe o aviso.
+
+Sem assinatura, o updater não confere quem assinou o pacote (`verifyUpdateCodeSignature: false`). Com certificado, volte para `true`. Quem tem a 0.1.0 precisa instalar uma vez à mão a primeira versão com atualização automática.
 
 O app instalado e o `npm run dev` usam a mesma pasta de dados (`%APPDATA%\bigorna`), então enxergam o mesmo Kanban e não abrem ao mesmo tempo.
 

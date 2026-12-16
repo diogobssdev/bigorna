@@ -746,6 +746,27 @@ export interface Aparencia {
   mica: boolean
 }
 
+/** Onde está a atualização do app. `indisponivel` no npm run dev. */
+export type FaseAtualizacao = 'indisponivel' | 'parada' | 'procurando' | 'em-dia' | 'baixando' | 'pronta' | 'erro'
+
+export interface EstadoAtualizacao {
+  fase: FaseAtualizacao
+  /** Versão nova, quando há uma. */
+  versao?: string
+  /** 0 a 100, durante o download. */
+  progresso?: number
+  erro?: string
+}
+
+export interface AtualizacaoApi {
+  ler: () => Promise<EstadoAtualizacao>
+  /** Procura no GitHub Releases; se houver versão nova, ela baixa sozinha. */
+  procurar: () => Promise<void>
+  /** Fecha o app, instala a versão baixada e abre de novo. */
+  instalar: () => Promise<void>
+  aoMudar: (ouvinte: (estado: EstadoAtualizacao) => void) => Desinscrever
+}
+
 export interface BigornaApi {
   getAppInfo: () => Promise<AppInfo>
   /** Barra de título no tema e Mica ligada ou não. Devolve se a Mica pegou (Windows 11). */
@@ -763,6 +784,7 @@ export interface BigornaApi {
   previa: PreviaApi
   historico: HistoricoApi
   metricas: MetricasApi
+  atualizacao: AtualizacaoApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -821,13 +843,17 @@ export const IPC = {
   previaEstado: 'previa:estado',
   contextoLer: 'contexto:ler',
   contextoSalvar: 'contexto:salvar',
+  atualizacaoLer: 'atualizacao:ler',
+  atualizacaoProcurar: 'atualizacao:procurar',
+  atualizacaoInstalar: 'atualizacao:instalar',
   // main → renderer
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',
   kanbanMudou: 'kanban:mudou',
   projetosMudou: 'projetos:mudou',
   iaMudou: 'ia:mudou',
-  historicoMudou: 'historico:mudou'
+  historicoMudou: 'historico:mudou',
+  atualizacaoMudou: 'atualizacao:mudou'
 } as const
 
 /** Limites que o main impõe a tudo que chega do renderer. */

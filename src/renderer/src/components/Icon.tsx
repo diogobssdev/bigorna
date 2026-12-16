@@ -24,6 +24,7 @@ export type NomeIcone =
   | 'seta'
   | 'robo'
   | 'relogio'
+  | 'baixar'
 
 const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
   diario: (
@@ -104,6 +105,7 @@ const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
     </>
   ),
   mensagem: <path d="M4 4.5h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z" />,
+  baixar: <path d="M10 3v9.5M6 8.5l4 4 4-4M4 16.5h12" />,
   seta: <path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" />,
   robo: (
     <>

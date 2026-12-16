@@ -16,13 +16,15 @@ function lerVisto(): number {
 
 interface AvisosAutomacaoProps {
   onAbrirSprint: () => void
+  /** Aviso de outra origem (a atualização do app) no alto da mesma pilha. */
+  topo?: React.JSX.Element | null
 }
 
 /**
  * Pedidos de confirmação dos bots e recados das tarefas, em qualquer tela.
  * Nada roda sem o seu sim enquanto o bot pedir confirmação.
  */
-export function AvisosAutomacao({ onAbrirSprint }: AvisosAutomacaoProps): React.JSX.Element | null {
+export function AvisosAutomacao({ onAbrirSprint, topo = null }: AvisosAutomacaoProps): React.JSX.Element | null {
   const { disparos, automacoes } = useAutomacoes()
   const projetos = useProjetos()
   const [erro, setErro] = useState<string | null>(null)
@@ -39,7 +41,7 @@ export function AvisosAutomacao({ onAbrirSprint }: AvisosAutomacaoProps): React.
       automacoes.find((a) => a.id === d.automacaoId)?.acao === 'tarefas' &&
       Date.now() - new Date(d.criadoEm).getTime() < VALIDADE_RECADO_MS
   )
-  if (!pendente && !recado) return null
+  if (!pendente && !recado && !topo) return null
 
   const responder = (acao: Promise<void>): void => {
     setErro(null)
@@ -71,7 +73,8 @@ export function AvisosAutomacao({ onAbrirSprint }: AvisosAutomacaoProps): React.
 
   // Portal: a animação de entrada da tela prende position: fixed dentro dela.
   return createPortal(
-    <div className="avisos-automacao" data-sobrepoe role="region" aria-label="Bots">
+    <div className="avisos-automacao" data-sobrepoe role="region" aria-label="Avisos">
+      {topo}
       {erro && <p className="aviso">{erro}</p>}
       {recado && (
         <div key={`r${recado.id}`} className="aviso-automacao aviso-recado" role="status" aria-label={recado.nomeAutomacao}>

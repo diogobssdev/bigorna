@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, ipcMain, nativeTheme, session, shell } from 'electron'
 import { IPC, type AppInfo, type ServidorLocalInfo } from '../shared/api'
+import { registrarAtualizacao } from './atualizacao'
 import { abrirBanco, fecharBanco } from './banco'
 import { registrarIpcKanban } from './ipc'
 import { semearBoasVindas } from './kanban'
@@ -96,6 +97,7 @@ function registerIpc(): void {
   registrarTerminal()
   registrarPrevia()
   registrarIpcKanban()
+  registrarAtualizacao()
 }
 
 if (!app.requestSingleInstanceLock()) {
