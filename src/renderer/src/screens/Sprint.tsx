@@ -141,7 +141,16 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
             ? 'Carregando o quadro…'
             : `${total} ${total === 1 ? 'card' : 'cards'}, ${forjados} ${forjados === 1 ? 'forjado' : 'forjados'}. O Claude Code lê e move estes cards pelo MCP.`
         }
-      />
+      >
+        <div className="sprint-vistas" role="tablist" aria-label="Vista do sprint">
+          <button type="button" role="tab" aria-selected={vista === 'quadro'} onClick={() => trocarVista('quadro')}>
+            Quadro
+          </button>
+          <button type="button" role="tab" aria-selected={vista === 'metricas'} onClick={() => trocarVista('metricas')}>
+            Métricas
+          </button>
+        </div>
+      </TopBar>
 
       {erro && (
         <p className="aviso" role="alert">
@@ -151,15 +160,6 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
           </button>
         </p>
       )}
-
-      <div className="sprint-vistas" role="tablist" aria-label="Vista do sprint">
-        <button type="button" role="tab" aria-selected={vista === 'quadro'} onClick={() => trocarVista('quadro')}>
-          <Icon nome="sprint" tamanho={14} /> Quadro
-        </button>
-        <button type="button" role="tab" aria-selected={vista === 'metricas'} onClick={() => trocarVista('metricas')}>
-          <Icon nome="evolucao" tamanho={14} /> Métricas
-        </button>
-      </div>
 
       {vista === 'metricas' ? (
         metricas ? (
@@ -178,14 +178,15 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
         <>
           {metricas && <ResumoSprint metricas={metricas} onAbrir={() => trocarVista('metricas')} />}
           <div className="kanban">
-            {COLUNAS.map((coluna) => {
+            {COLUNAS.map((coluna, indiceColuna) => {
               const lista = porColuna.get(coluna) ?? []
               const alvoAqui = alvo?.coluna === coluna ? alvo.indice : null
               const visiveis = lista.filter((c) => c.id !== arrastado)
               return (
                 <div
                   key={coluna}
-                  className="coluna"
+                  className={`coluna mv-rise mv-d${indiceColuna + 2}`}
+                  data-coluna={coluna}
                   data-alvo={alvoAqui !== null || undefined}
                   onDragOver={(evento) => {
                     if (!evento.dataTransfer.types.includes(TIPO_ARRASTE)) return
@@ -201,8 +202,9 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
                   onDrop={(evento) => aoSoltar(coluna, evento)}
                 >
                   <header className="coluna-cabecalho">
+                    <span className="coluna-ponto" aria-hidden="true" />
                     <h2>{coluna === 'Feito' ? 'Feito' : coluna}</h2>
-                    <span className="contador">{lista.length}</span>
+                    <span className="contador contador-coluna">{lista.length}</span>
                     <button
                       type="button"
                       className="icone-botao"
@@ -253,6 +255,7 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
                     {cards !== null && lista.length === 0 && criandoEm !== coluna && alvoAqui === null && (
                       <div className="coluna-vazia">{coluna === 'Feito' ? 'Nada forjado ainda' : 'Nenhum card aqui'}</div>
                     )}
+                    {coluna === 'Feito' && <p className="coluna-dica">Só você forja um card. A IA entrega em Em revisão.</p>}
                   </div>
                 </div>
               )

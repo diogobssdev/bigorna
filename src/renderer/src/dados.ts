@@ -11,6 +11,7 @@ import type {
   NovoSprint,
   PerfilConta,
   Projeto,
+  ResumoEvolucao,
   SessaoIa,
   UsoIa
 } from '../../shared/api'
@@ -173,6 +174,27 @@ export function useHistorico(): ConversaAntiga[] | null {
     }
   }, [])
   return conversas
+}
+
+/** XP e níveis: relê quando um card muda, porque o XP sai dos cards forjados. */
+export function useEvolucao(): ResumoEvolucao | null {
+  const [resumo, setResumo] = useState<ResumoEvolucao | null>(null)
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.evolucao
+        .resumo()
+        .then((r) => vivo && setResumo(r))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.kanban.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return resumo
 }
 
 export function useSessoesIa(): SessaoIa[] {

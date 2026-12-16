@@ -6,27 +6,51 @@
 :root {
   color-scheme: dark;
 
-  /* Cor */
-  --cor-fundo: #1a1714;
-  --cor-superficie: #221e1a;
-  --cor-superficie-elevada: #2b2621;
-  --cor-superficie-hover: #332d27;
-  --cor-terminal: #14110f;
-  --cor-borda: #3a332c;
-  --cor-borda-suave: #2e2924;
-  --cor-texto: #ede6dd;
-  --cor-texto-secundario: #b3a89b;
-  --cor-texto-apagado: #7d7268;
-  --cor-brasa: #f59e0b;
-  --cor-brasa-clara: #fbbf24;
-  --cor-brasa-brilho: rgb(245 158 11 / 18%);
-  --cor-brasa-tenue: rgb(245 158 11 / 8%);
-  --cor-sobre-brasa: #1a1714;
-  --cor-sucesso: #7bc47f;
+  /* Cor: oficina noturna do redesign (grafite quase preto e brasa acesa) */
+  --cor-fundo: #0d0b09;
+  --cor-lateral: #110e0b;
+  --cor-superficie: #16130f;
+  --cor-superficie-funda: #13100d;
+  --cor-superficie-elevada: #1b1713;
+  --cor-superficie-hover: #221c16;
+  --cor-trilho: #2a231c;
+  --cor-terminal: #0a0807;
+  --cor-borda: rgb(255 225 190 / 12%);
+  --cor-borda-suave: rgb(255 225 190 / 7%);
+  --cor-texto: #f4ece2;
+  --cor-texto-secundario: #c2b5a7;
+  --cor-texto-apagado: #9a8d80;
+  --cor-brasa: #ff9a1f;
+  --cor-brasa-clara: #ffc36b;
+  --cor-brasa-rotulo: #ffb35c;
+  --cor-brasa-brilho: rgb(255 154 31 / 22%);
+  --cor-brasa-tenue: rgb(255 154 31 / 10%);
+  --cor-brasa-borda: rgb(255 154 31 / 22%);
+  --cor-brasa-luz: rgb(255 140 20 / 32%);
+  --cor-sobre-brasa: #1a1108;
+  --cor-sucesso: #7fd18b;
+  --cor-sucesso-tenue: rgb(127 209 139 / 10%);
   --cor-atencao: #f0883e;
   --cor-atencao-tenue: rgb(240 136 62 / 14%);
   --cor-erro: #e5605a;
-  --cor-info: #7aa2d4;
+  --cor-info: #8fb4e8;
+  --cor-info-tenue: rgb(143 180 232 / 10%);
+
+  /* Tons do redesign: texto, campos e superfícies com luz de brasa */
+  --cor-texto-forte: #e9dfd3;
+  --cor-texto-suave: #b8ab9c;
+  --cor-icone: #a99c8f;
+  --cor-brasa-ativa: #ffe3bf;
+  --cor-avatar: #2a221a;
+  --cor-linha: #221c16;
+  --cor-linha-suave: #1c1712;
+  --cor-campo: #17130f;
+  --cor-superficie-brasa: #19140f;
+  --cor-editor: #100d0a;
+  /* Canais RGB para bordas e brilhos translúcidos: rgb(var(--borda-rgb) / 8%) */
+  --borda-rgb: 255 225 190;
+  --brasa-rgb: 255 154 31;
+  --info-rgb: 143 180 232;
 
   /* Terminal: paleta ANSI quente, lida pelo xterm.js em tempo de execução */
   --ansi-preto: #2b2621;
@@ -50,12 +74,14 @@
   /* Tipografia */
   --fonte-ui: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --fonte-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  --fonte-titulo: 'Space Grotesk Variable', 'Space Grotesk', 'Inter', sans-serif;
   --texto-mini: 11px;
   --texto-pequeno: 12px;
   --texto-base: 14px;
   --texto-medio: 16px;
-  --texto-titulo: 22px;
-  --texto-destaque: 40px;
+  --texto-titulo: 32px;
+  --texto-secao: 17px;
+  --texto-destaque: 52px;
   --texto-terminal: 13.5px;
   --entrelinha: 1.5;
   --entrelinha-codigo: 1.45;
@@ -72,9 +98,12 @@
   --espaco-12: 48px;
 
   /* Raio */
-  --raio-pequeno: 6px;
-  --raio: 8px;
-  --raio-grande: 12px;
+  --raio-pequeno: 8px;
+  --raio: 10px;
+  --raio-medio: 12px;
+  --raio-grande: 14px;
+  --raio-painel: 18px;
+  --raio-hero: 22px;
   --raio-pilula: 999px;
 
   /* Ilustrações de estado vazio (traço, fundo transparente) */
@@ -82,9 +111,11 @@
   --tamanho-ilustracao-grande: 160px;
 
   /* Sombra: luz quente, nunca preto puro */
-  --sombra-1: 0 1px 2px rgb(10 8 6 / 40%);
-  --sombra-2: 0 4px 12px rgb(10 8 6 / 35%), 0 1px 2px rgb(10 8 6 / 40%);
-  --sombra-3: 0 12px 32px rgb(10 8 6 / 45%), 0 2px 6px rgb(10 8 6 / 35%);
+  --sombra-1: 0 1px 2px rgb(0 0 0 / 40%);
+  --sombra-2: 0 8px 24px rgb(0 0 0 / 35%);
+  --sombra-3: 0 24px 60px rgb(0 0 0 / 50%);
+  --sombra-levanta: 0 14px 34px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 154 31 / 35%);
+  --sombra-brasa: 0 8px 24px rgb(255 140 20 / 35%);
   --halo-foco: 0 0 0 1px var(--cor-brasa), 0 0 0 4px var(--cor-brasa-brilho);
 
   /* Movimento */
@@ -93,6 +124,7 @@
   --duracao-respiro: 2400ms;
   --curva-saida: cubic-bezier(0.16, 1, 0.3, 1);
   --curva-suave: cubic-bezier(0.4, 0, 0.2, 1);
+  --curva-entrada-tela: cubic-bezier(0.16, 1, 0.3, 1);
   --deslocamento-entrada: 6px;
 }
 
@@ -106,9 +138,12 @@
   color-scheme: light;
 
   --cor-fundo: #f6f2ec;
+  --cor-lateral: #efe8df;
   --cor-superficie: #fffcf8;
+  --cor-superficie-funda: #f3ede5;
   --cor-superficie-elevada: #ffffff;
   --cor-superficie-hover: #efe8df;
+  --cor-trilho: #e6ddd2;
   --cor-terminal: #fbf8f4;
   --cor-borda: #d6cbbe;
   --cor-borda-suave: #e6ddd2;
@@ -117,14 +152,33 @@
   --cor-texto-apagado: #6e6358;
   --cor-brasa: #a65400;
   --cor-brasa-clara: #8a4500;
+  --cor-brasa-rotulo: #8a4500;
   --cor-brasa-brilho: rgb(166 84 0 / 16%);
   --cor-brasa-tenue: rgb(166 84 0 / 7%);
+  --cor-brasa-borda: rgb(166 84 0 / 24%);
+  --cor-brasa-luz: rgb(255 140 20 / 18%);
   --cor-sobre-brasa: #ffffff;
   --cor-sucesso: #2e7031;
   --cor-atencao: #a8470c;
   --cor-atencao-tenue: rgb(168 71 12 / 14%);
   --cor-erro: #b42a22;
   --cor-info: #2d5b96;
+  --cor-sucesso-tenue: rgb(46 112 49 / 10%);
+  --cor-info-tenue: rgb(45 91 150 / 10%);
+
+  --cor-texto-forte: #2a241e;
+  --cor-texto-suave: #574d43;
+  --cor-icone: #6e6358;
+  --cor-brasa-ativa: #8a4500;
+  --cor-avatar: #f3e3cf;
+  --cor-linha: #efe8df;
+  --cor-linha-suave: #f6f0e8;
+  --cor-campo: #fffcf8;
+  --cor-superficie-brasa: #fff6ea;
+  --cor-editor: #fbf8f4;
+  --borda-rgb: 90 60 30;
+  --brasa-rgb: 166 84 0;
+  --info-rgb: 45 91 150;
 
   --ansi-preto: #3b332c;
   --ansi-vermelho: #b3261e;
@@ -147,6 +201,8 @@
   --sombra-1: 0 1px 2px rgb(60 40 20 / 10%);
   --sombra-2: 0 4px 12px rgb(60 40 20 / 10%), 0 1px 2px rgb(60 40 20 / 8%);
   --sombra-3: 0 12px 32px rgb(60 40 20 / 16%), 0 2px 6px rgb(60 40 20 / 10%);
+  --sombra-levanta: 0 14px 34px rgb(60 40 20 / 14%), 0 0 0 1px rgb(166 84 0 / 30%);
+  --sombra-brasa: 0 8px 24px rgb(166 84 0 / 25%);
 }
 
 /* Quem pede menos animação no Windows recebe a interface parada. */

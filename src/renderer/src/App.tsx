@@ -173,7 +173,7 @@ export function App(): React.JSX.Element {
       {!foco && <Sidebar atual={tela} onNavegar={setTela} versao={versao} />}
       {/* A key reinicia a animação de entrada a cada troca de tela. */}
       <main className="conteudo" key={tela} hidden={tela === 'workspace'}>
-        {tela === 'home' && <Home onVerCard={verCard} onComecar={comecarNoTerminal} onNavegar={setTela} />}
+        {tela === 'home' && <Home onVerCard={verCard} onComecar={comecarNoTerminal} onNavegar={setTela} onFoco={alternarFoco} />}
         {tela === 'sprint' && (
           <Sprint selecionado={cardAberto} onSelecionar={setCardAberto} onComecar={comecarNoTerminal} />
         )}

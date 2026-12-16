@@ -1,6 +1,6 @@
 {
   "name": "bigorna",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Onde o dev trabalha e se forja, de júnior a pleno.",
   "license": "MIT",
   "author": "Bigorna",
@@ -21,6 +21,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {
+    "@fontsource-variable/space-grotesk": "^5.3.1",
     "@fontsource/inter": "5.3.2",
     "@fontsource/jetbrains-mono": "5.3.1",
     "@modelcontextprotocol/sdk": "1.32.2",

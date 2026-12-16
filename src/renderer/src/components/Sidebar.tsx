@@ -1,7 +1,9 @@
-import { ROTULO_IA, useSessoesIa } from '../dados'
-import { Brasa } from './Brasa'
+import { ROTULO_IA, quando, useEvolucao, useSessoesIa } from '../dados'
+import { nivelDe } from '../evolucao'
 import { Icon, type NomeIcone } from './Icon'
 import { Logo } from './Logo'
+import { EVENTO_PALETA } from './TopBar'
+import type { SessaoIa } from '../../../shared/api'
 
 export type Tela = 'home' | 'sprint' | 'workspace' | 'diario' | 'contexto' | 'evolucao' | 'automacoes' | 'seguranca' | 'config'
 
@@ -24,47 +26,100 @@ interface SidebarProps {
   versao?: string
 }
 
-function resumoIa(estados: string[]): { estado: 'trabalhando' | 'esperando' | 'apagada'; rotulo: string } {
-  if (estados.length === 0) return { estado: 'apagada', rotulo: 'Nenhuma sessão de IA' }
-  const esperando = estados.filter((e) => e === 'esperando').length
-  const trabalhando = estados.filter((e) => e === 'trabalhando').length
-  if (esperando) return { estado: 'esperando', rotulo: esperando === 1 ? ROTULO_IA.esperando : `${esperando} esperando você` }
-  if (trabalhando) return { estado: 'trabalhando', rotulo: trabalhando === 1 ? ROTULO_IA.trabalhando : `${trabalhando} IAs trabalhando` }
-  return { estado: 'apagada', rotulo: estados.length === 1 ? ROTULO_IA.terminou : `${estados.length} sessões paradas` }
+interface ResumoIa {
+  estado: 'trabalhando' | 'esperando' | 'apagada'
+  rotulo: string
+  sessao: SessaoIa | null
+}
+
+/** A sessão que mais pede atenção vem primeiro: esperando, depois trabalhando. */
+function resumoIa(sessoes: SessaoIa[]): ResumoIa {
+  if (sessoes.length === 0) return { estado: 'apagada', rotulo: 'Nenhuma sessão de IA', sessao: null }
+  const esperando = sessoes.filter((s) => s.estado === 'esperando')
+  const trabalhando = sessoes.filter((s) => s.estado === 'trabalhando')
+  if (esperando.length)
+    return { estado: 'esperando', rotulo: esperando.length === 1 ? ROTULO_IA.esperando : `${esperando.length} esperando você`, sessao: esperando[0] }
+  if (trabalhando.length)
+    return { estado: 'trabalhando', rotulo: trabalhando.length === 1 ? ROTULO_IA.trabalhando : `${trabalhando.length} IAs trabalhando`, sessao: trabalhando[0] }
+  return { estado: 'apagada', rotulo: sessoes.length === 1 ? ROTULO_IA.terminou : `${sessoes.length} sessões paradas`, sessao: sessoes[0] }
 }
 
 export function Sidebar({ atual, onNavegar, versao }: SidebarProps): React.JSX.Element {
   const sessoes = useSessoesIa()
-  const ia = resumoIa(sessoes.map((s) => s.estado))
+  const evolucao = useEvolucao()
+  const ia = resumoIa(sessoes)
+  const xp = evolucao?.xpTotal ?? 0
+  const nivel = nivelDe(xp)
   return (
     <nav className="sidebar" aria-label="Navegação principal">
-      <div className="marca">
-        <Logo size={26} />
-        <span>Bigorna</span>
+      <div className="marca mv-rise">
+        <span className="mv-flutua">
+          <Logo size={34} />
+        </span>
+        <div className="marca-texto">
+          <span className="marca-nome">Bigorna</span>
+          <span className="marca-sub">oficina do dev{versao ? ` · v${versao}` : ''}</span>
+        </div>
       </div>
 
+      <button
+        type="button"
+        className="sidebar-busca mv-rise mv-d1"
+        onClick={() => window.dispatchEvent(new Event(EVENTO_PALETA))}
+        title="Paleta de comandos (Ctrl+K)"
+      >
+        <Icon nome="busca" tamanho={16} />
+        <span>Buscar</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
       <div className="nav-grupo">
-        {ITENS.map((item) => (
+        <span className="nav-titulo">Oficina</span>
+        {ITENS.map((item, i) => (
           <button
             key={item.id}
             type="button"
-            className="nav-item"
+            className={`nav-item mv-rise mv-d${Math.min(i + 1, 9)}`}
             aria-current={atual === item.id ? 'page' : undefined}
             onClick={() => onNavegar(item.id)}
             title={`${item.rotulo} (Ctrl+${item.atalho})`}
           >
             <Icon nome={item.icone} />
             <span className="nav-rotulo">{item.rotulo}</span>
+            {atual === item.id && <span className="nav-ponto mv-ping" aria-hidden="true" />}
             <kbd className="nav-atalho">^{item.atalho}</kbd>
           </button>
         ))}
       </div>
 
       <div className="sidebar-rodape">
-        <button type="button" className="sidebar-ia" onClick={() => onNavegar('workspace')} title="Ir para o terminal">
-          <Brasa estado={ia.estado} rotulo={ia.rotulo} />
+        <button
+          type="button"
+          className="sidebar-ia mv-rise mv-d8"
+          data-estado={ia.estado}
+          onClick={() => onNavegar('workspace')}
+          title="Ir para o terminal"
+        >
+          {ia.estado === 'trabalhando' && <span className="mv-brilha-borda" aria-hidden="true" />}
+          <span className="sidebar-ia-topo">
+            <span className="brasa-ponto" data-estado={ia.estado} aria-hidden="true" />
+            <span>{ia.rotulo}</span>
+            {ia.sessao?.cardId && <span className="sidebar-ia-card">{ia.sessao.cardId}</span>}
+          </span>
+          <span className="sidebar-ia-detalhe">
+            {ia.sessao ? `${ia.sessao.perfil} · ${quando(ia.sessao.desde)}` : 'Abra o Claude Code pelo terminal'}
+          </span>
         </button>
-        <span className="versao">{versao ? `v${versao}` : ' '}</span>
+
+        <button type="button" className="sidebar-pessoa mv-rise mv-d9 nav-item" onClick={() => onNavegar('evolucao')} title="Ver sua evolução">
+          <span className="sidebar-avatar" aria-hidden="true">
+            {nivel.nome.charAt(0)}
+          </span>
+          <span className="sidebar-pessoa-texto">
+            <span className="sidebar-pessoa-nome">{nivel.nome}</span>
+            <span className="marca-sub">{`${xp} XP${nivel.proximo ? ` · faltam ${nivel.proximo.desde - xp}` : ''}`}</span>
+          </span>
+        </button>
       </div>
     </nav>
   )
