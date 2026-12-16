@@ -45,7 +45,8 @@ src/
     diario.ts      eventos e seus commits de um dia, para o diário
     contexto.ts    leitura e escrita de CLAUDE.md, regras, agentes e MCPs (.mcp.json) dos projetos
     evolucao.ts    XP e evidências a partir dos cards forjados
-    automacoes.ts  regras quando/se/então ao mudar de coluna, disparos com confirmação e limite por dia
+    metricas.ts    métricas do Sprint (sprints, burndown, tempo por coluna) recalculadas dos eventos criado e movido
+    automacoes.ts  bots: gatilhos (horário, abrir projeto, mover card), disparos com confirmação e limite por dia
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
   shared/      tipos e nomes de canais IPC usados pelos dois lados
@@ -109,11 +110,14 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - MCPs: no `.claude/settings.local.json` a Bigorna só muda `enabledMcpjsonServers`, `disabledMcpjsonServers` e `enableAllProjectMcpServers`; o main recusa mudança em qualquer outra chave. Do `~/.claude.json` saem só nome, tipo e alvo dos servidores (URL sem query), nunca env, headers ou dados da conta.
 - Tema: `aplicarAparencia()` em `preferencias.ts` troca `data-tema` no `<html>` antes de qualquer efeito do React e avisa o terminal (`EVENTO_TEMA`), porque o xterm lê a paleta dos tokens em JS. Cor nova entra nos dois temas em `tokens.css`, com contraste AA conferido.
 - Perfil nos eventos: o MCP e os hooks rodam dentro de `comPerfil` (AsyncLocalStorage em `kanban.ts`), e `registrarEvento` grava o perfil sozinho. Ação da IA fora de um pedido (ex.: ao fechar o terminal) precisa de `comPerfil` explícito.
-- Automações: `moverCard` emite `movido` só quando a coluna muda, e `automacoes.ts` cria um disparo por regra. O texto pedido ao Claude é montado no main e vale uma vez por `disparoId`; o renderer só abre a aba. O agente precisa existir onde a sessão abre (no worktree, só o que foi commitado).
+- Automações (bots): `moverCard` emite `movido` só quando a coluna muda; o terminal emite `projeto-aberto` ao abrir; o horário é conferido a cada 30 s, só com o app aberto, e `armado_em` impede que bot criado ou religado depois da hora dispare no mesmo dia. O texto do agente ou o comando é montado no main e vale uma vez por `disparoId`; o renderer só abre a aba. Comando sempre pede confirmação (o main força). O agente precisa existir onde a sessão abre (no worktree, só o que foi commitado). O recado das tarefas sai de `src/shared/tarefas.ts`, igual na prévia e no disparo.
 - Prévia: a `WebContentsView` fica por cima do HTML. Painel sobreposto novo precisa de `data-sobrepoe` na raiz (quando aberto), senão fica atrás da prévia.
+- Atualização: `atualizacao.ts` só age no app empacotado; o renderer pede para procurar (preferência `procurarAtualizacao`). Sem certificado, `verifyUpdateCodeSignature: false`. Testar com cópia do `win-unpacked` e `app-update.yml` apontando para um feed local; nunca clicar em Atualizar nem fechar normalmente a instância de teste com versão baixada (instala por cima do app do usuário).
 - Instalador: o `node-pty` sai de `prebuilds/win32-x64` em `app.asar.unpacked` (`npmRebuild: false`). O app instalado divide a pasta de dados e a trava de instância única com o `npm run dev`.
 - Imagens: ilustrações de estado vazio em `src/renderer/src/assets/ilustracoes/` (PNG transparente, traço cinza quente que serve nos dois temas), usadas pelo componente `Ilustracao`. O ícone sai de `build/icon.ico`; a lateral do instalador é BMP de 24 bits, 164x314 (o NSIS não aceita PNG).
 - Shift+Enter no terminal só vira quebra de linha (ESC + CR) com o Claude Code ativo na aba (pelos hooks ou pelo modo `?2031h` que ele liga ao abrir, o que cobre o `claude` digitado à mão); no shell puro segue Enter, porque o ESC apaga a linha do PSReadLine. Arquivo solto no terminal cola o caminho (`webUtils.getPathForFile` no preload).
+- Projetos entram pelo + das abas de projeto no Terminal (Configurações só ajusta). Aba livre num projeto manda só o `projetoId` em `terminal.abrir`; pasta e modo de permissão saem do banco no main. Ctrl+Alt+←/→ troca de projeto (o terminal deixa a tecla passar).
+- Métricas: `metricas.ts` lê o destino do movimento no texto do evento ("Movido para X (de Y)", "Forjado (de Y)"). Mudou esse texto em `moverCard`, mude `lerMovimento` junto. Gráficos são SVG à mão (sem biblioteca), com cores por classe no CSS.
 - Atalhos de tela (Ctrl+1..9) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.

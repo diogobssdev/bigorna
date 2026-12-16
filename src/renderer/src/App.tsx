@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AvisoAtualizacao } from './components/AvisoAtualizacao'
 import { AvisosAutomacao } from './components/AvisosAutomacao'
 import { ModoFoco, iniciarFoco, type EstadoFoco } from './components/ModoFoco'
 import { Paleta } from './components/Paleta'
@@ -14,7 +15,8 @@ import { Seguranca } from './screens/Seguranca'
 import { Sprint } from './screens/Sprint'
 import { Workspace, type Aba } from './screens/Workspace'
 import type { ConversaAntiga } from '../../shared/api'
-import { lerPreferencias } from './preferencias'
+import { useAtualizacao, useProcurarAtualizacao } from './dados'
+import { lerPreferencias, usePreferencias } from './preferencias'
 
 const ATALHOS: Record<string, Tela> = Object.fromEntries(ITENS.map((item) => [item.atalho, item.id]))
 /** O main recusa mais que isso por janela; aqui o limite fica visível antes. */
@@ -33,6 +35,11 @@ export function App(): React.JSX.Element {
   const [paletaAberta, setPaletaAberta] = useState(false)
   const [foco, setFoco] = useState<EstadoFoco | null>(null)
   const proximaChave = useRef(2)
+  const { procurarAtualizacao } = usePreferencias()
+  const atualizacao = useAtualizacao()
+  // "Depois" vale até o app fechar: aí a versão já entra sozinha.
+  const [atualizacaoAdiada, setAtualizacaoAdiada] = useState<string | null>(null)
+  useProcurarAtualizacao(procurarAtualizacao)
 
   const setAbaAtiva = useCallback((chave: number) => setTerminais((t) => ({ ...t, ativa: chave })), [])
 
@@ -43,7 +50,8 @@ export function App(): React.JSX.Element {
       .catch(() => setVersao(undefined))
   }, [])
 
-  const abrirAba = useCallback((cardId: string | null, iniciarClaude: boolean, perfilId: string | null = null): void => {
+  const abrirAba = useCallback(
+    (cardId: string | null, iniciarClaude: boolean, perfilId: string | null = null, projetoId: string | null = null): void => {
     // A chave sai antes do updater: o StrictMode chama updaters duas vezes.
     const nova = proximaChave.current++
     setTerminais((t) => {
@@ -56,10 +64,12 @@ export function App(): React.JSX.Element {
       // nova começa lendo a passagem de contexto do card.
       const abas = existente ? t.abas.filter((a) => a.chave !== existente.chave) : t.abas
       if (abas.length >= MAX_ABAS) return t
-      return { abas: [...abas, { chave: nova, cardId, iniciarClaude, perfilId }], ativa: nova }
+      return { abas: [...abas, { chave: nova, cardId, iniciarClaude, perfilId, projetoId: cardId ? undefined : projetoId }], ativa: nova }
     })
     setTela('workspace')
-  }, [])
+    },
+    []
+  )
 
   // Conversa antiga: aba própria que roda claude --resume onde ela rodou.
   const retomarConversa = useCallback((conversa: ConversaAntiga): void => {
@@ -81,14 +91,18 @@ export function App(): React.JSX.Element {
     })
   }, [])
 
-  // Automação aprovada: aba própria, ao lado da aba do card, rodando o agente.
+  // Bot aprovado: aba própria (do card ou do projeto) rodando o agente ou o
+  // comando. O que roda vem do main; a aba só diz qual disparo ela é.
   useEffect(() => {
-    return window.bigorna.automacoes.aoAbrirTerminal((cardId, disparoId) => {
+    return window.bigorna.automacoes.aoAbrirTerminal(({ cardId, projetoId, disparoId }) => {
       const nova = proximaChave.current++
       setTerminais((t) =>
         t.abas.length >= MAX_ABAS
           ? t
-          : { abas: [...t.abas, { chave: nova, cardId, iniciarClaude: true, perfilId: undefined, disparoId }], ativa: nova }
+          : {
+              abas: [...t.abas, { chave: nova, cardId, projetoId: cardId ? undefined : projetoId, iniciarClaude: true, perfilId: undefined, disparoId }],
+              ativa: nova
+            }
       )
       setTela('workspace')
     })
@@ -167,8 +181,8 @@ export function App(): React.JSX.Element {
         {tela === 'contexto' && <Contexto />}
         {tela === 'evolucao' && <Evolucao onVerCard={verCard} />}
         {tela === 'automacoes' && <Automacoes onVerCard={verCard} />}
-        {tela === 'seguranca' && <Seguranca onVerCard={verCard} />}
-        {tela === 'config' && <Configuracoes />}
+        {tela === 'seguranca' && <Seguranca onVerCard={verCard} onNavegar={setTela} />}
+        {tela === 'config' && <Configuracoes onIrParaTerminal={() => setTela('workspace')} />}
       </main>
       {/* Os terminais nunca desmontam: sair da tela não pode matar a sessão do Claude. */}
       <main className="conteudo conteudo-terminal" hidden={tela !== 'workspace'}>
@@ -178,12 +192,19 @@ export function App(): React.JSX.Element {
           abaAtiva={abaAtiva}
           onAtivar={setAbaAtiva}
           onFechar={fecharAba}
-          onNova={() => abrirAba(null, false)}
+          onNova={(projetoId) => abrirAba(null, false, null, projetoId)}
           onRetomar={retomarConversa}
           onVerCard={verCard}
         />
       </main>
-      <AvisosAutomacao />
+      <AvisosAutomacao
+        onAbrirSprint={() => setTela('sprint')}
+        topo={
+          atualizacao.fase === 'pronta' && atualizacao.versao && atualizacao.versao !== atualizacaoAdiada ? (
+            <AvisoAtualizacao versao={atualizacao.versao} onDepois={() => setAtualizacaoAdiada(atualizacao.versao ?? null)} />
+          ) : null
+        }
+      />
       {foco && <ModoFoco estado={foco} onMudar={setFoco} onSair={() => setFoco(null)} />}
       {paletaAberta && (
         <Paleta

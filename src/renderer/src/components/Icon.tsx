@@ -18,6 +18,13 @@ export type NomeIcone =
   | 'recarregar'
   | 'globo'
   | 'historico'
+  | 'alerta'
+  | 'arquivo'
+  | 'mensagem'
+  | 'seta'
+  | 'robo'
+  | 'relogio'
+  | 'baixar'
 
 const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
   diario: (
@@ -84,7 +91,34 @@ const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
   play: <path d="M6.5 4.5v11l9-5.5z" />,
   pasta: <path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z" />,
   check: <path d="m4.5 10.5 3.5 3.5 7.5-8" />,
-  escudo: <path d="M10 2.5 16 5v4.5c0 3.8-2.6 6.6-6 8-3.4-1.4-6-4.2-6-8V5z" />
+  escudo: <path d="M10 2.5 16 5v4.5c0 3.8-2.6 6.6-6 8-3.4-1.4-6-4.2-6-8V5z" />,
+  alerta: (
+    <>
+      <path d="M10 3.2 17.3 16H2.7z" />
+      <path d="M10 8.2v3.6M10 14h.01" />
+    </>
+  ),
+  arquivo: (
+    <>
+      <path d="M11.5 2.8H6A1.5 1.5 0 0 0 4.5 4.3v11.4A1.5 1.5 0 0 0 6 17.2h8a1.5 1.5 0 0 0 1.5-1.5V6.8z" />
+      <path d="M11.5 2.8v4h4M8 11h4M8 14h2.5" />
+    </>
+  ),
+  mensagem: <path d="M4 4.5h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z" />,
+  baixar: <path d="M10 3v9.5M6 8.5l4 4 4-4M4 16.5h12" />,
+  seta: <path d="M4 10h11.5M11 5.5l4.5 4.5-4.5 4.5" />,
+  robo: (
+    <>
+      <rect x="4" y="6.5" width="12" height="9" rx="2.5" />
+      <path d="M10 3.5v3M7.5 11h.01M12.5 11h.01M2.5 10.5v2M17.5 10.5v2" />
+    </>
+  ),
+  relogio: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 6v4l2.5 1.5" />
+    </>
+  )
 }
 
 interface IconProps {

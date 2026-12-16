@@ -4,10 +4,20 @@ import { delimiter, join } from 'node:path'
 import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
 import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type PerfilConta, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
-import { consumirPedidoDeAgente } from './automacoes'
+import { consumirPedido } from './automacoes'
 import { lerConversa } from './historico'
 import { esquecerTerminalIa, registrarTerminalIa } from './ia'
-import { ErroKanban, comPerfil, definirPerfilDoCard, idCard, lerCard, projetoDoCard, registrarEventoExterno } from './kanban'
+import {
+  ErroKanban,
+  comPerfil,
+  definirPerfilDoCard,
+  idCard,
+  lerCard,
+  mudancas,
+  projetoDoCard,
+  projetoPorId,
+  registrarEventoExterno
+} from './kanban'
 import { nomeDoPerfil, perfilPorId } from './perfis'
 import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
@@ -17,6 +27,8 @@ interface Sessao {
   pty: IPty
   shell: Shell
   cardId: string | null
+  /** Projeto da aba sem card: dá a pasta e o modo de permissão. */
+  projetoId: string | null
   perfil: PerfilConta | null
   dono: number
   /** Conversa do histórico que o Claude Code retoma ao abrir (--resume). */
@@ -127,7 +139,8 @@ function comandoClaude(sessao: Sessao, pedido?: string): string {
   if (sessao.retomar && !pedido) partes.push('--resume', citar(sessao.retomar, sessao.shell.tipo))
   // Só o id vai no comando: o conteúdo do card a IA lê pelo MCP. Assim nenhum
   // texto escrito no card chega ao shell como comando.
-  else if (sessao.cardId) partes.push(citar(pedido ?? promptDoCard(sessao.cardId), sessao.shell.tipo))
+  else if (pedido) partes.push(citar(pedido, sessao.shell.tipo))
+  else if (sessao.cardId) partes.push(citar(promptDoCard(sessao.cardId), sessao.shell.tipo))
   return `${partes.join(' ')}\r`
 }
 
@@ -139,7 +152,7 @@ function comandoClaude(sessao: Sessao, pedido?: string): string {
  * regras de aspas da linha de comando do Windows; -NoExit roda depois do
  * perfil do usuário, então vale mesmo que ele tenha um alias próprio.
  */
-function argsComClaude(shell: Shell, cardId: string | null): string[] {
+function argsComClaude(shell: Shell, modo: string): string[] {
   const local = conexaoLocal()
   if (shell.tipo !== 'powershell' || !local) return shell.args
   const c = (valor: string): string => citar(valor, 'powershell')
@@ -155,7 +168,7 @@ function argsComClaude(shell: Shell, cardId: string | null): string[] {
     "    ($args.Count -gt 0 -and -not \"$($args[0])\".StartsWith('-') -and \"$($args[0])\" -notmatch '\\s')",
     '  if ($passa) { & $real.Source @args; return }',
     // Quem digita --permission-mode escolheu; senão vale o do projeto, nunca um automático herdado.
-    `  $modo = if ($args -contains '--permission-mode') { @() } else { @('--permission-mode', ${c(modoDoCard(cardId))}) }`,
+    `  $modo = if ($args -contains '--permission-mode') { @() } else { @('--permission-mode', ${c(modo)}) }`,
     `  & $real.Source @modo --mcp-config ${c(local.arquivoMcp)} --settings ${c(local.arquivoSettings)} @args`,
     '}'
   ].join('\n')
@@ -163,11 +176,13 @@ function argsComClaude(shell: Shell, cardId: string | null): string[] {
 }
 
 function modoDaSessao(sessao: Sessao): string {
-  return modoDoCard(sessao.cardId)
+  return modoDe(sessao.cardId, sessao.projetoId)
 }
 
-function modoDoCard(cardId: string | null): string {
-  const modo = cardId ? projetoDoCard(cardId)?.modoPermissao : undefined
+/** O modo do projeto do card, senão o do projeto da aba, senão o padrão. */
+function modoDe(cardId: string | null, projetoId: string | null): string {
+  const projeto = cardId ? projetoDoCard(cardId) : projetoId ? projetoPorId(projetoId) : null
+  const modo = projeto?.modoPermissao
   return modo && (MODOS_PERMISSAO as readonly string[]).includes(modo) ? modo : 'default'
 }
 
@@ -280,7 +295,8 @@ function abrir(
   cardId: string | null,
   pasta: string,
   perfil: PerfilConta | null,
-  retomar: string | null = null
+  retomar: string | null = null,
+  projetoId: string | null = null
 ): SessaoTerminal {
   const abertas = [...sessoes.values()].filter((s) => s.dono === janela.id).length
   if (abertas >= LIMITES_TERMINAL.sessoesPorJanela) {
@@ -289,7 +305,7 @@ function abrir(
 
   const id = proximoId++
   const shell = escolherShell()
-  const pty = spawn(shell.arquivo, argsComClaude(shell, cardId), {
+  const pty = spawn(shell.arquivo, argsComClaude(shell, modoDe(cardId, projetoId)), {
     name: 'xterm-256color',
     cols: tamanho.cols,
     rows: tamanho.rows,
@@ -297,10 +313,13 @@ function abrir(
     env: ambienteDoShell(id, cardId, perfil)
   })
 
-  const sessao: Sessao = { pty, shell, cardId, perfil, dono: janela.id, retomar, pendente: '', agendado: null }
+  const sessao: Sessao = { pty, shell, cardId, projetoId, perfil, dono: janela.id, retomar, pendente: '', agendado: null }
   sessoes.set(id, sessao)
   registrarTerminalIa(id, cardId, nomeDoPerfil(perfil), perfil?.id ?? null)
   observarJanela(janela)
+  // Bots "ao abrir o projeto" olham o projeto da aba: o do card, ou o da aba livre.
+  const projetoDaAba = cardId ? (projetoDoCard(cardId)?.id ?? null) : projetoId
+  if (projetoDaAba) mudancas.emit('projeto-aberto', projetoDaAba)
 
   pty.onData((dados) => {
     sessao.pendente += dados
@@ -321,7 +340,7 @@ function abrir(
 export function registrarTerminal(): void {
   ipcMain.handle(
     IPC.terminalAbrir,
-    async (event, tamanho: unknown, cardId: unknown, perfilId: unknown): Promise<SessaoTerminal> => {
+    async (event, tamanho: unknown, cardId: unknown, perfilId: unknown, projetoId: unknown): Promise<SessaoTerminal> => {
       assertTrustedSender(event)
       const valido = lerTamanho(tamanho)
       if (!valido) throw new Error('Tamanho de terminal inválido')
@@ -336,8 +355,16 @@ export function registrarTerminal(): void {
       const perfil = pedido === null || pedido === undefined ? null : perfilPorId(pedido)
       if (pedido && !perfil && perfilId !== undefined) throw new Error('Perfil não encontrado')
       if (card && perfilId !== undefined) definirPerfilDoCard(card, perfil?.id ?? null)
-      const pasta = await pastaDoCard(card)
-      return abrir(event.sender, valido, card, pasta, perfil)
+      // Sem card, a aba pode ser de um projeto: o renderer só aponta o id, a pasta vem do banco.
+      let projeto: string | null = null
+      if (!card && projetoId !== undefined && projetoId !== null) {
+        const encontrado = typeof projetoId === 'string' ? projetoPorId(projetoId) : null
+        if (!encontrado) throw new Error('Projeto não encontrado')
+        if (!existsSync(encontrado.pasta)) throw new Error(`A pasta do projeto não existe mais: ${encontrado.pasta}`)
+        projeto = encontrado.id
+      }
+      const pasta = projeto ? (projetoPorId(projeto)?.pasta ?? homedir()) : await pastaDoCard(card)
+      return abrir(event.sender, valido, card, pasta, perfil, null, projeto)
     }
   )
 
@@ -375,11 +402,18 @@ export function registrarTerminal(): void {
     const sessao = sessaoDe(event.sender, id)
     if (!sessao) return
     // Pedido de automação: o texto vem do main e vale uma vez. Disparo
-    // desconhecido não roda nada, em vez de cair no pedido comum.
+    // desconhecido não roda nada, em vez de cair no pedido comum. Um bot de
+    // comando usa o mesmo canal: a aba é visível e o comando foi aprovado.
     let pedido: string | undefined
     if (disparoId !== undefined) {
-      pedido = consumirPedidoDeAgente(disparoId, sessao.cardId) ?? undefined
-      if (!pedido) return
+      const aprovado = consumirPedido(disparoId, sessao.cardId, sessao.projetoId)
+      if (!aprovado) return
+      if (aprovado.tipo === 'comando') {
+        sessao.pty.write(`${aprovado.texto}\r`)
+        if (sessao.cardId) registrarEventoExterno(sessao.cardId, 'comando', 'sistema', aprovado.texto)
+        return
+      }
+      pedido = aprovado.texto
     }
     sessao.pty.write(comandoClaude(sessao, pedido))
     const cardId = sessao.cardId

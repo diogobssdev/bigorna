@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { PainelPrevia } from '../components/PainelPrevia'
-import type { ConversaAntiga, EstadoIa, SessaoIa } from '../../../shared/api'
+import type { ConversaAntiga, EstadoIa, Projeto, SessaoIa } from '../../../shared/api'
 import { HistoricoConversas } from '../components/HistoricoConversas'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
-import { ROTULO_IA, quando, useCard, useCards, usePerfis, useSessoesIa } from '../dados'
+import { ROTULO_IA, mensagemDeErro, quando, useCard, useCards, usePerfis, useProjetos, useSessoesIa } from '../dados'
 import { Ilustracao } from '../components/Ilustracao'
 
 export interface Aba {
@@ -18,6 +18,8 @@ export interface Aba {
   disparoId?: number
   /** Aba que retoma uma conversa antiga (claude --resume); também não conta como a aba do card. */
   retomarId?: string
+  /** Aba livre aberta num projeto (o shell abre na pasta dele). Aba de card segue o projeto do card. */
+  projetoId?: string | null
 }
 
 interface WorkspaceProps {
@@ -26,7 +28,8 @@ interface WorkspaceProps {
   abaAtiva: number | null
   onAtivar: (chave: number) => void
   onFechar: (chave: number) => void
-  onNova: () => void
+  /** Terminal novo na pasta do projeto (null = pasta pessoal). */
+  onNova: (projetoId: string | null) => void
   onRetomar: (conversa: ConversaAntiga) => void
   onVerCard: (cardId: string) => void
 }
@@ -42,6 +45,8 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
   // Aba → sessão do main, para casar com o status que chega dos hooks.
   const [terminais, setTerminais] = useState<Record<number, number | null>>({})
   const [previa, setPrevia] = useState(() => localStorage.getItem('bigorna.previa.aberta') === '1')
+  const projetos = useProjetos()
+  const [erro, setErro] = useState<string | null>(null)
   const [historico, setHistorico] = useState(false)
   const fecharHistorico = useCallback(() => setHistorico(false), [])
   const alternarPrevia = (aberta: boolean): void => {
@@ -58,11 +63,88 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
 
   const ativa = abas.find((a) => a.chave === abaAtiva) ?? null
 
+  // De que projeto é cada aba: o do card, o escolhido ao abrir, ou nenhum.
+  // Projeto removido com aba aberta cai na pasta pessoal.
+  const idsProjetos = new Set(projetos.map((p) => p.id))
+  const projetoDaAba = (aba: Aba): string | null => {
+    const card = aba.cardId ? cards?.find((c) => c.id === aba.cardId) : undefined
+    const id = aba.cardId ? (card?.projetoId ?? null) : (aba.projetoId ?? null)
+    return id && idsProjetos.has(id) ? id : null
+  }
+  const projetoAtual = ativa ? projetoDaAba(ativa) : null
+  const abasVisiveis = abas.filter((a) => projetoDaAba(a) === projetoAtual)
+
+  // Última aba usada em cada projeto, para voltar a ela ao trocar de projeto.
+  const ultimaAba = useRef(new Map<string | null, number>())
+  if (ativa) ultimaAba.current.set(projetoAtual, ativa.chave)
+
+  const temPessoal = projetos.length === 0 || abas.some((a) => projetoDaAba(a) === null)
+  const faixa: (string | null)[] = [...(temPessoal ? [null] : []), ...projetos.map((p) => p.id)]
+
+  const irParaProjeto = (projetoId: string | null): void => {
+    const doProjeto = abas.filter((a) => projetoDaAba(a) === projetoId)
+    const lembrada = ultimaAba.current.get(projetoId)
+    const destino = doProjeto.find((a) => a.chave === lembrada) ?? doProjeto.at(-1)
+    if (destino) onAtivar(destino.chave)
+    else onNova(projetoId)
+  }
+
+  const adicionarProjeto = (): void => {
+    setErro(null)
+    window.bigorna.projetos
+      .adicionar()
+      .then((novo) => novo && irParaProjeto(novo.id))
+      .catch((e: unknown) => setErro(mensagemDeErro(e)))
+  }
+
+  // Ctrl+Alt+←/→ passam pelos projetos (o terminal deixa a tecla passar).
+  const irParaProjetoRef = useRef(irParaProjeto)
+  irParaProjetoRef.current = irParaProjeto
+  const faixaRef = useRef({ faixa, projetoAtual })
+  faixaRef.current = { faixa, projetoAtual }
+  useEffect(() => {
+    if (!ativo) return
+    const aoTeclar = (evento: KeyboardEvent): void => {
+      if (!evento.ctrlKey || !evento.altKey || (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight')) return
+      const { faixa: lista, projetoAtual: atual } = faixaRef.current
+      if (lista.length < 2) return
+      evento.preventDefault()
+      const posicao = Math.max(lista.indexOf(atual), 0)
+      const passo = evento.key === 'ArrowLeft' ? -1 : 1
+      irParaProjetoRef.current(lista[(posicao + passo + lista.length) % lista.length])
+    }
+    window.addEventListener('keydown', aoTeclar)
+    return () => window.removeEventListener('keydown', aoTeclar)
+  }, [ativo])
+
   return (
     <section className="tela tela-terminal tela-larga">
       <header className="workspace-topo">
-        <div className="workspace-abas" role="tablist" aria-label="Terminais">
-          {abas.map((aba) => {
+        <FaixaProjetos
+          itens={faixa.map((id) => {
+            const doProjeto = abas.filter((a) => projetoDaAba(a) === id)
+            const estados = doProjeto.map((a) => estadoDaAba(a.chave))
+            return {
+              id,
+              projeto: projetos.find((p) => p.id === id) ?? null,
+              terminais: doProjeto.length,
+              estado: estados.includes('trabalhando') ? 'trabalhando' : estados.includes('esperando') ? 'esperando' : null
+            }
+          })}
+          atual={projetoAtual}
+          onEscolher={irParaProjeto}
+          onAdicionar={adicionarProjeto}
+        />
+        {erro && (
+          <p className="aviso" role="alert">
+            {erro}
+            <button type="button" className="aviso-fechar" onClick={() => setErro(null)} aria-label="Fechar aviso">
+              <Icon nome="fechar" tamanho={12} />
+            </button>
+          </p>
+        )}
+        <div className="workspace-abas" role="tablist" aria-label="Terminais deste projeto">
+          {abasVisiveis.map((aba) => {
             const card = aba.cardId ? cards?.find((c) => c.id === aba.cardId) : undefined
             const estado = estadoDaAba(aba.chave)
             const perfil = aba.perfilId ? perfis.find((p) => p.id === aba.perfilId)?.nome : undefined
@@ -117,7 +199,13 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
         >
           <Icon nome="globo" tamanho={14} /> Prévia
         </button>
-        <button type="button" className="icone-botao" onClick={onNova} aria-label="Novo terminal" title="Novo terminal">
+        <button
+          type="button"
+          className="icone-botao"
+          onClick={() => onNova(projetoAtual)}
+          aria-label="Novo terminal neste projeto"
+          title="Novo terminal neste projeto"
+        >
             <Icon nome="mais" tamanho={16} />
           </button>
         </div>
@@ -127,9 +215,9 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
         <div className="workspace-vazio">
           <Ilustracao nome="forja" tamanho="grande" />
           <h2>Nenhum terminal aberto</h2>
-          <p>Abra um card no Sprint e aperte Começar no terminal, ou abra um terminal livre.</p>
+          <p>Escolha um projeto acima, use o + para adicionar uma pasta, ou abra um card no Sprint e aperte Começar no terminal.</p>
           <div className="workspace-vazio-acoes">
-            <button type="button" className="botao botao-brasa" onClick={onNova}>
+            <button type="button" className="botao botao-brasa" onClick={() => onNova(projetoAtual)}>
               Abrir terminal
             </button>
             <button type="button" className="botao" onClick={() => setHistorico(true)}>
@@ -147,6 +235,7 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
               <PainelTerminal
                 ativo={ativo && aba.chave === abaAtiva}
                 cardId={aba.cardId}
+                projetoId={aba.cardId ? null : (aba.projetoId ?? null)}
                 perfilId={aba.perfilId}
                 disparoId={aba.disparoId}
                 iniciarClaude={aba.iniciarClaude}
@@ -169,6 +258,63 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
         }}
       />
     </section>
+  )
+}
+
+interface ItemFaixa {
+  /** null = pasta pessoal (terminais fora de projeto). */
+  id: string | null
+  projeto: Projeto | null
+  terminais: number
+  estado: EstadoIa | null
+}
+
+interface FaixaProjetosProps {
+  itens: ItemFaixa[]
+  atual: string | null
+  onEscolher: (projetoId: string | null) => void
+  onAdicionar: () => void
+}
+
+/** Um projeto por aba, ao redor do terminal: trocar de projeto é trocar de pasta. */
+function FaixaProjetos({ itens, atual, onEscolher, onAdicionar }: FaixaProjetosProps): React.JSX.Element {
+  return (
+    <nav className="faixa-projetos" aria-label="Projetos">
+      <ul role="tablist" aria-label="Projetos">
+        {itens.map((item) => {
+          const nome = item.projeto?.nome ?? 'Pasta pessoal'
+          const ativo = item.id === atual
+          return (
+            <li key={item.id ?? 'pessoal'}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={ativo}
+                className="faixa-projeto"
+                data-ativo={ativo || undefined}
+                onClick={() => onEscolher(item.id)}
+                title={item.projeto ? `${item.projeto.pasta}\nCtrl+Alt+← e → trocam de projeto` : 'Terminais na sua pasta de usuário'}
+              >
+                <Icon nome={item.projeto ? 'pasta' : 'home'} tamanho={14} />
+                <span className="faixa-projeto-nome">{nome}</span>
+                {item.estado && (
+                  <span className="brasa-ponto" data-estado={item.estado} aria-label={ROTULO_IA[item.estado]} />
+                )}
+                {item.terminais > 0 && (
+                  <span className="faixa-projeto-contador" aria-label={`${item.terminais} terminais abertos`}>
+                    {item.terminais}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <button type="button" className="faixa-projeto-novo" onClick={onAdicionar} aria-label="Adicionar projeto" title="Adicionar uma pasta de projeto">
+        <Icon nome="mais" tamanho={14} />
+        <span>Projeto</span>
+      </button>
+    </nav>
   )
 }
 

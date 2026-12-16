@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { IPC, type BigornaApi, type Desinscrever, type EstadoPrevia, type SessaoIa } from '../shared/api'
+import { IPC, type AbaDeDisparo, type BigornaApi, type Desinscrever, type EstadoAtualizacao, type EstadoPrevia, type SessaoIa } from '../shared/api'
 
 /** Ouvinte sem argumentos: o objeto do evento nunca chega ao renderer. */
 function ouvir(canal: string, ouvinte: () => void): Desinscrever {
@@ -15,7 +15,7 @@ const api: BigornaApi = {
   servidorLocal: () => ipcRenderer.invoke(IPC.servidorLocal),
   aparencia: (aparencia) => ipcRenderer.invoke(IPC.aparencia, aparencia),
   terminal: {
-    abrir: (tamanho, cardId, perfilId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId, perfilId),
+    abrir: (tamanho, cardId, perfilId, projetoId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId, perfilId, projetoId),
     retomar: (tamanho, conversaId) => ipcRenderer.invoke(IPC.terminalRetomar, tamanho, conversaId),
     escrever: (id, dados) => ipcRenderer.send(IPC.terminalEscrever, id, dados),
     redimensionar: (id, tamanho) => ipcRenderer.send(IPC.terminalRedimensionar, id, tamanho),
@@ -106,19 +106,34 @@ const api: BigornaApi = {
       return () => ipcRenderer.removeListener(IPC.previaEstado, repassar)
     }
   },
+  metricas: {
+    ler: () => ipcRenderer.invoke(IPC.metricasLer),
+    novoSprint: (novo) => ipcRenderer.invoke(IPC.metricasNovoSprint, novo)
+  },
   automacoes: {
     listar: () => ipcRenderer.invoke(IPC.automacoesListar),
     criar: (nova) => ipcRenderer.invoke(IPC.automacoesCriar, nova),
     ligar: (id, ligada) => ipcRenderer.invoke(IPC.automacoesLigar, id, ligada),
+    editar: (id, nova) => ipcRenderer.invoke(IPC.automacoesEditar, id, nova),
     remover: (id) => ipcRenderer.invoke(IPC.automacoesRemover, id),
     disparos: () => ipcRenderer.invoke(IPC.automacoesDisparos),
     confirmar: (disparoId) => ipcRenderer.invoke(IPC.automacoesConfirmar, disparoId),
     recusar: (disparoId) => ipcRenderer.invoke(IPC.automacoesRecusar, disparoId),
     aoMudar: (ouvinte) => ouvir(IPC.automacoesMudou, ouvinte),
     aoAbrirTerminal: (ouvinte) => {
-      const repassar = (_evento: IpcRendererEvent, cardId: string, disparoId: number): void => ouvinte(cardId, disparoId)
+      const repassar = (_evento: IpcRendererEvent, aba: AbaDeDisparo): void => ouvinte(aba)
       ipcRenderer.on(IPC.automacoesAbrirTerminal, repassar)
       return () => ipcRenderer.removeListener(IPC.automacoesAbrirTerminal, repassar)
+    }
+  },
+  atualizacao: {
+    ler: () => ipcRenderer.invoke(IPC.atualizacaoLer),
+    procurar: () => ipcRenderer.invoke(IPC.atualizacaoProcurar),
+    instalar: () => ipcRenderer.invoke(IPC.atualizacaoInstalar),
+    aoMudar: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, estado: EstadoAtualizacao): void => ouvinte(estado)
+      ipcRenderer.on(IPC.atualizacaoMudou, repassar)
+      return () => ipcRenderer.removeListener(IPC.atualizacaoMudou, repassar)
     }
   }
 }

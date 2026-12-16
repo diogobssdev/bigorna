@@ -34,6 +34,10 @@ win:
   # Sem eles, o instalador sai sem assinatura e o SmartScreen avisa na primeira execução.
   signtoolOptions:
     publisherName: Bigorna
+  # Sem certificado, conferir a assinatura do pacote novo recusaria toda atualização.
+  # A integridade vem do sha512 do latest.yml, baixado do GitHub por HTTPS.
+  # Quando houver certificado, volte para true: aí só entra versão assinada por você.
+  verifyUpdateCodeSignature: false
 
 nsis:
   oneClick: false
@@ -52,5 +56,11 @@ nsis:
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico
 
-# Sem publicação nem atualização automática por enquanto: ver docs/pendencias.md.
-publish: null
+# Atualização automática (electron-updater): o app lê o latest.yml do último release
+# publicado. `npm run release` sobe o instalador, o .blockmap e o latest.yml como rascunho;
+# a versão só chega a quem usa quando o rascunho é publicado no GitHub.
+publish:
+  provider: github
+  owner: diogobssdev
+  repo: bigorna
+  releaseType: draft

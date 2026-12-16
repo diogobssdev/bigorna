@@ -6,12 +6,14 @@ import {
   type Card,
   type CardDetalhe,
   type ConfigProjeto,
+  type AbaDeDisparo,
   type Automacao,
   type ContextoProjeto,
   type Disparo,
   type DiaDeTrabalho,
   type EdicaoCard,
   type EventoComCard,
+  type MetricasSprint,
   type NovoCard,
   type PerfilConta,
   type Projeto,
@@ -22,6 +24,7 @@ import {
 import {
   confirmarDisparo,
   criarAutomacao,
+  editarAutomacao,
   iniciarAutomacoes,
   ligarAutomacao,
   listarAutomacoes,
@@ -58,6 +61,7 @@ import {
 import { assertTrustedSender } from './security'
 import { criarPerfil, listarPerfis, pastaPadraoDoPerfil, removerPerfil } from './perfis'
 import { removerWorktree } from './worktree'
+import { lerMetricas, novoSprint } from './metricas'
 
 /** Só copia os campos conhecidos: nada extra que venha do renderer passa adiante. */
 function objeto(valor: unknown): Record<string, unknown> {
@@ -131,6 +135,11 @@ export function registrarIpcKanban(): void {
   handle(IPC.kanbanRemoverWorktree, (id): Promise<void> => removerWorktree(idCard(id)))
   handle(IPC.kanbanRegistro, (): EventoComCard[] => registroRecente())
   handle(IPC.diarioDia, (data): Promise<DiaDeTrabalho> => diaDeTrabalho(data))
+  handle(IPC.metricasLer, (): MetricasSprint => lerMetricas())
+  handle(IPC.metricasNovoSprint, (novo): MetricasSprint => {
+    novoSprint(novo)
+    return lerMetricas()
+  })
 
   handle(IPC.projetosListar, (): Projeto[] => listarProjetos())
   ipcMain.handle(IPC.projetosAdicionar, async (event): Promise<Projeto | null> => {
@@ -162,6 +171,7 @@ export function registrarIpcKanban(): void {
   handle(IPC.automacoesListar, (): Automacao[] => listarAutomacoes())
   handle(IPC.automacoesCriar, (nova): Automacao => criarAutomacao(nova))
   handle(IPC.automacoesLigar, (id, ligada): void => ligarAutomacao(id, ligada))
+  handle(IPC.automacoesEditar, (id, nova): Automacao => editarAutomacao(id, nova))
   handle(IPC.automacoesRemover, (id): void => removerAutomacao(id))
   handle(IPC.automacoesDisparos, (): Disparo[] => listarDisparos())
   handle(IPC.automacoesConfirmar, (id): Promise<void> => confirmarDisparo(id))
@@ -194,7 +204,7 @@ export function registrarIpcKanban(): void {
   mudancas.on('automacoes', () => paraTodas(IPC.automacoesMudou))
   mudancas.on('historico', () => paraTodas(IPC.historicoMudou))
   // Disparo de agente aprovado: a janela abre uma aba nova do card para ele.
-  mudancas.on('automacao-abrir', (cardId: string, disparoId: number) => paraTodas(IPC.automacoesAbrirTerminal, cardId, disparoId))
+  mudancas.on('automacao-abrir', (aba: AbaDeDisparo) => paraTodas(IPC.automacoesAbrirTerminal, aba))
   iniciarAutomacoes()
   mudancasIa.on('sessoes', (sessoes: SessaoIa[]) => paraTodas(IPC.iaMudou, sessoes))
 }

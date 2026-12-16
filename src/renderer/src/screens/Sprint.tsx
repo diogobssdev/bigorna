@@ -6,7 +6,9 @@ import { usePreferencias } from '../preferencias'
 import { Icon } from '../components/Icon'
 import { PainelCard } from '../components/PainelCard'
 import { TopBar } from '../components/TopBar'
-import { estadoDoCard, mensagemDeErro, useCards, useProjetos, useSessoesIa } from '../dados'
+import { estadoDoCard, mensagemDeErro, useCards, useMetricas, useProjetos, useSessoesIa } from '../dados'
+import { PainelMetricas } from '../components/PainelMetricas'
+import { ResumoSprint } from '../components/ResumoSprint'
 
 const TIPO_ARRASTE = 'application/x-bigorna-card'
 
@@ -51,6 +53,15 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
   const [faisca, setFaisca] = useState<Faisca | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const contadorFaisca = useRef(0)
+  const { metricas, novoSprint } = useMetricas()
+  // Quadro ou Métricas: lembra a última escolha entre visitas à tela.
+  const [vista, setVista] = useState<'quadro' | 'metricas'>(() =>
+    localStorage.getItem('bigorna.sprint.vista') === 'metricas' ? 'metricas' : 'quadro'
+  )
+  const trocarVista = (nova: 'quadro' | 'metricas'): void => {
+    localStorage.setItem('bigorna.sprint.vista', nova)
+    setVista(nova)
+  }
 
   const porColuna = useMemo(() => {
     const mapa = new Map<Coluna, Card[]>(COLUNAS.map((c) => [c, []]))
@@ -141,87 +152,114 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
         </p>
       )}
 
-      <div className="kanban">
-        {COLUNAS.map((coluna) => {
-          const lista = porColuna.get(coluna) ?? []
-          const alvoAqui = alvo?.coluna === coluna ? alvo.indice : null
-          const visiveis = lista.filter((c) => c.id !== arrastado)
-          return (
-            <div
-              key={coluna}
-              className="coluna"
-              data-alvo={alvoAqui !== null || undefined}
-              onDragOver={(evento) => {
-                if (!evento.dataTransfer.types.includes(TIPO_ARRASTE)) return
-                evento.preventDefault()
-                evento.dataTransfer.dropEffect = 'move'
-                const listaEl = evento.currentTarget.querySelector<HTMLElement>('.coluna-lista')
-                const indice = listaEl ? indiceNaLista(listaEl, evento.clientY, arrastado) : lista.length
-                if (alvo?.coluna !== coluna || alvo.indice !== indice) setAlvo({ coluna, indice })
-              }}
-              onDragLeave={(evento) => {
-                if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) setAlvo(null)
-              }}
-              onDrop={(evento) => aoSoltar(coluna, evento)}
-            >
-              <header className="coluna-cabecalho">
-                <h2>{coluna === 'Feito' ? 'Feito' : coluna}</h2>
-                <span className="contador">{lista.length}</span>
-                <button
-                  type="button"
-                  className="icone-botao"
-                  onClick={() => setCriandoEm(coluna)}
-                  aria-label={`Novo card em ${coluna}`}
-                  title="Novo card"
-                >
-                  <Icon nome="mais" tamanho={16} />
-                </button>
-              </header>
-
-              <div className="coluna-lista">
-                {visiveis.map((card, i) => (
-                  <div key={card.id} className="kcard-vaga">
-                    {alvoAqui === i && <div className="kcard-marcador" />}
-                    <CartaoCard
-                      card={card}
-                      projeto={card.projetoId ? projetoPorId.get(card.projetoId) : undefined}
-                      estadoIa={estadoDoCard(sessoes, card.id)}
-                      selecionado={selecionado === card.id}
-                      arrastando={false}
-                      onAbrir={() => onSelecionar(card.id)}
-                      onArrastar={(evento) => {
-                        evento.dataTransfer.setData(TIPO_ARRASTE, card.id)
-                        evento.dataTransfer.effectAllowed = 'move'
-                        // Esconde o original só depois que o navegador fotografou o arraste.
-                        requestAnimationFrame(() => setArrastado(card.id))
-                      }}
-                      onSoltarArraste={() => {
-                        setArrastado(null)
-                        setAlvo(null)
-                      }}
-                      onTeclar={(evento) => aoTeclarCard(card, evento)}
-                    />
-                  </div>
-                ))}
-                {alvoAqui !== null && alvoAqui >= visiveis.length && <div className="kcard-marcador" />}
-
-                {criandoEm === coluna && (
-                  <NovoCardRapido
-                    coluna={coluna}
-                    onFechar={() => setCriandoEm(null)}
-                    onCriado={(id) => onSelecionar(id)}
-                    onErro={setErro}
-                  />
-                )}
-
-                {cards !== null && lista.length === 0 && criandoEm !== coluna && alvoAqui === null && (
-                  <div className="coluna-vazia">{coluna === 'Feito' ? 'Nada forjado ainda' : 'Nenhum card aqui'}</div>
-                )}
-              </div>
-            </div>
-          )
-        })}
+      <div className="sprint-vistas" role="tablist" aria-label="Vista do sprint">
+        <button type="button" role="tab" aria-selected={vista === 'quadro'} onClick={() => trocarVista('quadro')}>
+          <Icon nome="sprint" tamanho={14} /> Quadro
+        </button>
+        <button type="button" role="tab" aria-selected={vista === 'metricas'} onClick={() => trocarVista('metricas')}>
+          <Icon nome="evolucao" tamanho={14} /> Métricas
+        </button>
       </div>
+
+      {vista === 'metricas' ? (
+        metricas ? (
+          <PainelMetricas
+            metricas={metricas}
+            onNovoSprint={novoSprint}
+            onVerCard={(id) => {
+              trocarVista('quadro')
+              onSelecionar(id)
+            }}
+          />
+        ) : (
+          <p className="painel-vazio">Calculando as métricas…</p>
+        )
+      ) : (
+        <>
+          {metricas && <ResumoSprint metricas={metricas} onAbrir={() => trocarVista('metricas')} />}
+          <div className="kanban">
+            {COLUNAS.map((coluna) => {
+              const lista = porColuna.get(coluna) ?? []
+              const alvoAqui = alvo?.coluna === coluna ? alvo.indice : null
+              const visiveis = lista.filter((c) => c.id !== arrastado)
+              return (
+                <div
+                  key={coluna}
+                  className="coluna"
+                  data-alvo={alvoAqui !== null || undefined}
+                  onDragOver={(evento) => {
+                    if (!evento.dataTransfer.types.includes(TIPO_ARRASTE)) return
+                    evento.preventDefault()
+                    evento.dataTransfer.dropEffect = 'move'
+                    const listaEl = evento.currentTarget.querySelector<HTMLElement>('.coluna-lista')
+                    const indice = listaEl ? indiceNaLista(listaEl, evento.clientY, arrastado) : lista.length
+                    if (alvo?.coluna !== coluna || alvo.indice !== indice) setAlvo({ coluna, indice })
+                  }}
+                  onDragLeave={(evento) => {
+                    if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) setAlvo(null)
+                  }}
+                  onDrop={(evento) => aoSoltar(coluna, evento)}
+                >
+                  <header className="coluna-cabecalho">
+                    <h2>{coluna === 'Feito' ? 'Feito' : coluna}</h2>
+                    <span className="contador">{lista.length}</span>
+                    <button
+                      type="button"
+                      className="icone-botao"
+                      onClick={() => setCriandoEm(coluna)}
+                      aria-label={`Novo card em ${coluna}`}
+                      title="Novo card"
+                    >
+                      <Icon nome="mais" tamanho={16} />
+                    </button>
+                  </header>
+
+                  <div className="coluna-lista">
+                    {visiveis.map((card, i) => (
+                      <div key={card.id} className="kcard-vaga">
+                        {alvoAqui === i && <div className="kcard-marcador" />}
+                        <CartaoCard
+                          card={card}
+                          projeto={card.projetoId ? projetoPorId.get(card.projetoId) : undefined}
+                          estadoIa={estadoDoCard(sessoes, card.id)}
+                          selecionado={selecionado === card.id}
+                          arrastando={false}
+                          onAbrir={() => onSelecionar(card.id)}
+                          onArrastar={(evento) => {
+                            evento.dataTransfer.setData(TIPO_ARRASTE, card.id)
+                            evento.dataTransfer.effectAllowed = 'move'
+                            // Esconde o original só depois que o navegador fotografou o arraste.
+                            requestAnimationFrame(() => setArrastado(card.id))
+                          }}
+                          onSoltarArraste={() => {
+                            setArrastado(null)
+                            setAlvo(null)
+                          }}
+                          onTeclar={(evento) => aoTeclarCard(card, evento)}
+                        />
+                      </div>
+                    ))}
+                    {alvoAqui !== null && alvoAqui >= visiveis.length && <div className="kcard-marcador" />}
+
+                    {criandoEm === coluna && (
+                      <NovoCardRapido
+                        coluna={coluna}
+                        onFechar={() => setCriandoEm(null)}
+                        onCriado={(id) => onSelecionar(id)}
+                        onErro={setErro}
+                      />
+                    )}
+
+                    {cards !== null && lista.length === 0 && criandoEm !== coluna && alvoAqui === null && (
+                      <div className="coluna-vazia">{coluna === 'Feito' ? 'Nada forjado ainda' : 'Nenhum card aqui'}</div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
 
       {faisca && <Faiscas key={faisca.chave} x={faisca.x} y={faisca.y} aoTerminar={apagarFaisca} />}
 

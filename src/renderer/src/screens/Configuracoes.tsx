@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { LIMITE_NOME_PERFIL, MODOS_PERMISSAO, PERFIL_PADRAO, type ModoPermissao } from '../../../shared/api'
+import { useEffect, useState } from 'react'
+import { LIMITE_NOME_PERFIL, MODOS_PERMISSAO, PERFIL_PADRAO, type EstadoAtualizacao, type ModoPermissao } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
-import { mensagemDeErro, usePerfis, useProjetos } from '../dados'
+import { mensagemDeErro, useAtualizacao, usePerfis, useProjetos } from '../dados'
 import {
   FONTES_TERMINAL,
   LIMITES_PREFERENCIAS,
@@ -18,8 +18,13 @@ import {
 const ROTULO_TEMA: Record<Tema, string> = { escuro: 'Escuro', claro: 'Claro', sistema: 'Seguir o Windows' }
 import { MODOS } from '../permissoes'
 
+interface ConfiguracoesProps {
+  /** Projetos novos entram pelas abas do Terminal; daqui só se ajusta. */
+  onIrParaTerminal: () => void
+}
+
 /** Projetos e preferências. O retrato do que está ligado mora na tela Segurança. */
-export function Configuracoes(): React.JSX.Element {
+export function Configuracoes({ onIrParaTerminal }: ConfiguracoesProps): React.JSX.Element {
   const projetos = useProjetos()
   const preferencias = usePreferencias()
   const perfis = usePerfis()
@@ -44,16 +49,19 @@ export function Configuracoes(): React.JSX.Element {
       <article className="painel config-secao">
         <header className="painel-cabecalho">
           <h3>Projetos</h3>
-          <button type="button" className="botao botao-brasa" onClick={() => tentar(window.bigorna.projetos.adicionar())}>
-            <Icon nome="pasta" tamanho={14} />
-            Adicionar pasta
-          </button>
         </header>
         <p className="config-texto">
-          Um projeto é a pasta de um repositório. O card ligado a um projeto abre o terminal e o Claude Code direto nela.
+          Um projeto é a pasta de um repositório. Para adicionar um, use o <strong>+</strong> nas abas de projeto do Terminal.
+          Aqui você ajusta como cada um abre o Claude Code.
         </p>
         {projetos.length === 0 ? (
-          <p className="config-vazio">Nenhum projeto ainda.</p>
+          <div className="config-vazio">
+            <p>Nenhum projeto ainda.</p>
+            <button type="button" className="botao botao-brasa" onClick={onIrParaTerminal}>
+              <Icon nome="terminal" tamanho={14} />
+              Adicionar pelo Terminal
+            </button>
+          </div>
         ) : (
           <ul className="config-lista">
             {projetos.map((p) => (
@@ -246,7 +254,79 @@ export function Configuracoes(): React.JSX.Element {
         </p>
       </article>
 
+      <SecaoAtualizacao ligada={preferencias.procurarAtualizacao} />
     </section>
+  )
+}
+
+function textoDaAtualizacao(estado: EstadoAtualizacao): string {
+  switch (estado.fase) {
+    case 'indisponivel':
+      return 'Só o app instalado se atualiza; no npm run dev, use o git.'
+    case 'parada':
+      return 'Ainda não procurou nesta sessão.'
+    case 'procurando':
+      return 'Procurando versão nova…'
+    case 'em-dia':
+      return 'Você está na versão mais nova.'
+    case 'baixando':
+      return `Baixando a ${estado.versao ?? 'versão nova'}… ${estado.progresso ?? 0}%`
+    case 'pronta':
+      return `A ${estado.versao ?? 'versão nova'} está pronta para instalar.`
+    case 'erro':
+      return `Não deu para atualizar: ${estado.erro ?? 'erro desconhecido'}`
+  }
+}
+
+/** Versão atual, procurar agora e a preferência de procurar sozinho. */
+function SecaoAtualizacao({ ligada }: { ligada: boolean }): React.JSX.Element {
+  const estado = useAtualizacao()
+  const [versao, setVersao] = useState<string | null>(null)
+  useEffect(() => {
+    window.bigorna
+      .getAppInfo()
+      .then((info) => setVersao(info.version))
+      .catch(() => undefined)
+  }, [])
+  const ocupada = estado.fase === 'procurando' || estado.fase === 'baixando'
+
+  return (
+    <article className="painel config-secao">
+      <header className="painel-cabecalho">
+        <h3>Atualizações</h3>
+      </header>
+      <p className="config-texto">
+        <span>
+          Versão instalada: <strong className="numero">{versao ?? '…'}</strong>. As versões novas vêm do GitHub Releases da
+          Bigorna, baixam em segundo plano e só entram quando você reinicia ou fecha o app.
+        </span>
+      </p>
+      <div className="config-preferencias">
+        <label className="config-marcar">
+          <input type="checkbox" checked={ligada} onChange={(e) => salvarPreferencias({ procurarAtualizacao: e.target.checked })} />
+          <span>Procurar sozinho ao abrir e a cada 4 horas</span>
+        </label>
+        {estado.fase === 'pronta' ? (
+          <button type="button" className="botao botao-brasa" onClick={() => void window.bigorna.atualizacao.instalar()}>
+            <Icon nome="baixar" tamanho={14} />
+            Reiniciar e atualizar
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="botao"
+            disabled={estado.fase === 'indisponivel' || ocupada}
+            onClick={() => void window.bigorna.atualizacao.procurar()}
+          >
+            <Icon nome="recarregar" tamanho={14} />
+            Procurar agora
+          </button>
+        )}
+      </div>
+      <p className="dica" role="status" data-atencao={estado.fase === 'erro' || undefined}>
+        {textoDaAtualizacao(estado)} A procura só manda ao GitHub a versão que você usa.
+      </p>
+    </article>
   )
 }
 

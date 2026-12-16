@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Automacao, Card, CardDetalhe, ConversaAntiga, Disparo, LimiteIa, PerfilConta, Projeto, SessaoIa, UsoIa } from '../../shared/api'
+import type {
+  Automacao,
+  Card,
+  CardDetalhe,
+  ConversaAntiga,
+  Disparo,
+  EstadoAtualizacao,
+  LimiteIa,
+  MetricasSprint,
+  NovoSprint,
+  PerfilConta,
+  Projeto,
+  SessaoIa,
+  UsoIa
+} from '../../shared/api'
 
 /**
  * Dados vivos do main. Cada hook lê uma vez e relê quando o main avisa que
@@ -52,6 +66,32 @@ export function useCard(id: string | null): { detalhe: CardDetalhe | null; recar
   }, [id, versao])
 
   return { detalhe, recarregar }
+}
+
+/** Métricas do Sprint: relidas quando um card muda (o MCP também avisa) e a cada hora, para o dia virar. */
+export function useMetricas(): { metricas: MetricasSprint | null; novoSprint: (novo: NovoSprint) => Promise<void> } {
+  const [metricas, setMetricas] = useState<MetricasSprint | null>(null)
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.metricas
+        .ler()
+        .then((m) => vivo && setMetricas(m))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.kanban.aoMudar(carregar)
+    const relogio = window.setInterval(carregar, 60 * 60 * 1000)
+    return () => {
+      vivo = false
+      parar()
+      window.clearInterval(relogio)
+    }
+  }, [])
+  const novoSprint = useCallback(async (novo: NovoSprint): Promise<void> => {
+    setMetricas(await window.bigorna.metricas.novoSprint(novo))
+  }, [])
+  return { metricas, novoSprint }
 }
 
 export function useProjetos(): Projeto[] {
@@ -150,6 +190,41 @@ export function useSessoesIa(): SessaoIa[] {
     }
   }, [])
   return sessoes
+}
+
+export function useAtualizacao(): EstadoAtualizacao {
+  const [estado, setEstado] = useState<EstadoAtualizacao>({ fase: 'parada' })
+  useEffect(() => {
+    let vivo = true
+    window.bigorna.atualizacao
+      .ler()
+      .then((lido) => vivo && setEstado(lido))
+      .catch(() => undefined)
+    const parar = window.bigorna.atualizacao.aoMudar((novo) => vivo && setEstado(novo))
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return estado
+}
+
+/** Primeira procura um pouco depois de abrir, para não disputar com o início do app. */
+const ESPERA_PRIMEIRA_PROCURA_MS = 15 * 1000
+const INTERVALO_PROCURA_MS = 4 * 60 * 60 * 1000
+
+/** Procura versão nova ao abrir e a cada 4 horas, se a preferência estiver ligada. */
+export function useProcurarAtualizacao(ligada: boolean): void {
+  useEffect(() => {
+    if (!ligada) return
+    const procurar = (): void => void window.bigorna.atualizacao.procurar().catch(() => undefined)
+    const primeira = window.setTimeout(procurar, ESPERA_PRIMEIRA_PROCURA_MS)
+    const depois = window.setInterval(procurar, INTERVALO_PROCURA_MS)
+    return () => {
+      window.clearTimeout(primeira)
+      window.clearInterval(depois)
+    }
+  }, [ligada])
 }
 
 /** O status mais urgente entre as sessões de um card: esperando você vence trabalhando. */

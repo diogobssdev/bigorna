@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 
 /**
- * Preferências só de aparência e ritmo: ficam no localStorage do próprio app,
- * porque o main não precisa delas. Nada aqui muda o que a IA pode fazer.
+ * Preferências de aparência, ritmo e atualização: ficam no localStorage do
+ * próprio app, porque o main não precisa delas (é o renderer que pede para
+ * procurar versão nova). Nada aqui muda o que a IA pode fazer.
  */
 
 export const FONTES_TERMINAL = ['JetBrains Mono', 'Cascadia Code', 'Consolas'] as const
@@ -23,6 +24,8 @@ export interface Preferencias {
   tamanhoTerminal: number
   focoMin: number
   pausaMin: number
+  /** Procurar versão nova no GitHub ao abrir e de tempos em tempos. Só manda a versão atual. */
+  procurarAtualizacao: boolean
 }
 
 export const LIMITES_PREFERENCIAS = {
@@ -39,7 +42,8 @@ const PADRAO: Preferencias = {
   ligaduras: true,
   tamanhoTerminal: 13.5,
   focoMin: 25,
-  pausaMin: 5
+  pausaMin: 5,
+  procurarAtualizacao: true
 }
 
 const CHAVE = 'bigorna:preferencias'
@@ -68,7 +72,9 @@ export function lerPreferencias(): Preferencias {
     ligaduras: typeof salvo.ligaduras === 'boolean' ? salvo.ligaduras : PADRAO.ligaduras,
     tamanhoTerminal: numero(salvo.tamanhoTerminal, LIMITES_PREFERENCIAS.tamanhoTerminal, PADRAO.tamanhoTerminal),
     focoMin: Math.round(numero(salvo.focoMin, LIMITES_PREFERENCIAS.focoMin, PADRAO.focoMin)),
-    pausaMin: Math.round(numero(salvo.pausaMin, LIMITES_PREFERENCIAS.pausaMin, PADRAO.pausaMin))
+    pausaMin: Math.round(numero(salvo.pausaMin, LIMITES_PREFERENCIAS.pausaMin, PADRAO.pausaMin)),
+    procurarAtualizacao:
+      typeof salvo.procurarAtualizacao === 'boolean' ? salvo.procurarAtualizacao : PADRAO.procurarAtualizacao
   }
 }
 

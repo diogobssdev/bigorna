@@ -241,33 +241,55 @@ export const QUEM_MOVEU = ['qualquer', 'voce', 'ia'] as const
 export type QuemMoveu = (typeof QUEM_MOVEU)[number]
 
 /**
- * O que a regra faz. "agente" abre uma aba nova do card e roda o Claude Code
- * pedindo o subagente do projeto; "comentar" só escreve no card.
+ * Quando o bot age. "movido": um card chegou numa coluna. "horario": todo dia
+ * (ou só nos dias úteis) num horário, com o app aberto. "abrir-projeto": a
+ * primeira vez no dia que um terminal abre na pasta do projeto.
  */
-export const ACOES_AUTOMACAO = ['agente', 'comentar'] as const
+export const GATILHOS = ['horario', 'abrir-projeto', 'movido'] as const
+export type Gatilho = (typeof GATILHOS)[number]
+
+/**
+ * O que o bot faz. "tarefas": manda as tarefas do Sprint (notificação do
+ * Windows e recado no app). "agente": abre o Claude Code pedindo um subagente
+ * do projeto. "comando": abre um terminal na pasta do projeto e roda o
+ * comando, sempre com o seu sim. "comentar": escreve no card (só ao mover).
+ */
+export const ACOES_AUTOMACAO = ['tarefas', 'agente', 'comando', 'comentar'] as const
 export type AcaoAutomacao = (typeof ACOES_AUTOMACAO)[number]
+
+/** Ícones que um bot pode usar (nomes do componente Icon). */
+export const ICONES_BOT = ['raio', 'robo', 'relogio', 'mensagem', 'terminal', 'escudo', 'sprint', 'check', 'evolucao'] as const
+export type IconeBot = (typeof ICONES_BOT)[number]
 
 export interface Automacao {
   id: string
   nome: string
+  icone: IconeBot
   ligada: boolean
-  /** Quando: o card chegou nesta coluna. */
-  coluna: Coluna
-  /** Se: só cards deste projeto (null = qualquer). */
+  gatilho: Gatilho
+  /** movido: a coluna de chegada. */
+  coluna: Coluna | null
+  /** horario: "HH:MM", no relógio da máquina. */
+  hora: string | null
+  /** horario: só de segunda a sexta. */
+  diasUteis: boolean
+  /** Só este projeto (null = qualquer). No horário, é onde o agente ou o comando rodam. */
   projetoId: string | null
-  /** Se: movido por quem. */
+  /** movido: por quem. */
   quem: QuemMoveu
   acao: AcaoAutomacao
-  /** Nome do subagente (acao = agente) ou texto do comentário (acao = comentar). */
+  /** Agente (nome do arquivo), comando (uma linha) ou texto do comentário. Vazio em "tarefas". */
   alvo: string
-  /** Pede o seu sim antes de cada execução. */
+  /** Pede o seu sim antes de cada execução. Comando pede sempre. */
   confirmar: boolean
   limiteDia: number
   /** Execuções hoje, para mostrar perto do limite. */
   hoje: number
+  /** O último disparo, para o card do bot. */
+  ultimo: { estado: EstadoDisparo; criadoEm: string; detalhe: string } | null
 }
 
-export type NovaAutomacao = Omit<Automacao, 'id' | 'ligada' | 'hoje'>
+export type NovaAutomacao = Omit<Automacao, 'id' | 'ligada' | 'hoje' | 'ultimo'>
 
 export type EstadoDisparo = 'pendente' | 'executado' | 'recusado' | 'limite' | 'erro'
 
@@ -275,24 +297,41 @@ export interface Disparo {
   id: number
   automacaoId: string
   nomeAutomacao: string
-  cardId: string
-  tituloCard: string
+  /** Card que disparou (gatilho "movido"); null nos outros. */
+  cardId: string | null
+  tituloCard: string | null
+  projetoId: string | null
   estado: EstadoDisparo
   detalhe: string
+  /** Texto que o bot mandou (ação "tarefas") ou o comando que ele roda. */
+  mensagem: string
   criadoEm: string
 }
 
 export const LIMITES_AUTOMACAO = {
   nome: 80,
   comentario: 2_000,
+  comando: 300,
   limiteDia: [1, 50] as const,
   /** Quantos disparos o registro mostra. */
   registro: 200
 } as const
 
+export const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** Aba que o main pede para um disparo aprovado: do card, ou do projeto quando não há card. */
+export interface AbaDeDisparo {
+  disparoId: number
+  cardId: string | null
+  projetoId: string | null
+  /** "agente" abre o Claude Code; "comando" só roda o comando no shell. */
+  tipo: 'agente' | 'comando'
+}
+
 export interface AutomacoesApi {
   listar: () => Promise<Automacao[]>
   criar: (nova: NovaAutomacao) => Promise<Automacao>
+  editar: (id: string, nova: NovaAutomacao) => Promise<Automacao>
   ligar: (id: string, ligada: boolean) => Promise<void>
   remover: (id: string) => Promise<void>
   disparos: () => Promise<Disparo[]>
@@ -300,8 +339,8 @@ export interface AutomacoesApi {
   confirmar: (disparoId: number) => Promise<void>
   recusar: (disparoId: number) => Promise<void>
   aoMudar: (ouvinte: () => void) => Desinscrever
-  /** O main pede uma aba nova do card para rodar o agente de um disparo. */
-  aoAbrirTerminal: (ouvinte: (cardId: string, disparoId: number) => void) => Desinscrever
+  /** O main pede uma aba nova para rodar o agente ou o comando de um disparo. */
+  aoAbrirTerminal: (ouvinte: (aba: AbaDeDisparo) => void) => Desinscrever
 }
 
 /* ───────────────────────── Sessões de IA ───────────────────────── */
@@ -456,7 +495,40 @@ export interface EixoDaMatriz {
   criterios: CriterioMatriz[]
 }
 
+/** XP acumulado logo depois de cada card forjado, do mais antigo ao mais novo. */
+export interface PontoXp {
+  data: string
+  xp: number
+  cardId: string
+}
+
+/** Um eixo do radar: quanto das metas de pleno você já cobre (0 a 1). */
+export interface EixoRadar {
+  id: EixoMatriz
+  nome: string
+  /** null quando nenhum critério do eixo tem amostra suficiente: sem dado não é zero. */
+  agora: number | null
+  /** O mesmo, contando só o que estava forjado há 30 dias. */
+  antes: number | null
+}
+
+/** Conquista observável na trilha, com a data em que aconteceu. */
+export interface Marco {
+  id: string
+  titulo: string
+  descricao: string
+  valor: number
+  meta: number
+  /** Quando foi atingido (o card que fechou a conta), ou null. */
+  atingidoEm: string | null
+  /** XP acumulado naquele momento, para pôr o marco na trilha. */
+  xpNoMarco: number | null
+}
+
 export interface ResumoEvolucao {
+  linhaXp: PontoXp[]
+  radar: EixoRadar[]
+  marcos: Marco[]
   matriz: EixoDaMatriz[]
   xpTotal: number
   porStack: { stack: string; xp: number; cards: number }[]
@@ -505,6 +577,94 @@ export interface PreviaApi {
   aoMudar: (ouvinte: (estado: EstadoPrevia) => void) => Desinscrever
 }
 
+/* ───────────────────────── Métricas do Sprint ───────────────────────── */
+
+/** Pontos do burndown por tamanho do card. */
+export const PONTOS_TAMANHO: Record<Tamanho, number> = { P: 1, M: 2, G: 3 }
+
+/** Durações que o "Novo sprint" oferece, em dias. */
+export const DURACOES_SPRINT = [7, 14, 21, 28] as const
+
+export interface Sprint {
+  /** "padrao" quando nenhum sprint foi criado: semana atual mais a próxima. */
+  id: string
+  nome: string
+  /** Dias locais, AAAA-MM-DD; o fim conta. */
+  inicio: string
+  fim: string
+}
+
+export interface NovoSprint {
+  nome: string
+  duracaoDias: number
+}
+
+export interface DiaMetrica {
+  dia: string
+  criados: number
+  criadosIa: number
+  forjados: number
+  /** Cards em Em progresso ou Em revisão no fim do dia. */
+  emAndamento: number
+}
+
+export interface SemanaMetrica extends DiaMetrica {
+  /** Segunda-feira da semana. */
+  inicio: string
+}
+
+export interface TempoNaColuna {
+  coluna: Coluna
+  /** Média em horas das passagens que já terminaram (o card saiu da coluna). */
+  mediaHoras: number | null
+  amostras: number
+}
+
+export interface PontoBurndown {
+  dia: string
+  /** Pontos ainda abertos no fim do dia (null nos dias que não chegaram). */
+  restante: number | null
+  /** Pontos de todos os cards do sprint até aquele dia (sobe quando entra card novo). */
+  escopo: number | null
+  ideal: number
+}
+
+export interface OrigemCard {
+  id: string
+  titulo: string
+  coluna: Coluna
+  tamanho: Tamanho
+  autor: Autor
+  criadoEm: string
+}
+
+export interface MetricasSprint {
+  sprint: Sprint
+  hoje: string
+  dias: DiaMetrica[]
+  semanas: SemanaMetrica[]
+  tempoPorColuna: TempoNaColuna[]
+  /** Cards do sprint e quem criou cada um. */
+  cards: OrigemCard[]
+  burndown: PontoBurndown[]
+  resumo: {
+    criadosSemana: number
+    forjadosSemana: number
+    emAndamento: number
+    /** Fração dos cards do sprint criados pela IA (0 a 1). */
+    fracaoIa: number
+    pontosTotal: number
+    pontosRestantes: number
+  }
+}
+
+export const LIMITES_SPRINT = { nome: 60 } as const
+
+export interface MetricasApi {
+  ler: () => Promise<MetricasSprint>
+  novoSprint: (novo: NovoSprint) => Promise<MetricasSprint>
+}
+
 /* ───────────────────────── Terminal ───────────────────────── */
 
 /** Tamanho do terminal em células, medido pelo xterm.js no renderer. */
@@ -528,8 +688,9 @@ export interface TerminalApi {
   /**
    * Com cardId, o shell abre na pasta do projeto do card e sabe de qual card é.
    * perfilId: undefined usa o último perfil do card; null, o Padrão.
+   * Sem card, projetoId abre o shell na pasta do projeto (lida do banco no main).
    */
-  abrir: (tamanho: TamanhoTerminal, cardId?: string, perfilId?: string | null) => Promise<SessaoTerminal>
+  abrir: (tamanho: TamanhoTerminal, cardId?: string, perfilId?: string | null, projetoId?: string) => Promise<SessaoTerminal>
   /**
    * Abre um shell para retomar uma conversa antiga do Claude Code: pasta,
    * card e perfil saem do histórico no main, não do renderer.
@@ -585,6 +746,27 @@ export interface Aparencia {
   mica: boolean
 }
 
+/** Onde está a atualização do app. `indisponivel` no npm run dev. */
+export type FaseAtualizacao = 'indisponivel' | 'parada' | 'procurando' | 'em-dia' | 'baixando' | 'pronta' | 'erro'
+
+export interface EstadoAtualizacao {
+  fase: FaseAtualizacao
+  /** Versão nova, quando há uma. */
+  versao?: string
+  /** 0 a 100, durante o download. */
+  progresso?: number
+  erro?: string
+}
+
+export interface AtualizacaoApi {
+  ler: () => Promise<EstadoAtualizacao>
+  /** Procura no GitHub Releases; se houver versão nova, ela baixa sozinha. */
+  procurar: () => Promise<void>
+  /** Fecha o app, instala a versão baixada e abre de novo. */
+  instalar: () => Promise<void>
+  aoMudar: (ouvinte: (estado: EstadoAtualizacao) => void) => Desinscrever
+}
+
 export interface BigornaApi {
   getAppInfo: () => Promise<AppInfo>
   /** Barra de título no tema e Mica ligada ou não. Devolve se a Mica pegou (Windows 11). */
@@ -601,6 +783,8 @@ export interface BigornaApi {
   automacoes: AutomacoesApi
   previa: PreviaApi
   historico: HistoricoApi
+  metricas: MetricasApi
+  atualizacao: AtualizacaoApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -636,6 +820,7 @@ export const IPC = {
   automacoesListar: 'automacoes:listar',
   automacoesCriar: 'automacoes:criar',
   automacoesLigar: 'automacoes:ligar',
+  automacoesEditar: 'automacoes:editar',
   automacoesRemover: 'automacoes:remover',
   automacoesDisparos: 'automacoes:disparos',
   automacoesConfirmar: 'automacoes:confirmar',
@@ -649,6 +834,8 @@ export const IPC = {
   iaListar: 'ia:listar',
   evolucaoResumo: 'evolucao:resumo',
   evolucaoExportar: 'evolucao:exportar',
+  metricasLer: 'metricas:ler',
+  metricasNovoSprint: 'metricas:novo-sprint',
   previaAbrir: 'previa:abrir',
   previaPosicionar: 'previa:posicionar',
   previaRecarregar: 'previa:recarregar',
@@ -656,13 +843,17 @@ export const IPC = {
   previaEstado: 'previa:estado',
   contextoLer: 'contexto:ler',
   contextoSalvar: 'contexto:salvar',
+  atualizacaoLer: 'atualizacao:ler',
+  atualizacaoProcurar: 'atualizacao:procurar',
+  atualizacaoInstalar: 'atualizacao:instalar',
   // main → renderer
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',
   kanbanMudou: 'kanban:mudou',
   projetosMudou: 'projetos:mudou',
   iaMudou: 'ia:mudou',
-  historicoMudou: 'historico:mudou'
+  historicoMudou: 'historico:mudou',
+  atualizacaoMudou: 'atualizacao:mudou'
 } as const
 
 /** Limites que o main impõe a tudo que chega do renderer. */
