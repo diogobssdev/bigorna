@@ -12,6 +12,7 @@ import {
   type DiaDeTrabalho,
   type EdicaoCard,
   type EventoComCard,
+  type MetricasSprint,
   type NovoCard,
   type PerfilConta,
   type Projeto,
@@ -58,6 +59,7 @@ import {
 import { assertTrustedSender } from './security'
 import { criarPerfil, listarPerfis, pastaPadraoDoPerfil, removerPerfil } from './perfis'
 import { removerWorktree } from './worktree'
+import { lerMetricas, novoSprint } from './metricas'
 
 /** Só copia os campos conhecidos: nada extra que venha do renderer passa adiante. */
 function objeto(valor: unknown): Record<string, unknown> {
@@ -131,6 +133,11 @@ export function registrarIpcKanban(): void {
   handle(IPC.kanbanRemoverWorktree, (id): Promise<void> => removerWorktree(idCard(id)))
   handle(IPC.kanbanRegistro, (): EventoComCard[] => registroRecente())
   handle(IPC.diarioDia, (data): Promise<DiaDeTrabalho> => diaDeTrabalho(data))
+  handle(IPC.metricasLer, (): MetricasSprint => lerMetricas())
+  handle(IPC.metricasNovoSprint, (novo): MetricasSprint => {
+    novoSprint(novo)
+    return lerMetricas()
+  })
 
   handle(IPC.projetosListar, (): Projeto[] => listarProjetos())
   ipcMain.handle(IPC.projetosAdicionar, async (event): Promise<Projeto | null> => {

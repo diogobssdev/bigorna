@@ -115,6 +115,17 @@ const MIGRACOES: string[] = [
     custo_usd REAL
   );
   CREATE INDEX conversas_por_data ON conversas(atualizada_em);
+  `,
+  // Sprints: o ciclo que o burndown mede. Datas são dias locais (AAAA-MM-DD), fim incluso.
+  `
+  CREATE TABLE sprints (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    inicio TEXT NOT NULL,
+    fim TEXT NOT NULL,
+    criado_em TEXT NOT NULL
+  );
+  CREATE INDEX eventos_por_tipo ON eventos(tipo, criado_em);
   `
 ]
 

@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Automacao, Card, CardDetalhe, ConversaAntiga, Disparo, LimiteIa, PerfilConta, Projeto, SessaoIa, UsoIa } from '../../shared/api'
+import type {
+  Automacao,
+  Card,
+  CardDetalhe,
+  ConversaAntiga,
+  Disparo,
+  LimiteIa,
+  MetricasSprint,
+  NovoSprint,
+  PerfilConta,
+  Projeto,
+  SessaoIa,
+  UsoIa
+} from '../../shared/api'
 
 /**
  * Dados vivos do main. Cada hook lê uma vez e relê quando o main avisa que
@@ -52,6 +65,32 @@ export function useCard(id: string | null): { detalhe: CardDetalhe | null; recar
   }, [id, versao])
 
   return { detalhe, recarregar }
+}
+
+/** Métricas do Sprint: relidas quando um card muda (o MCP também avisa) e a cada hora, para o dia virar. */
+export function useMetricas(): { metricas: MetricasSprint | null; novoSprint: (novo: NovoSprint) => Promise<void> } {
+  const [metricas, setMetricas] = useState<MetricasSprint | null>(null)
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.metricas
+        .ler()
+        .then((m) => vivo && setMetricas(m))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.kanban.aoMudar(carregar)
+    const relogio = window.setInterval(carregar, 60 * 60 * 1000)
+    return () => {
+      vivo = false
+      parar()
+      window.clearInterval(relogio)
+    }
+  }, [])
+  const novoSprint = useCallback(async (novo: NovoSprint): Promise<void> => {
+    setMetricas(await window.bigorna.metricas.novoSprint(novo))
+  }, [])
+  return { metricas, novoSprint }
 }
 
 export function useProjetos(): Projeto[] {

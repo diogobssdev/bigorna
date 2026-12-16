@@ -45,6 +45,7 @@ src/
     diario.ts      eventos e seus commits de um dia, para o diário
     contexto.ts    leitura e escrita de CLAUDE.md, regras, agentes e MCPs (.mcp.json) dos projetos
     evolucao.ts    XP e evidências a partir dos cards forjados
+    metricas.ts    métricas do Sprint (sprints, burndown, tempo por coluna) recalculadas dos eventos criado e movido
     automacoes.ts  regras quando/se/então ao mudar de coluna, disparos com confirmação e limite por dia
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
@@ -115,6 +116,7 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Imagens: ilustrações de estado vazio em `src/renderer/src/assets/ilustracoes/` (PNG transparente, traço cinza quente que serve nos dois temas), usadas pelo componente `Ilustracao`. O ícone sai de `build/icon.ico`; a lateral do instalador é BMP de 24 bits, 164x314 (o NSIS não aceita PNG).
 - Shift+Enter no terminal só vira quebra de linha (ESC + CR) com o Claude Code ativo na aba (pelos hooks ou pelo modo `?2031h` que ele liga ao abrir, o que cobre o `claude` digitado à mão); no shell puro segue Enter, porque o ESC apaga a linha do PSReadLine. Arquivo solto no terminal cola o caminho (`webUtils.getPathForFile` no preload).
 - Projetos entram pelo + das abas de projeto no Terminal (Configurações só ajusta). Aba livre num projeto manda só o `projetoId` em `terminal.abrir`; pasta e modo de permissão saem do banco no main. Ctrl+Alt+←/→ troca de projeto (o terminal deixa a tecla passar).
+- Métricas: `metricas.ts` lê o destino do movimento no texto do evento ("Movido para X (de Y)", "Forjado (de Y)"). Mudou esse texto em `moverCard`, mude `lerMovimento` junto. Gráficos são SVG à mão (sem biblioteca), com cores por classe no CSS.
 - Atalhos de tela (Ctrl+1..9) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.

@@ -106,6 +106,10 @@ const api: BigornaApi = {
       return () => ipcRenderer.removeListener(IPC.previaEstado, repassar)
     }
   },
+  metricas: {
+    ler: () => ipcRenderer.invoke(IPC.metricasLer),
+    novoSprint: (novo) => ipcRenderer.invoke(IPC.metricasNovoSprint, novo)
+  },
   automacoes: {
     listar: () => ipcRenderer.invoke(IPC.automacoesListar),
     criar: (nova) => ipcRenderer.invoke(IPC.automacoesCriar, nova),

@@ -505,6 +505,94 @@ export interface PreviaApi {
   aoMudar: (ouvinte: (estado: EstadoPrevia) => void) => Desinscrever
 }
 
+/* ───────────────────────── Métricas do Sprint ───────────────────────── */
+
+/** Pontos do burndown por tamanho do card. */
+export const PONTOS_TAMANHO: Record<Tamanho, number> = { P: 1, M: 2, G: 3 }
+
+/** Durações que o "Novo sprint" oferece, em dias. */
+export const DURACOES_SPRINT = [7, 14, 21, 28] as const
+
+export interface Sprint {
+  /** "padrao" quando nenhum sprint foi criado: semana atual mais a próxima. */
+  id: string
+  nome: string
+  /** Dias locais, AAAA-MM-DD; o fim conta. */
+  inicio: string
+  fim: string
+}
+
+export interface NovoSprint {
+  nome: string
+  duracaoDias: number
+}
+
+export interface DiaMetrica {
+  dia: string
+  criados: number
+  criadosIa: number
+  forjados: number
+  /** Cards em Em progresso ou Em revisão no fim do dia. */
+  emAndamento: number
+}
+
+export interface SemanaMetrica extends DiaMetrica {
+  /** Segunda-feira da semana. */
+  inicio: string
+}
+
+export interface TempoNaColuna {
+  coluna: Coluna
+  /** Média em horas das passagens que já terminaram (o card saiu da coluna). */
+  mediaHoras: number | null
+  amostras: number
+}
+
+export interface PontoBurndown {
+  dia: string
+  /** Pontos ainda abertos no fim do dia (null nos dias que não chegaram). */
+  restante: number | null
+  /** Pontos de todos os cards do sprint até aquele dia (sobe quando entra card novo). */
+  escopo: number | null
+  ideal: number
+}
+
+export interface OrigemCard {
+  id: string
+  titulo: string
+  coluna: Coluna
+  tamanho: Tamanho
+  autor: Autor
+  criadoEm: string
+}
+
+export interface MetricasSprint {
+  sprint: Sprint
+  hoje: string
+  dias: DiaMetrica[]
+  semanas: SemanaMetrica[]
+  tempoPorColuna: TempoNaColuna[]
+  /** Cards do sprint e quem criou cada um. */
+  cards: OrigemCard[]
+  burndown: PontoBurndown[]
+  resumo: {
+    criadosSemana: number
+    forjadosSemana: number
+    emAndamento: number
+    /** Fração dos cards do sprint criados pela IA (0 a 1). */
+    fracaoIa: number
+    pontosTotal: number
+    pontosRestantes: number
+  }
+}
+
+export const LIMITES_SPRINT = { nome: 60 } as const
+
+export interface MetricasApi {
+  ler: () => Promise<MetricasSprint>
+  novoSprint: (novo: NovoSprint) => Promise<MetricasSprint>
+}
+
 /* ───────────────────────── Terminal ───────────────────────── */
 
 /** Tamanho do terminal em células, medido pelo xterm.js no renderer. */
@@ -602,6 +690,7 @@ export interface BigornaApi {
   automacoes: AutomacoesApi
   previa: PreviaApi
   historico: HistoricoApi
+  metricas: MetricasApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -650,6 +739,8 @@ export const IPC = {
   iaListar: 'ia:listar',
   evolucaoResumo: 'evolucao:resumo',
   evolucaoExportar: 'evolucao:exportar',
+  metricasLer: 'metricas:ler',
+  metricasNovoSprint: 'metricas:novo-sprint',
   previaAbrir: 'previa:abrir',
   previaPosicionar: 'previa:posicionar',
   previaRecarregar: 'previa:recarregar',
