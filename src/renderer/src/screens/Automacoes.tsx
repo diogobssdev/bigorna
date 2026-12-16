@@ -1,18 +1,12 @@
-import { useEffect, useState } from 'react'
-import {
-  COLUNAS,
-  LIMITES_AUTOMACAO,
-  type Automacao,
-  type EstadoDisparo,
-  type NovaAutomacao,
-  type QuemMoveu
-} from '../../../shared/api'
+import { useRef, useState } from 'react'
+import type { Automacao, EstadoDisparo, NovaAutomacao } from '../../../shared/api'
+import { ACAO, BOT_VAZIO, GATILHO, MODELOS, paraNova } from '../automacoes'
+import { CartaoBot } from '../components/CartaoBot'
+import { ConstrutorBot } from '../components/ConstrutorBot'
 import { Icon } from '../components/Icon'
-import { TopBar } from '../components/TopBar'
-import { mensagemDeErro, quando, useAutomacoes, useProjetos } from '../dados'
 import { Ilustracao } from '../components/Ilustracao'
-
-const QUEM: Record<QuemMoveu, string> = { qualquer: 'qualquer um', voce: 'você', ia: 'a IA' }
+import { TopBar } from '../components/TopBar'
+import { mensagemDeErro, quando, useAutomacoes, useCards, useProjetos } from '../dados'
 
 const ESTADO: Record<EstadoDisparo, string> = {
   pendente: 'esperando você',
@@ -22,64 +16,59 @@ const ESTADO: Record<EstadoDisparo, string> = {
   erro: 'erro'
 }
 
-const SUGERIDA: NovaAutomacao = {
-  nome: 'Revisão com o mentor',
-  coluna: 'Em revisão',
-  projetoId: null,
-  quem: 'qualquer',
-  acao: 'agente',
-  alvo: 'revisor-mentor',
-  confirmar: true,
-  limiteDia: 5
-}
-
-const VAZIA: NovaAutomacao = { ...SUGERIDA, nome: '', alvo: '' }
+/** Receita curta do modelo, numa linha. */
+const RECEITA_GATILHO: Record<NovaAutomacao['gatilho'], string> = { horario: 'horário', 'abrir-projeto': 'abrir projeto', movido: 'card movido' }
 
 interface AutomacoesProps {
   onVerCard: (cardId: string) => void
 }
 
-/** Regras quando, se, então: criar, ligar, desligar e ver cada disparo. */
+/** O que está aberto no construtor: um bot novo (talvez de um modelo) ou um que já existe. */
+type Construindo = { chave: number; inicial: NovaAutomacao; id: string | null } | null
+
+/** Bots da oficina: modelos prontos, os seus bots, o construtor e o registro. */
 export function Automacoes({ onVerCard }: AutomacoesProps): React.JSX.Element {
   const { automacoes, disparos } = useAutomacoes()
   const projetos = useProjetos()
-  const [nova, setNova] = useState<NovaAutomacao>(VAZIA)
-  const [agentes, setAgentes] = useState<string[]>([])
+  const cards = useCards() ?? []
+  const [construindo, setConstruindo] = useState<Construindo>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const proximaChave = useRef(1)
+  const construtorRef = useRef<HTMLElement>(null)
 
-  // Sugestões de agente: os do projeto escolhido, ou de todos os projetos.
-  useEffect(() => {
-    let vivo = true
-    const alvos = nova.projetoId ? projetos.filter((p) => p.id === nova.projetoId) : projetos
-    Promise.all(alvos.map((p) => window.bigorna.contexto.ler(p.id).catch(() => null)))
-      .then((lidos) => {
-        if (!vivo) return
-        const nomes = lidos.flatMap((c) => c?.agentes.filter((a) => a.existe).map((a) => a.caminho.replace(/^.*\//, '').replace(/\.md$/, '')) ?? [])
-        setAgentes([...new Set(nomes)])
-      })
-      .catch(() => undefined)
-    return () => {
-      vivo = false
-    }
-  }, [nova.projetoId, projetos])
-
-  const tentar = (acao: Promise<unknown>, depois?: () => void): void => {
+  const tentar = (acao: Promise<unknown>, depois?: () => void): Promise<void> => {
     setErro(null)
-    acao.then(() => depois?.()).catch((e: unknown) => setErro(mensagemDeErro(e)))
+    return acao.then(() => depois?.()).catch((e: unknown) => setErro(mensagemDeErro(e)))
   }
 
   const nomeProjeto = (id: string | null): string => (id ? (projetos.find((p) => p.id === id)?.nome ?? 'projeto removido') : 'qualquer projeto')
-  const frase = (a: Automacao | NovaAutomacao): string =>
-    `Quando um card de ${nomeProjeto(a.projetoId)} for para ${a.coluna}, movido por ${QUEM[a.quem]}, ` +
-    (a.acao === 'agente' ? `rodar o agente ${a.alvo || '(escolha um)'}.` : 'comentar no card.')
-  const mudar = (parcial: Partial<NovaAutomacao>): void => setNova((n) => ({ ...n, ...parcial }))
-  const valida = nova.nome.trim() !== '' && nova.alvo.trim() !== ''
+
+  const abrirConstrutor = (inicial: NovaAutomacao, id: string | null = null): void => {
+    setConstruindo({ chave: proximaChave.current++, inicial, id })
+    // Espera o construtor montar antes de rolar até ele.
+    requestAnimationFrame(() => construtorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
+  const salvar = async (bot: NovaAutomacao): Promise<void> => {
+    const id = construindo?.id
+    await tentar(id ? window.bigorna.automacoes.editar(id, bot) : window.bigorna.automacoes.criar(bot), () => setConstruindo(null))
+  }
+
+  const remover = (a: Automacao): void => {
+    if (construindo?.id === a.id) setConstruindo(null)
+    void tentar(window.bigorna.automacoes.remover(a.id))
+  }
+
+  const jaTem = (nome: string): boolean => automacoes.some((a) => a.nome === nome)
+  const ligados = automacoes.filter((a) => a.ligada).length
+  const rodaramHoje = automacoes.reduce((soma, a) => soma + a.hoje, 0)
+  const esperando = disparos.filter((d) => d.estado === 'pendente').length
 
   return (
     <section className="tela">
       <TopBar
         titulo="Automações"
-        subtitulo="Quando um card muda de coluna, a Bigorna chama um agente ou comenta. Com confirmação, limite por dia e registro."
+        subtitulo="Bots que cuidam do repetitivo: avisam das tarefas, chamam um agente ou rodam um comando. Sempre à vista, com limite por dia e registro."
       />
 
       {erro && (
@@ -88,158 +77,107 @@ export function Automacoes({ onVerCard }: AutomacoesProps): React.JSX.Element {
         </p>
       )}
 
-      <article className="painel config-secao">
-        <header className="painel-cabecalho">
-          <h3>Regras</h3>
+      <div className="bots-resumo">
+        <span>
+          <strong className="numero">{ligados}</strong> {ligados === 1 ? 'bot ligado' : 'bots ligados'}
+        </span>
+        <span>
+          <strong className="numero">{rodaramHoje}</strong> {rodaramHoje === 1 ? 'execução hoje' : 'execuções hoje'}
+        </span>
+        <span data-atencao={esperando > 0 || undefined}>
+          <strong className="numero">{esperando}</strong> esperando o seu sim
+        </span>
+        <button type="button" className="botao botao-brasa" onClick={() => abrirConstrutor(BOT_VAZIO)}>
+          <Icon nome="mais" tamanho={14} /> Novo bot
+        </button>
+      </div>
+
+      <section className="bots-secao" aria-labelledby="modelos-titulo">
+        <header className="bots-secao-cabecalho">
+          <h3 id="modelos-titulo">Modelos prontos</h3>
+          <span>Um clique liga. Dá para ajustar antes.</span>
+        </header>
+        <ul className="modelos">
+          {MODELOS.map((m) => {
+            const ativo = jaTem(m.bot.nome)
+            return (
+              <li key={m.id} className="modelo">
+                <span className="bot-icone" aria-hidden="true">
+                  <Icon nome={m.bot.icone} tamanho={20} />
+                </span>
+                <strong>{m.bot.nome}</strong>
+                <p>{m.porque}</p>
+                <span className="modelo-receita">
+                  <Icon nome={GATILHO[m.bot.gatilho].icone} tamanho={12} />
+                  {m.bot.gatilho === 'horario' ? `${m.bot.diasUteis ? 'dias úteis' : 'todo dia'} ${m.bot.hora}` : RECEITA_GATILHO[m.bot.gatilho]}
+                  <Icon nome="seta" tamanho={12} />
+                  <Icon nome={ACAO[m.bot.acao].icone} tamanho={12} />
+                  {m.bot.acao === 'tarefas' ? 'tarefas' : m.bot.alvo}
+                </span>
+                <div className="modelo-acoes">
+                  {ativo ? (
+                    <span className="chip modelo-ativo">
+                      <Icon nome="check" tamanho={12} /> Já está na oficina
+                    </span>
+                  ) : (
+                    <>
+                      <button type="button" className="botao botao-brasa" onClick={() => void tentar(window.bigorna.automacoes.criar(m.bot))}>
+                        Ativar
+                      </button>
+                      <button type="button" className="botao botao-fantasma" onClick={() => abrirConstrutor(m.bot)}>
+                        Ajustar antes
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      {construindo && (
+        <section className="bots-secao painel construtor-painel" ref={construtorRef} aria-labelledby="construtor-titulo">
+          <header className="bots-secao-cabecalho">
+            <h3 id="construtor-titulo">{construindo.id ? 'Ajustar bot' : 'Novo bot'}</h3>
+          </header>
+          <ConstrutorBot
+            key={construindo.chave}
+            inicial={construindo.inicial}
+            editando={construindo.id !== null}
+            projetos={projetos}
+            cards={cards}
+            onSalvar={salvar}
+            onCancelar={() => setConstruindo(null)}
+          />
+        </section>
+      )}
+
+      <section className="bots-secao" aria-labelledby="bots-titulo">
+        <header className="bots-secao-cabecalho">
+          <h3 id="bots-titulo">Seus bots</h3>
           <span className="numero">{automacoes.length}</span>
         </header>
         {automacoes.length === 0 ? (
-          <div className="automacao-vazia">
+          <div className="painel automacao-vazia">
             <Ilustracao nome="engrenagens" />
-            <p className="painel-vazio">Nenhuma regra ainda.</p>
-            <button type="button" className="botao" onClick={() => setNova(SUGERIDA)}>
-              <Icon nome="raio" tamanho={14} /> Usar a sugerida: revisor mentor em Em revisão
-            </button>
+            <p className="painel-vazio">Nenhum bot ainda. Ative um modelo acima ou monte o seu.</p>
           </div>
         ) : (
-          <ul className="automacoes-lista">
+          <ul className="bots">
             {automacoes.map((a) => (
-              <li key={a.id} data-desligada={!a.ligada || undefined}>
-                <label className="config-marcar" title={a.ligada ? 'Desligar' : 'Ligar'}>
-                  <input type="checkbox" checked={a.ligada} onChange={(e) => tentar(window.bigorna.automacoes.ligar(a.id, e.target.checked))} />
-                  <span className="sr-only">Ligada</span>
-                </label>
-                <div className="automacao-texto">
-                  <strong>{a.nome}</strong>
-                  <span>{frase(a)}</span>
-                  {a.acao === 'comentar' && <code>{a.alvo}</code>}
-                </div>
-                <span className="chip" data-atencao={!a.confirmar || undefined}>
-                  {a.confirmar ? 'pede confirmação' : 'roda sozinha'}
-                </span>
-                <span className="chip numero">
-                  {a.hoje} de {a.limiteDia} hoje
-                </span>
-                <button
-                  type="button"
-                  className="icone-botao"
-                  onClick={() => tentar(window.bigorna.automacoes.remover(a.id))}
-                  aria-label={`Remover a automação ${a.nome}`}
-                  title="Remover (o registro dos disparos vai junto)"
-                >
-                  <Icon nome="lixeira" tamanho={14} />
-                </button>
-              </li>
+              <CartaoBot
+                key={a.id}
+                bot={a}
+                nomeProjeto={nomeProjeto}
+                onLigar={(ligada) => void tentar(window.bigorna.automacoes.ligar(a.id, ligada))}
+                onEditar={() => abrirConstrutor(paraNova(a), a.id)}
+                onRemover={() => remover(a)}
+              />
             ))}
           </ul>
         )}
-      </article>
-
-      <article className="painel config-secao">
-        <header className="painel-cabecalho">
-          <h3>Nova regra</h3>
-        </header>
-        <form
-          className="agente-form automacao-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (valida) tentar(window.bigorna.automacoes.criar(nova), () => setNova(VAZIA))
-          }}
-        >
-          <label>
-            <span>Nome</span>
-            <input value={nova.nome} maxLength={LIMITES_AUTOMACAO.nome} placeholder="Revisão com o mentor" onChange={(e) => mudar({ nome: e.target.value })} />
-          </label>
-          <div className="mcps-campos">
-            <label>
-              <span>Quando o card for para</span>
-              <select value={nova.coluna} onChange={(e) => mudar({ coluna: e.target.value as NovaAutomacao['coluna'] })}>
-                {COLUNAS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Movido por</span>
-              <select value={nova.quem} onChange={(e) => mudar({ quem: e.target.value as QuemMoveu })}>
-                {(Object.keys(QUEM) as QuemMoveu[]).map((q) => (
-                  <option key={q} value={q}>
-                    {QUEM[q]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="mcps-campos">
-            <label>
-              <span>Se o card for do projeto</span>
-              <select value={nova.projetoId ?? ''} onChange={(e) => mudar({ projetoId: e.target.value || null })}>
-                <option value="">Qualquer projeto</option>
-                {projetos.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Então</span>
-              <select value={nova.acao} onChange={(e) => mudar({ acao: e.target.value as NovaAutomacao['acao'], alvo: '' })}>
-                <option value="agente">Rodar um agente do projeto</option>
-                <option value="comentar">Comentar no card</option>
-              </select>
-            </label>
-          </div>
-          {nova.acao === 'agente' ? (
-            <label>
-              <span>Agente</span>
-              <input value={nova.alvo} list="automacao-agentes" placeholder="revisor-mentor" onChange={(e) => mudar({ alvo: e.target.value.trim() })} />
-              <datalist id="automacao-agentes">
-                {agentes.map((a) => (
-                  <option key={a} value={a} />
-                ))}
-              </datalist>
-              <small>
-                Um subagente de .claude/agents no projeto do card. Ele abre numa aba nova do card, no modo de permissão do projeto.
-                Crie agentes em Contexto da IA.
-              </small>
-            </label>
-          ) : (
-            <label>
-              <span>Comentário</span>
-              <textarea rows={3} value={nova.alvo} maxLength={LIMITES_AUTOMACAO.comentario} onChange={(e) => mudar({ alvo: e.target.value })} />
-            </label>
-          )}
-          <div className="mcps-campos">
-            <label className="config-marcar">
-              <input type="checkbox" checked={nova.confirmar} onChange={(e) => mudar({ confirmar: e.target.checked })} />
-              <span>Pedir minha confirmação antes de rodar</span>
-            </label>
-            <label>
-              <span>Limite por dia</span>
-              <input
-                type="number"
-                className="campo-numero numero"
-                min={LIMITES_AUTOMACAO.limiteDia[0]}
-                max={LIMITES_AUTOMACAO.limiteDia[1]}
-                value={nova.limiteDia}
-                onChange={(e) => mudar({ limiteDia: Math.round(Number(e.target.value)) || 1 })}
-              />
-            </label>
-          </div>
-          {!nova.confirmar && (
-            <small className="alerta">Sem confirmação, a regra roda sozinha a cada movimento, até o limite do dia.</small>
-          )}
-          <p className="dica">{frase(nova)}</p>
-          <div className="mcps-acoes">
-            <button type="submit" className="botao botao-brasa" disabled={!valida}>
-              <Icon nome="mais" tamanho={14} /> Criar regra
-            </button>
-          </div>
-        </form>
-      </article>
+      </section>
 
       <article className="painel config-secao">
         <header className="painel-cabecalho">
@@ -259,9 +197,13 @@ export function Automacoes({ onVerCard }: AutomacoesProps): React.JSX.Element {
                   {d.nomeAutomacao}
                   {d.detalhe ? ` · ${d.detalhe}` : ''}
                 </span>
-                <button type="button" className="kcard-id registro-card" onClick={() => onVerCard(d.cardId)} title={d.tituloCard}>
-                  {d.cardId}
-                </button>
+                {d.cardId ? (
+                  <button type="button" className="kcard-id registro-card" onClick={() => d.cardId && onVerCard(d.cardId)} title={d.tituloCard ?? undefined}>
+                    {d.cardId}
+                  </button>
+                ) : (
+                  <span className="kcard-id registro-card">{d.projetoId ? nomeProjeto(d.projetoId) : 'Sprint'}</span>
+                )}
               </li>
             ))}
           </ol>

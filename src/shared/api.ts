@@ -241,33 +241,55 @@ export const QUEM_MOVEU = ['qualquer', 'voce', 'ia'] as const
 export type QuemMoveu = (typeof QUEM_MOVEU)[number]
 
 /**
- * O que a regra faz. "agente" abre uma aba nova do card e roda o Claude Code
- * pedindo o subagente do projeto; "comentar" só escreve no card.
+ * Quando o bot age. "movido": um card chegou numa coluna. "horario": todo dia
+ * (ou só nos dias úteis) num horário, com o app aberto. "abrir-projeto": a
+ * primeira vez no dia que um terminal abre na pasta do projeto.
  */
-export const ACOES_AUTOMACAO = ['agente', 'comentar'] as const
+export const GATILHOS = ['horario', 'abrir-projeto', 'movido'] as const
+export type Gatilho = (typeof GATILHOS)[number]
+
+/**
+ * O que o bot faz. "tarefas": manda as tarefas do Sprint (notificação do
+ * Windows e recado no app). "agente": abre o Claude Code pedindo um subagente
+ * do projeto. "comando": abre um terminal na pasta do projeto e roda o
+ * comando, sempre com o seu sim. "comentar": escreve no card (só ao mover).
+ */
+export const ACOES_AUTOMACAO = ['tarefas', 'agente', 'comando', 'comentar'] as const
 export type AcaoAutomacao = (typeof ACOES_AUTOMACAO)[number]
+
+/** Ícones que um bot pode usar (nomes do componente Icon). */
+export const ICONES_BOT = ['raio', 'robo', 'relogio', 'mensagem', 'terminal', 'escudo', 'sprint', 'check', 'evolucao'] as const
+export type IconeBot = (typeof ICONES_BOT)[number]
 
 export interface Automacao {
   id: string
   nome: string
+  icone: IconeBot
   ligada: boolean
-  /** Quando: o card chegou nesta coluna. */
-  coluna: Coluna
-  /** Se: só cards deste projeto (null = qualquer). */
+  gatilho: Gatilho
+  /** movido: a coluna de chegada. */
+  coluna: Coluna | null
+  /** horario: "HH:MM", no relógio da máquina. */
+  hora: string | null
+  /** horario: só de segunda a sexta. */
+  diasUteis: boolean
+  /** Só este projeto (null = qualquer). No horário, é onde o agente ou o comando rodam. */
   projetoId: string | null
-  /** Se: movido por quem. */
+  /** movido: por quem. */
   quem: QuemMoveu
   acao: AcaoAutomacao
-  /** Nome do subagente (acao = agente) ou texto do comentário (acao = comentar). */
+  /** Agente (nome do arquivo), comando (uma linha) ou texto do comentário. Vazio em "tarefas". */
   alvo: string
-  /** Pede o seu sim antes de cada execução. */
+  /** Pede o seu sim antes de cada execução. Comando pede sempre. */
   confirmar: boolean
   limiteDia: number
   /** Execuções hoje, para mostrar perto do limite. */
   hoje: number
+  /** O último disparo, para o card do bot. */
+  ultimo: { estado: EstadoDisparo; criadoEm: string; detalhe: string } | null
 }
 
-export type NovaAutomacao = Omit<Automacao, 'id' | 'ligada' | 'hoje'>
+export type NovaAutomacao = Omit<Automacao, 'id' | 'ligada' | 'hoje' | 'ultimo'>
 
 export type EstadoDisparo = 'pendente' | 'executado' | 'recusado' | 'limite' | 'erro'
 
@@ -275,24 +297,41 @@ export interface Disparo {
   id: number
   automacaoId: string
   nomeAutomacao: string
-  cardId: string
-  tituloCard: string
+  /** Card que disparou (gatilho "movido"); null nos outros. */
+  cardId: string | null
+  tituloCard: string | null
+  projetoId: string | null
   estado: EstadoDisparo
   detalhe: string
+  /** Texto que o bot mandou (ação "tarefas") ou o comando que ele roda. */
+  mensagem: string
   criadoEm: string
 }
 
 export const LIMITES_AUTOMACAO = {
   nome: 80,
   comentario: 2_000,
+  comando: 300,
   limiteDia: [1, 50] as const,
   /** Quantos disparos o registro mostra. */
   registro: 200
 } as const
 
+export const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** Aba que o main pede para um disparo aprovado: do card, ou do projeto quando não há card. */
+export interface AbaDeDisparo {
+  disparoId: number
+  cardId: string | null
+  projetoId: string | null
+  /** "agente" abre o Claude Code; "comando" só roda o comando no shell. */
+  tipo: 'agente' | 'comando'
+}
+
 export interface AutomacoesApi {
   listar: () => Promise<Automacao[]>
   criar: (nova: NovaAutomacao) => Promise<Automacao>
+  editar: (id: string, nova: NovaAutomacao) => Promise<Automacao>
   ligar: (id: string, ligada: boolean) => Promise<void>
   remover: (id: string) => Promise<void>
   disparos: () => Promise<Disparo[]>
@@ -300,8 +339,8 @@ export interface AutomacoesApi {
   confirmar: (disparoId: number) => Promise<void>
   recusar: (disparoId: number) => Promise<void>
   aoMudar: (ouvinte: () => void) => Desinscrever
-  /** O main pede uma aba nova do card para rodar o agente de um disparo. */
-  aoAbrirTerminal: (ouvinte: (cardId: string, disparoId: number) => void) => Desinscrever
+  /** O main pede uma aba nova para rodar o agente ou o comando de um disparo. */
+  aoAbrirTerminal: (ouvinte: (aba: AbaDeDisparo) => void) => Desinscrever
 }
 
 /* ───────────────────────── Sessões de IA ───────────────────────── */
@@ -759,6 +798,7 @@ export const IPC = {
   automacoesListar: 'automacoes:listar',
   automacoesCriar: 'automacoes:criar',
   automacoesLigar: 'automacoes:ligar',
+  automacoesEditar: 'automacoes:editar',
   automacoesRemover: 'automacoes:remover',
   automacoesDisparos: 'automacoes:disparos',
   automacoesConfirmar: 'automacoes:confirmar',

@@ -147,7 +147,7 @@ export function Seguranca({ onVerCard, onNavegar }: SegurancaProps): React.JSX.E
       nivel: 'alto',
       icone: 'raio',
       titulo: `${pendentes.length} ${pendentes.length === 1 ? 'automação espera' : 'automações esperam'} o seu sim`,
-      detalhe: pendentes.map((d) => `${d.nomeAutomacao} em ${d.cardId}`).slice(0, 3).join(' · '),
+      detalhe: pendentes.map((d) => (d.cardId ? `${d.nomeAutomacao} em ${d.cardId}` : d.nomeAutomacao)).slice(0, 3).join(' · '),
       acao: { rotulo: 'Ver automações', executar: () => onNavegar('automacoes') }
     })
   }

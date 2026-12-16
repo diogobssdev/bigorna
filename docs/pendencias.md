@@ -41,7 +41,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Atalhos renumerados de novo**: Automações em Ctrl+7, Segurança em Ctrl+8, Configurações em Ctrl+9.
 - [ ] **Rodar o revisor mentor de verdade por uma regra.** O pedido chega certo ao `claude` (testado com um executável falso); a revisão de um diff real não.
 - [ ] **Agente no worktree**: com worktree ligado, o agente precisa estar commitado. A regra avisa no registro quando não está.
-- [ ] **Mais gatilhos** (subtarefa concluída, horário, card parado) e ações (mover card, avisar no Teams) ficam para depois.
+- [ ] **Mais gatilhos** (subtarefa concluída, card parado) e ações (mover card, avisar no Teams) ficam para depois. Horário e abrir projeto entraram na Oficina v2.
 
 ## Pacote 6 (15/12/2026), em revisão
 
@@ -60,6 +60,17 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Atualização automática.** Precisa de um lugar para publicar as versões (ex.: Releases do GitHub) e do `electron-updater`, que é dependência nova. Como checar atualização fala com a internet, deve ser opção ligada por você, não padrão.
 - [x] **Ícone próprio.** `build/icon.ico` (16 a 256 px) no app e no instalador, `resources/icon.png` na janela do `npm run dev` e a lateral do instalador em `build/instalador-lateral.bmp`.
 
+## Oficina v2 (15/12/2026), branch feat/oficina-v2
+
+- [x] **Abas de projeto no Terminal**: faixa com os projetos, + para adicionar pasta, Ctrl+Alt+←/→ troca de projeto. Configurações só ajusta.
+- [x] **Métricas do Sprint**: resumo em cima do quadro e aba Métricas com burndown em pontos (P=1, M=2, G=3), ritmo por dia e semana, tempo médio por coluna e quem criou cada card. Sprint configurável (início e duração, "Novo sprint").
+- [x] **Segurança redesenhada**: resumo do dia, "Precisa da sua atenção" e linha do tempo com filtros e ícones por tipo.
+- [x] **Evolução**: radar de competências (hoje e há 30 dias), XP no tempo com as subidas de nível e trilha com marcos.
+- [x] **Bots nas Automações**: gatilhos num horário, ao abrir um projeto e ao mover um card; ações mandar as tarefas do dia (notificação do Windows e recado no app), chamar um agente, rodar um comando (sempre com confirmação) e comentar. Construtor com prévia, quatro modelos prontos e cartão por bot com liga/desliga e última execução. As regras antigas viram bots "ao mover um card".
+- [ ] **Bots de horário só rodam com o app aberto.** Se o app abrir depois da hora, o bot roda uma vez naquele dia.
+- [ ] **Notificação do Windows no app instalado**: no `npm run dev` ela aparece com o nome do Electron; conferir nome e ícone no instalador.
+- [ ] **Métricas antigas**: o tempo por coluna depende do texto dos eventos de movimento; cards movidos antes deste pacote contam igual, mas sprints só existem a partir do primeiro "Novo sprint".
+
 ## Para você decidir ou fazer
 
 - [ ] **Revisar e subir a branch.** Os commits estão só na sua máquina, em `feat/mcp-local`. Nada foi enviado ao GitHub e nenhum PR foi aberto: isso espera a sua permissão.
@@ -76,7 +87,7 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 
 ## Fase 3: agentes e automações
 
-- [x] **Automações** ao mudar de coluna (pacote 5). Outros gatilhos ficam para depois.
+- [x] **Automações** ao mudar de coluna (pacote 5), num horário e ao abrir um projeto (Oficina v2).
 - [x] **Disparar agentes automaticamente**: o revisor mentor roda por uma regra das Automações (pacote 5).
 - [ ] **Escopo de usuário** no Contexto da IA (`~/.claude/CLAUDE.md` e agentes pessoais). Hoje a tela só edita arquivos dentro das pastas de projeto cadastradas, de propósito.
 - [ ] **Conferir os agentes gerados no Claude Code de verdade.** O arquivo segue o formato da documentação (frontmatter com `name`, `description`, `tools`, `model`), mas não houve uma sessão real chamando um agente criado pela Bigorna.

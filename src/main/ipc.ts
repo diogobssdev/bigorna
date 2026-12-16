@@ -6,6 +6,7 @@ import {
   type Card,
   type CardDetalhe,
   type ConfigProjeto,
+  type AbaDeDisparo,
   type Automacao,
   type ContextoProjeto,
   type Disparo,
@@ -23,6 +24,7 @@ import {
 import {
   confirmarDisparo,
   criarAutomacao,
+  editarAutomacao,
   iniciarAutomacoes,
   ligarAutomacao,
   listarAutomacoes,
@@ -169,6 +171,7 @@ export function registrarIpcKanban(): void {
   handle(IPC.automacoesListar, (): Automacao[] => listarAutomacoes())
   handle(IPC.automacoesCriar, (nova): Automacao => criarAutomacao(nova))
   handle(IPC.automacoesLigar, (id, ligada): void => ligarAutomacao(id, ligada))
+  handle(IPC.automacoesEditar, (id, nova): Automacao => editarAutomacao(id, nova))
   handle(IPC.automacoesRemover, (id): void => removerAutomacao(id))
   handle(IPC.automacoesDisparos, (): Disparo[] => listarDisparos())
   handle(IPC.automacoesConfirmar, (id): Promise<void> => confirmarDisparo(id))
@@ -201,7 +204,7 @@ export function registrarIpcKanban(): void {
   mudancas.on('automacoes', () => paraTodas(IPC.automacoesMudou))
   mudancas.on('historico', () => paraTodas(IPC.historicoMudou))
   // Disparo de agente aprovado: a janela abre uma aba nova do card para ele.
-  mudancas.on('automacao-abrir', (cardId: string, disparoId: number) => paraTodas(IPC.automacoesAbrirTerminal, cardId, disparoId))
+  mudancas.on('automacao-abrir', (aba: AbaDeDisparo) => paraTodas(IPC.automacoesAbrirTerminal, aba))
   iniciarAutomacoes()
   mudancasIa.on('sessoes', (sessoes: SessaoIa[]) => paraTodas(IPC.iaMudou, sessoes))
 }

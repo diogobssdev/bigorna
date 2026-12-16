@@ -4,10 +4,20 @@ import { delimiter, join } from 'node:path'
 import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
 import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type PerfilConta, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
-import { consumirPedidoDeAgente } from './automacoes'
+import { consumirPedido } from './automacoes'
 import { lerConversa } from './historico'
 import { esquecerTerminalIa, registrarTerminalIa } from './ia'
-import { ErroKanban, comPerfil, definirPerfilDoCard, idCard, lerCard, projetoDoCard, projetoPorId, registrarEventoExterno } from './kanban'
+import {
+  ErroKanban,
+  comPerfil,
+  definirPerfilDoCard,
+  idCard,
+  lerCard,
+  mudancas,
+  projetoDoCard,
+  projetoPorId,
+  registrarEventoExterno
+} from './kanban'
 import { nomeDoPerfil, perfilPorId } from './perfis'
 import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
@@ -129,7 +139,8 @@ function comandoClaude(sessao: Sessao, pedido?: string): string {
   if (sessao.retomar && !pedido) partes.push('--resume', citar(sessao.retomar, sessao.shell.tipo))
   // Só o id vai no comando: o conteúdo do card a IA lê pelo MCP. Assim nenhum
   // texto escrito no card chega ao shell como comando.
-  else if (sessao.cardId) partes.push(citar(pedido ?? promptDoCard(sessao.cardId), sessao.shell.tipo))
+  else if (pedido) partes.push(citar(pedido, sessao.shell.tipo))
+  else if (sessao.cardId) partes.push(citar(promptDoCard(sessao.cardId), sessao.shell.tipo))
   return `${partes.join(' ')}\r`
 }
 
@@ -306,6 +317,9 @@ function abrir(
   sessoes.set(id, sessao)
   registrarTerminalIa(id, cardId, nomeDoPerfil(perfil), perfil?.id ?? null)
   observarJanela(janela)
+  // Bots "ao abrir o projeto" olham o projeto da aba: o do card, ou o da aba livre.
+  const projetoDaAba = cardId ? (projetoDoCard(cardId)?.id ?? null) : projetoId
+  if (projetoDaAba) mudancas.emit('projeto-aberto', projetoDaAba)
 
   pty.onData((dados) => {
     sessao.pendente += dados
@@ -388,11 +402,18 @@ export function registrarTerminal(): void {
     const sessao = sessaoDe(event.sender, id)
     if (!sessao) return
     // Pedido de automação: o texto vem do main e vale uma vez. Disparo
-    // desconhecido não roda nada, em vez de cair no pedido comum.
+    // desconhecido não roda nada, em vez de cair no pedido comum. Um bot de
+    // comando usa o mesmo canal: a aba é visível e o comando foi aprovado.
     let pedido: string | undefined
     if (disparoId !== undefined) {
-      pedido = consumirPedidoDeAgente(disparoId, sessao.cardId) ?? undefined
-      if (!pedido) return
+      const aprovado = consumirPedido(disparoId, sessao.cardId, sessao.projetoId)
+      if (!aprovado) return
+      if (aprovado.tipo === 'comando') {
+        sessao.pty.write(`${aprovado.texto}\r`)
+        if (sessao.cardId) registrarEventoExterno(sessao.cardId, 'comando', 'sistema', aprovado.texto)
+        return
+      }
+      pedido = aprovado.texto
     }
     sessao.pty.write(comandoClaude(sessao, pedido))
     const cardId = sessao.cardId

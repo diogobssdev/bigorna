@@ -126,6 +126,54 @@ const MIGRACOES: string[] = [
     criado_em TEXT NOT NULL
   );
   CREATE INDEX eventos_por_tipo ON eventos(tipo, criado_em);
+  `,
+  // Bots: gatilho de horário e de abrir projeto, ações de tarefas e comando.
+  // coluna e card_id deixam de ser obrigatórios, o que o SQLite só faz
+  // recriando a tabela. A ordem evita que o DROP apague em cascata: a tabela
+  // nova de disparos aponta para automacoes_nova, e o RENAME corrige a FK.
+  `
+  CREATE TABLE automacoes_nova (
+    id TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    icone TEXT NOT NULL DEFAULT 'raio',
+    ligada INTEGER NOT NULL DEFAULT 1,
+    gatilho TEXT NOT NULL DEFAULT 'movido',
+    coluna TEXT,
+    hora TEXT,
+    dias_uteis INTEGER NOT NULL DEFAULT 0,
+    projeto_id TEXT REFERENCES projetos(id) ON DELETE CASCADE,
+    quem TEXT NOT NULL DEFAULT 'qualquer',
+    acao TEXT NOT NULL,
+    alvo TEXT NOT NULL DEFAULT '',
+    confirmar INTEGER NOT NULL DEFAULT 1,
+    limite_dia INTEGER NOT NULL DEFAULT 5,
+    criado_em TEXT NOT NULL,
+    armado_em TEXT
+  );
+  INSERT INTO automacoes_nova (id, nome, icone, ligada, gatilho, coluna, projeto_id, quem, acao, alvo, confirmar, limite_dia, criado_em)
+    SELECT id, nome, CASE acao WHEN 'agente' THEN 'robo' ELSE 'mensagem' END, ligada, 'movido', coluna, projeto_id, quem, acao, alvo,
+      confirmar, limite_dia, criado_em
+    FROM automacoes;
+
+  CREATE TABLE disparos_nova (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    automacao_id TEXT NOT NULL REFERENCES automacoes_nova(id) ON DELETE CASCADE,
+    card_id TEXT REFERENCES cards(id) ON DELETE CASCADE,
+    projeto_id TEXT REFERENCES projetos(id) ON DELETE SET NULL,
+    estado TEXT NOT NULL,
+    detalhe TEXT NOT NULL DEFAULT '',
+    mensagem TEXT NOT NULL DEFAULT '',
+    criado_em TEXT NOT NULL,
+    resolvido_em TEXT
+  );
+  INSERT INTO disparos_nova (id, automacao_id, card_id, estado, detalhe, criado_em, resolvido_em)
+    SELECT id, automacao_id, card_id, estado, detalhe, criado_em, resolvido_em FROM disparos;
+
+  DROP TABLE disparos;
+  DROP TABLE automacoes;
+  ALTER TABLE automacoes_nova RENAME TO automacoes;
+  ALTER TABLE disparos_nova RENAME TO disparos;
+  CREATE INDEX disparos_por_automacao ON disparos(automacao_id, criado_em);
   `
 ]
 

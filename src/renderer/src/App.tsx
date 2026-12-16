@@ -84,14 +84,18 @@ export function App(): React.JSX.Element {
     })
   }, [])
 
-  // Automação aprovada: aba própria, ao lado da aba do card, rodando o agente.
+  // Bot aprovado: aba própria (do card ou do projeto) rodando o agente ou o
+  // comando. O que roda vem do main; a aba só diz qual disparo ela é.
   useEffect(() => {
-    return window.bigorna.automacoes.aoAbrirTerminal((cardId, disparoId) => {
+    return window.bigorna.automacoes.aoAbrirTerminal(({ cardId, projetoId, disparoId }) => {
       const nova = proximaChave.current++
       setTerminais((t) =>
         t.abas.length >= MAX_ABAS
           ? t
-          : { abas: [...t.abas, { chave: nova, cardId, iniciarClaude: true, perfilId: undefined, disparoId }], ativa: nova }
+          : {
+              abas: [...t.abas, { chave: nova, cardId, projetoId: cardId ? undefined : projetoId, iniciarClaude: true, perfilId: undefined, disparoId }],
+              ativa: nova
+            }
       )
       setTela('workspace')
     })
@@ -186,7 +190,7 @@ export function App(): React.JSX.Element {
           onVerCard={verCard}
         />
       </main>
-      <AvisosAutomacao />
+      <AvisosAutomacao onAbrirSprint={() => setTela('sprint')} />
       {foco && <ModoFoco estado={foco} onMudar={setFoco} onSair={() => setFoco(null)} />}
       {paletaAberta && (
         <Paleta
