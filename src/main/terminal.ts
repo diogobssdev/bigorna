@@ -131,8 +131,43 @@ function comandoClaude(sessao: Sessao, pedido?: string): string {
   return `${partes.join(' ')}\r`
 }
 
+/**
+ * Args do PowerShell com uma função `claude` que põe no Claude digitado à mão
+ * as mesmas opções do botão: MCP, hooks e status line da Bigorna, e o modo de
+ * permissão explícito. Sem isso a sessão fica invisível para o app (sem status,
+ * uso nem histórico). Vai por -EncodedCommand para nenhum caminho passar pelas
+ * regras de aspas da linha de comando do Windows; -NoExit roda depois do
+ * perfil do usuário, então vale mesmo que ele tenha um alias próprio.
+ */
+function argsComClaude(shell: Shell, cardId: string | null): string[] {
+  const local = conexaoLocal()
+  if (shell.tipo !== 'powershell' || !local) return shell.args
+  const c = (valor: string): string => citar(valor, 'powershell')
+  const script = [
+    'function global:claude {',
+    // O executável de verdade (exe, cmd ou ps1 do npm), nunca esta função.
+    "  $real = Get-Command -Name 'claude' -CommandType Application, ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1",
+    "  if (-not $real) { Write-Error 'Claude Code não encontrado no PATH'; return }",
+    // Subcomando (claude mcp, claude update), ajuda, versão ou o comando que o
+    // próprio app digita (já traz --settings) seguem como vieram. Abrir uma
+    // conversa é: sem argumentos, só opções, ou um pedido entre aspas.
+    "  $passa = $args -contains '--settings' -or ($args | Where-Object { $_ -in '-v', '--version', '-h', '--help' }) -or",
+    "    ($args.Count -gt 0 -and -not \"$($args[0])\".StartsWith('-') -and \"$($args[0])\" -notmatch '\\s')",
+    '  if ($passa) { & $real.Source @args; return }',
+    // Quem digita --permission-mode escolheu; senão vale o do projeto, nunca um automático herdado.
+    `  $modo = if ($args -contains '--permission-mode') { @() } else { @('--permission-mode', ${c(modoDoCard(cardId))}) }`,
+    `  & $real.Source @modo --mcp-config ${c(local.arquivoMcp)} --settings ${c(local.arquivoSettings)} @args`,
+    '}'
+  ].join('\n')
+  return [...shell.args, '-NoExit', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]
+}
+
 function modoDaSessao(sessao: Sessao): string {
-  const modo = sessao.cardId ? projetoDoCard(sessao.cardId)?.modoPermissao : undefined
+  return modoDoCard(sessao.cardId)
+}
+
+function modoDoCard(cardId: string | null): string {
+  const modo = cardId ? projetoDoCard(cardId)?.modoPermissao : undefined
   return modo && (MODOS_PERMISSAO as readonly string[]).includes(modo) ? modo : 'default'
 }
 
@@ -254,7 +289,7 @@ function abrir(
 
   const id = proximoId++
   const shell = escolherShell()
-  const pty = spawn(shell.arquivo, shell.args, {
+  const pty = spawn(shell.arquivo, argsComClaude(shell, cardId), {
     name: 'xterm-256color',
     cols: tamanho.cols,
     rows: tamanho.rows,

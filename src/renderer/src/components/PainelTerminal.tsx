@@ -131,13 +131,28 @@ export function PainelTerminal({
     term.loadAddon(ajuste)
     termRef.current = term
 
+    // Os hooks só existem quando a Bigorna abre o Claude; digitado à mão no
+    // shell, ele chega sem eles. O Claude Code liga o modo 2031 (avisos de tema)
+    // ao abrir e desliga ao sair, e o PowerShell nunca usa esse modo: é o sinal
+    // de que ele está na tela, venha de onde vier.
+    let claudeNaTela = false
+    // false: o xterm segue tratando os outros modos da mesma sequência.
+    term.parser.registerCsiHandler({ prefix: '?', final: 'h' }, (params) => {
+      if (params.includes(2031)) claudeNaTela = true
+      return false
+    })
+    term.parser.registerCsiHandler({ prefix: '?', final: 'l' }, (params) => {
+      if (params.includes(2031)) claudeNaTela = false
+      return false
+    })
+
     // Ctrl+C com seleção copia (como no Windows Terminal); sem seleção, interrompe.
     // Ctrl+1..9 ficam com o app, para trocar de tela.
     term.attachCustomKeyEventHandler((evento) => {
       // Shift+Enter com o Claude Code aberto quebra a linha em vez de enviar.
       // No shell puro segue como Enter: o ESC apagaria a linha do PowerShell.
       const shiftEnter = evento.key === 'Enter' && evento.shiftKey && !evento.ctrlKey && !evento.altKey && !evento.metaKey
-      if (shiftEnter && claudeAberto.current) {
+      if (shiftEnter && (claudeAberto.current || claudeNaTela)) {
         if (evento.type === 'keydown') {
           // Sem isso o keypress que vem depois mandaria o Enter mesmo assim.
           evento.preventDefault()
