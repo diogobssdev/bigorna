@@ -43,7 +43,8 @@ export function App(): React.JSX.Element {
       .catch(() => setVersao(undefined))
   }, [])
 
-  const abrirAba = useCallback((cardId: string | null, iniciarClaude: boolean, perfilId: string | null = null): void => {
+  const abrirAba = useCallback(
+    (cardId: string | null, iniciarClaude: boolean, perfilId: string | null = null, projetoId: string | null = null): void => {
     // A chave sai antes do updater: o StrictMode chama updaters duas vezes.
     const nova = proximaChave.current++
     setTerminais((t) => {
@@ -56,10 +57,12 @@ export function App(): React.JSX.Element {
       // nova começa lendo a passagem de contexto do card.
       const abas = existente ? t.abas.filter((a) => a.chave !== existente.chave) : t.abas
       if (abas.length >= MAX_ABAS) return t
-      return { abas: [...abas, { chave: nova, cardId, iniciarClaude, perfilId }], ativa: nova }
+      return { abas: [...abas, { chave: nova, cardId, iniciarClaude, perfilId, projetoId: cardId ? undefined : projetoId }], ativa: nova }
     })
     setTela('workspace')
-  }, [])
+    },
+    []
+  )
 
   // Conversa antiga: aba própria que roda claude --resume onde ela rodou.
   const retomarConversa = useCallback((conversa: ConversaAntiga): void => {
@@ -168,7 +171,7 @@ export function App(): React.JSX.Element {
         {tela === 'evolucao' && <Evolucao onVerCard={verCard} />}
         {tela === 'automacoes' && <Automacoes onVerCard={verCard} />}
         {tela === 'seguranca' && <Seguranca onVerCard={verCard} />}
-        {tela === 'config' && <Configuracoes />}
+        {tela === 'config' && <Configuracoes onIrParaTerminal={() => setTela('workspace')} />}
       </main>
       {/* Os terminais nunca desmontam: sair da tela não pode matar a sessão do Claude. */}
       <main className="conteudo conteudo-terminal" hidden={tela !== 'workspace'}>
@@ -178,7 +181,7 @@ export function App(): React.JSX.Element {
           abaAtiva={abaAtiva}
           onAtivar={setAbaAtiva}
           onFechar={fecharAba}
-          onNova={() => abrirAba(null, false)}
+          onNova={(projetoId) => abrirAba(null, false, null, projetoId)}
           onRetomar={retomarConversa}
           onVerCard={verCard}
         />

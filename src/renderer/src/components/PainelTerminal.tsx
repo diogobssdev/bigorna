@@ -13,6 +13,8 @@ interface PainelTerminalProps {
   ativo: boolean
   /** Card desta aba: o shell abre na pasta do projeto dele. */
   cardId?: string | null
+  /** Projeto da aba sem card: o shell abre na pasta dele. */
+  projetoId?: string | null
   /** Perfil de conta: o main põe o CLAUDE_CONFIG_DIR dele no shell. undefined = o último do card. */
   perfilId?: string | null
   /** Aba aberta por uma automação: o Claude Code começa com o pedido dela, montado no main. */
@@ -79,6 +81,7 @@ export function PainelTerminal({
   ativo,
   cardId = null,
   perfilId,
+  projetoId = null,
   disparoId,
   iniciarClaude = false,
   retomarId,
@@ -160,6 +163,8 @@ export function PainelTerminal({
         }
         return false
       }
+      // Ctrl+Alt+←/→ trocam de projeto: ficam com o app, não com o shell.
+      if (evento.ctrlKey && evento.altKey && (evento.key === 'ArrowLeft' || evento.key === 'ArrowRight')) return false
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
       if (evento.shiftKey && evento.key.toLowerCase() === 'f') return false
@@ -185,7 +190,7 @@ export function PainelTerminal({
       ajustar()
 
       const tamanho = { cols: term.cols, rows: term.rows }
-      const sessao = retomarId ? await api.retomar(tamanho, retomarId) : await api.abrir(tamanho, cardId ?? undefined, perfilId)
+      const sessao = retomarId ? await api.retomar(tamanho, retomarId) : await api.abrir(tamanho, cardId ?? undefined, perfilId, projetoId ?? undefined)
       if (cancelado) {
         api.fechar(sessao.id)
         return
@@ -248,7 +253,7 @@ export function PainelTerminal({
       termRef.current = null
       term.dispose()
     }
-  }, [geracao, cardId, perfilId, retomarId])
+  }, [geracao, cardId, perfilId, retomarId, projetoId])
 
   useEffect(() => {
     if (ativo && estado === 'vivo') termRef.current?.focus()

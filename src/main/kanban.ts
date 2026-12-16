@@ -525,7 +525,7 @@ export function semearBoasVindas(): void {
     {
       titulo: 'Ligue um projeto seu',
       descricao:
-        'Em Configurações, adicione a pasta de um repositório. Depois escolha esse projeto num card: o Claude Code vai abrir direto nela.',
+        'No Terminal, use o + nas abas de projeto para adicionar a pasta de um repositório. Depois escolha esse projeto num card: o Claude Code vai abrir direto nela.',
       criterios: 'Projeto adicionado\nCard ligado ao projeto',
       stack: ['Bigorna'],
       tamanho: 'P'

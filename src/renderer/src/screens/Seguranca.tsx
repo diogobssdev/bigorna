@@ -117,7 +117,7 @@ export function Seguranca({ onVerCard }: SegurancaProps): React.JSX.Element {
           <h3>Permissões por projeto e agente</h3>
         </header>
         {projetos.length === 0 ? (
-          <p className="config-vazio">Nenhum projeto ainda. Adicione um em Configurações.</p>
+          <p className="config-vazio">Nenhum projeto ainda. Adicione um pelo + nas abas de projeto do Terminal.</p>
         ) : (
           <ul className="seguranca-projetos">
             {projetos.map((p) => (

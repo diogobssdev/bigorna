@@ -18,8 +18,13 @@ import {
 const ROTULO_TEMA: Record<Tema, string> = { escuro: 'Escuro', claro: 'Claro', sistema: 'Seguir o Windows' }
 import { MODOS } from '../permissoes'
 
+interface ConfiguracoesProps {
+  /** Projetos novos entram pelas abas do Terminal; daqui só se ajusta. */
+  onIrParaTerminal: () => void
+}
+
 /** Projetos e preferências. O retrato do que está ligado mora na tela Segurança. */
-export function Configuracoes(): React.JSX.Element {
+export function Configuracoes({ onIrParaTerminal }: ConfiguracoesProps): React.JSX.Element {
   const projetos = useProjetos()
   const preferencias = usePreferencias()
   const perfis = usePerfis()
@@ -44,16 +49,19 @@ export function Configuracoes(): React.JSX.Element {
       <article className="painel config-secao">
         <header className="painel-cabecalho">
           <h3>Projetos</h3>
-          <button type="button" className="botao botao-brasa" onClick={() => tentar(window.bigorna.projetos.adicionar())}>
-            <Icon nome="pasta" tamanho={14} />
-            Adicionar pasta
-          </button>
         </header>
         <p className="config-texto">
-          Um projeto é a pasta de um repositório. O card ligado a um projeto abre o terminal e o Claude Code direto nela.
+          Um projeto é a pasta de um repositório. Para adicionar um, use o <strong>+</strong> nas abas de projeto do Terminal.
+          Aqui você ajusta como cada um abre o Claude Code.
         </p>
         {projetos.length === 0 ? (
-          <p className="config-vazio">Nenhum projeto ainda.</p>
+          <div className="config-vazio">
+            <p>Nenhum projeto ainda.</p>
+            <button type="button" className="botao botao-brasa" onClick={onIrParaTerminal}>
+              <Icon nome="terminal" tamanho={14} />
+              Adicionar pelo Terminal
+            </button>
+          </div>
         ) : (
           <ul className="config-lista">
             {projetos.map((p) => (

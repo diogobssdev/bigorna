@@ -631,7 +631,130 @@ input[type='checkbox'] {
 /* ───────────── Workspace ───────────── */
 
 .workspace-topo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
   margin-bottom: var(--espaco-3);
+}
+
+/* Abas de projeto: a camada de cima, uma pasta por aba, com a brasa embaixo da ativa. */
+.faixa-projetos {
+  display: flex;
+  align-items: stretch;
+  gap: var(--espaco-1);
+  border-bottom: 1px solid var(--cor-borda-suave);
+}
+
+.faixa-projetos ul {
+  display: flex;
+  gap: var(--espaco-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.faixa-projeto {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  max-width: 240px;
+  padding: var(--espaco-2) var(--espaco-3) var(--espaco-3);
+  border: 0;
+  border-radius: var(--raio) var(--raio) 0 0;
+  background: none;
+  color: var(--cor-texto-apagado);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--duracao-rapida) var(--curva-suave), background-color var(--duracao-rapida) var(--curva-suave);
+}
+
+.faixa-projeto::after {
+  position: absolute;
+  right: var(--espaco-3);
+  bottom: -1px;
+  left: var(--espaco-3);
+  height: 2px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-brasa);
+  box-shadow: 0 0 8px var(--cor-brasa-brilho);
+  content: '';
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition: transform var(--duracao-painel) var(--curva-saida), opacity var(--duracao-rapida) var(--curva-suave);
+}
+
+.faixa-projeto:hover {
+  background: var(--cor-superficie);
+  color: var(--cor-texto-secundario);
+}
+
+.faixa-projeto[data-ativo] {
+  color: var(--cor-texto);
+}
+
+.faixa-projeto[data-ativo] svg {
+  color: var(--cor-brasa);
+}
+
+.faixa-projeto[data-ativo]::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.faixa-projeto:focus-visible,
+.faixa-projeto-novo:focus-visible {
+  box-shadow: var(--halo-foco);
+  outline: none;
+}
+
+.faixa-projeto-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faixa-projeto-contador {
+  min-width: 18px;
+  padding: 0 var(--espaco-1);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie-elevada);
+  color: var(--cor-texto-secundario);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-mini);
+  text-align: center;
+}
+
+.faixa-projeto[data-ativo] .faixa-projeto-contador {
+  background: var(--cor-brasa-tenue);
+  color: var(--cor-brasa);
+}
+
+.faixa-projeto-novo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--espaco-1);
+  margin: var(--espaco-1) 0 var(--espaco-2);
+  padding: 0 var(--espaco-3);
+  border: 1px dashed var(--cor-borda);
+  border-radius: var(--raio);
+  background: none;
+  color: var(--cor-texto-apagado);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+  cursor: pointer;
+  transition: color var(--duracao-rapida) var(--curva-suave), border-color var(--duracao-rapida) var(--curva-suave);
+}
+
+.faixa-projeto-novo:hover {
+  border-color: var(--cor-brasa);
+  color: var(--cor-brasa);
 }
 
 .workspace-abas {
@@ -1000,6 +1123,10 @@ input[type='checkbox'] {
 
 .config-texto,
 .config-vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-3);
   color: var(--cor-texto-secundario);
   font-size: var(--texto-pequeno);
 }
@@ -2551,6 +2678,11 @@ h4 .contador {
 .workspace-botao-previa {
   flex: none;
   margin-left: auto;
+}
+
+/* Histórico e Prévia andam juntos, à direita: só o primeiro empurra. */
+.workspace-botao-previa + .workspace-botao-previa {
+  margin-left: 0;
 }
 
 .workspace-botao-previa[aria-pressed='true'] {

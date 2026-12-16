@@ -528,8 +528,9 @@ export interface TerminalApi {
   /**
    * Com cardId, o shell abre na pasta do projeto do card e sabe de qual card é.
    * perfilId: undefined usa o último perfil do card; null, o Padrão.
+   * Sem card, projetoId abre o shell na pasta do projeto (lida do banco no main).
    */
-  abrir: (tamanho: TamanhoTerminal, cardId?: string, perfilId?: string | null) => Promise<SessaoTerminal>
+  abrir: (tamanho: TamanhoTerminal, cardId?: string, perfilId?: string | null, projetoId?: string) => Promise<SessaoTerminal>
   /**
    * Abre um shell para retomar uma conversa antiga do Claude Code: pasta,
    * card e perfil saem do histórico no main, não do renderer.

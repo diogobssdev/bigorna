@@ -15,7 +15,7 @@ const api: BigornaApi = {
   servidorLocal: () => ipcRenderer.invoke(IPC.servidorLocal),
   aparencia: (aparencia) => ipcRenderer.invoke(IPC.aparencia, aparencia),
   terminal: {
-    abrir: (tamanho, cardId, perfilId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId, perfilId),
+    abrir: (tamanho, cardId, perfilId, projetoId) => ipcRenderer.invoke(IPC.terminalAbrir, tamanho, cardId, perfilId, projetoId),
     retomar: (tamanho, conversaId) => ipcRenderer.invoke(IPC.terminalRetomar, tamanho, conversaId),
     escrever: (id, dados) => ipcRenderer.send(IPC.terminalEscrever, id, dados),
     redimensionar: (id, tamanho) => ipcRenderer.send(IPC.terminalRedimensionar, id, tamanho),
