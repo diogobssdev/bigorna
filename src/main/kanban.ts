@@ -4,6 +4,7 @@ import { basename } from 'node:path'
 import {
   COLUNAS,
   LIMITES_CARD,
+  LIMITES_CHECKPOINT,
   LIMITE_REGISTRO,
   MODOS_PERMISSAO,
   TAMANHOS,
@@ -430,6 +431,7 @@ interface LinhaProjeto {
   pasta: string
   modo_permissao: string
   worktree: number
+  checkpoints_max: number
 }
 
 function paraProjeto(linha: LinhaProjeto): Projeto {
@@ -441,11 +443,12 @@ function paraProjeto(linha: LinhaProjeto): Projeto {
     modoPermissao: (MODOS_PERMISSAO as readonly string[]).includes(linha.modo_permissao)
       ? (linha.modo_permissao as ModoPermissao)
       : 'default',
-    worktree: linha.worktree === 1
+    worktree: linha.worktree === 1,
+    checkpointsMax: linha.checkpoints_max
   }
 }
 
-const COLUNAS_PROJETO = 'p.id, p.nome, p.pasta, p.modo_permissao, p.worktree'
+const COLUNAS_PROJETO = 'p.id, p.nome, p.pasta, p.modo_permissao, p.worktree, p.checkpoints_max'
 
 export function listarProjetos(): Projeto[] {
   const linhas = banco().prepare(`SELECT ${COLUNAS_PROJETO} FROM projetos p ORDER BY p.nome`).all()
@@ -483,9 +486,14 @@ export function configurarProjeto(id: unknown, config: ConfigProjeto): Projeto {
   if (!(MODOS_PERMISSAO as readonly string[]).includes(modo)) throw new ErroKanban('Modo de permissão inválido')
   const worktree = config.worktree ?? atual.worktree
   if (typeof worktree !== 'boolean') throw new ErroKanban('Valor inválido')
+  const maximo = config.checkpointsMax ?? atual.checkpointsMax
+  const [min, max] = LIMITES_CHECKPOINT.maximo
+  if (!Number.isInteger(maximo) || maximo < min || maximo > max) {
+    throw new ErroKanban(`Guarde entre ${min} e ${max} checkpoints`)
+  }
   banco()
-    .prepare('UPDATE projetos SET modo_permissao = ?, worktree = ? WHERE id = ?')
-    .run(modo, worktree ? 1 : 0, id)
+    .prepare('UPDATE projetos SET modo_permissao = ?, worktree = ?, checkpoints_max = ? WHERE id = ?')
+    .run(modo, worktree ? 1 : 0, maximo, id)
   avisarProjetos()
   return projetoPorId(id) as Projeto
 }

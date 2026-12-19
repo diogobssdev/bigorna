@@ -191,11 +191,77 @@ export interface Projeto {
   modoPermissao: ModoPermissao
   /** Se cada card ganha um git worktree próprio ao começar. */
   worktree: boolean
+  /** Quantos checkpoints ficam guardados neste projeto. */
+  checkpointsMax: number
 }
 
 export interface ConfigProjeto {
   modoPermissao?: ModoPermissao
   worktree?: boolean
+  checkpointsMax?: number
+}
+
+/* ───────────────────────── Checkpoints ───────────────────────── */
+
+/**
+ * Por que o checkpoint existe: começo de uma tarefa da IA, pedido seu, a
+ * segurança tirada logo antes de voltar a outro, ou a nova referência depois
+ * de aprovar arquivos na revisão.
+ */
+export type OrigemCheckpoint = 'tarefa' | 'manual' | 'antes-de-voltar' | 'aprovado'
+
+export interface Checkpoint {
+  id: number
+  projetoId: string
+  /** Raiz do repositório (a do projeto, ou o worktree do card). */
+  pasta: string
+  cardId: string | null
+  tituloCard: string | null
+  /** Commit guardado em refs/bigorna/checkpoints/. */
+  commit: string
+  /** Onde a branch estava (null num repositório sem commits). */
+  head: string | null
+  origem: OrigemCheckpoint
+  descricao: string
+  criadoEm: string
+  /** Arquivos que mudaram depois dele (null quando não deu para contar). */
+  mudadosDepois: number | null
+}
+
+export interface LinhaDoTempo {
+  projetoId: string
+  /** sem-git: a pasta não é repositório; sem-pasta: a pasta sumiu do disco. */
+  estado: 'ok' | 'sem-git' | 'sem-pasta'
+  pasta: string
+  checkpoints: Checkpoint[]
+  /** Quantos ficam guardados; os mais antigos são apagados sozinhos. */
+  maximo: number
+}
+
+export interface ResultadoVolta {
+  restaurados: number
+  apagados: number
+  /** Checkpoint do estado de logo antes de voltar: voltar para ele desfaz a volta. */
+  seguranca: Checkpoint
+  /** A branch andou depois do checkpoint (commits ficam; só os arquivos voltaram). */
+  commitsDepois: boolean
+}
+
+export const LIMITES_CHECKPOINT = {
+  descricao: 200,
+  maximo: [5, 500] as const,
+  padrao: 50
+} as const
+
+export interface CheckpointsApi {
+  listar: (projetoId: string) => Promise<LinhaDoTempo>
+  /** Checkpoint feito à mão, na pasta do projeto. */
+  criar: (projetoId: string, descricao: string) => Promise<Checkpoint>
+  /** Salva o estado atual e deixa os arquivos como no checkpoint. Quem chama pede confirmação antes. */
+  voltar: (checkpointId: number) => Promise<ResultadoVolta>
+  /** git init na pasta do projeto. Quem chama pede confirmação antes. */
+  iniciarGit: (projetoId: string) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
 export interface ProjetosApi {
@@ -785,6 +851,7 @@ export interface BigornaApi {
   historico: HistoricoApi
   metricas: MetricasApi
   atualizacao: AtualizacaoApi
+  checkpoints: CheckpointsApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -846,7 +913,12 @@ export const IPC = {
   atualizacaoLer: 'atualizacao:ler',
   atualizacaoProcurar: 'atualizacao:procurar',
   atualizacaoInstalar: 'atualizacao:instalar',
+  checkpointsListar: 'checkpoints:listar',
+  checkpointsCriar: 'checkpoints:criar',
+  checkpointsVoltar: 'checkpoints:voltar',
+  checkpointsIniciarGit: 'checkpoints:iniciar-git',
   // main → renderer
+  checkpointsMudou: 'checkpoints:mudou',
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',
   kanbanMudou: 'kanban:mudou',

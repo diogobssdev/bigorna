@@ -5,6 +5,9 @@ import {
   IPC,
   type Card,
   type CardDetalhe,
+  type Checkpoint,
+  type LinhaDoTempo,
+  type ResultadoVolta,
   type ConfigProjeto,
   type AbaDeDisparo,
   type Automacao,
@@ -32,6 +35,7 @@ import {
   recusarDisparo,
   removerAutomacao
 } from './automacoes'
+import { checkpointManual, iniciarGitNoProjeto, linhaDoTempo, voltarAoCheckpoint } from './checkpoints'
 import { lerContexto, salvarContexto } from './contexto'
 import { diaDeTrabalho } from './diario'
 import { evolucaoEmMarkdown, resumoEvolucao } from './evolucao'
@@ -100,6 +104,7 @@ function lerConfigProjeto(valor: unknown): ConfigProjeto {
   const config: ConfigProjeto = {}
   if ('modoPermissao' in o) config.modoPermissao = o.modoPermissao as ConfigProjeto['modoPermissao']
   if ('worktree' in o) config.worktree = o.worktree as boolean
+  if ('checkpointsMax' in o) config.checkpointsMax = o.checkpointsMax as number
   return config
 }
 
@@ -195,6 +200,10 @@ export function registrarIpcKanban(): void {
     await writeFile(escolha.filePath, evolucaoEmMarkdown(resumoEvolucao()), 'utf8')
     return escolha.filePath
   })
+  handle(IPC.checkpointsListar, (projetoId): Promise<LinhaDoTempo> => linhaDoTempo(projetoId))
+  handle(IPC.checkpointsCriar, (projetoId, descricao): Promise<Checkpoint> => checkpointManual(projetoId, descricao))
+  handle(IPC.checkpointsVoltar, (id): Promise<ResultadoVolta> => voltarAoCheckpoint(id))
+  handle(IPC.checkpointsIniciarGit, (projetoId): Promise<void> => iniciarGitNoProjeto(projetoId))
   handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
   handle(IPC.contextoSalvar, (projetoId, caminho, conteudo): void => salvarContexto(projetoId, caminho, conteudo))
 
@@ -203,6 +212,7 @@ export function registrarIpcKanban(): void {
   mudancas.on('perfis', () => paraTodas(IPC.perfisMudou))
   mudancas.on('automacoes', () => paraTodas(IPC.automacoesMudou))
   mudancas.on('historico', () => paraTodas(IPC.historicoMudou))
+  mudancas.on('checkpoints', () => paraTodas(IPC.checkpointsMudou))
   // Disparo de agente aprovado: a janela abre uma aba nova do card para ele.
   mudancas.on('automacao-abrir', (aba: AbaDeDisparo) => paraTodas(IPC.automacoesAbrirTerminal, aba))
   iniciarAutomacoes()

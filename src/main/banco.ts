@@ -174,6 +174,24 @@ const MIGRACOES: string[] = [
   ALTER TABLE automacoes_nova RENAME TO automacoes;
   ALTER TABLE disparos_nova RENAME TO disparos;
   CREATE INDEX disparos_por_automacao ON disparos(automacao_id, criado_em);
+  `,
+  // Checkpoints: commits guardados em refs/bigorna/checkpoints/ (o git fica em checkpointsGit.ts).
+  `
+  CREATE TABLE checkpoints (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    projeto_id TEXT NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+    pasta TEXT NOT NULL,
+    card_id TEXT REFERENCES cards(id) ON DELETE SET NULL,
+    ref TEXT NOT NULL,
+    commit_git TEXT NOT NULL,
+    arvore TEXT NOT NULL,
+    head TEXT,
+    origem TEXT NOT NULL,
+    descricao TEXT NOT NULL DEFAULT '',
+    criado_em TEXT NOT NULL
+  );
+  CREATE INDEX checkpoints_por_projeto ON checkpoints(projeto_id, id);
+  ALTER TABLE projetos ADD COLUMN checkpoints_max INTEGER NOT NULL DEFAULT 50;
   `
 ]
 

@@ -1,11 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { rodarGit } from '../src/main/rodarGit.ts'
 
 /** Repositório git descartável, com identidade própria para não depender da máquina. */
 export async function repoTemporario(): Promise<{ pasta: string; apagar: () => void }> {
-  const pasta = mkdtempSync(join(tmpdir(), 'bigorna-teste-'))
+  // realpath: o tmpdir do Windows pode vir com nome curto (DIOGOB~1), e o git devolve o longo.
+  const pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'bigorna-teste-')))
   await rodarGit(pasta, ['init', '-q', '-b', 'main'])
   await rodarGit(pasta, ['config', 'user.name', 'Teste'])
   await rodarGit(pasta, ['config', 'user.email', 'teste@exemplo.invalid'])
