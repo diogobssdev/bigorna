@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react'
  */
 
 export const FONTES_TERMINAL = ['JetBrains Mono', 'Cascadia Code', 'Consolas'] as const
+import { ehIdRank, type EscolhaSkin } from '../../shared/ranks'
+
 export type FonteTerminal = (typeof FONTES_TERMINAL)[number]
 
 export const TEMAS = ['escuro', 'claro', 'sistema'] as const
@@ -28,6 +30,8 @@ export interface Preferencias {
   procurarAtualizacao: boolean
   /** Abrir o painel de revisão sozinho quando a IA termina uma tarefa que mudou arquivos. */
   revisaoAutomatica: boolean
+  /** Skin da bigorna da Home: "auto" segue o rank; um id fixa uma já desbloqueada. */
+  skinBigorna: EscolhaSkin
 }
 
 export const LIMITES_PREFERENCIAS = {
@@ -46,7 +50,8 @@ const PADRAO: Preferencias = {
   focoMin: 25,
   pausaMin: 5,
   procurarAtualizacao: true,
-  revisaoAutomatica: true
+  revisaoAutomatica: true,
+  skinBigorna: 'auto'
 }
 
 const CHAVE = 'bigorna:preferencias'
@@ -78,7 +83,8 @@ export function lerPreferencias(): Preferencias {
     pausaMin: Math.round(numero(salvo.pausaMin, LIMITES_PREFERENCIAS.pausaMin, PADRAO.pausaMin)),
     procurarAtualizacao:
       typeof salvo.procurarAtualizacao === 'boolean' ? salvo.procurarAtualizacao : PADRAO.procurarAtualizacao,
-    revisaoAutomatica: typeof salvo.revisaoAutomatica === 'boolean' ? salvo.revisaoAutomatica : PADRAO.revisaoAutomatica
+    revisaoAutomatica: typeof salvo.revisaoAutomatica === 'boolean' ? salvo.revisaoAutomatica : PADRAO.revisaoAutomatica,
+    skinBigorna: salvo.skinBigorna === 'auto' || ehIdRank(salvo.skinBigorna) ? salvo.skinBigorna : PADRAO.skinBigorna
   }
 }
 

@@ -1,0 +1,202 @@
+/*
+ * Skins da bigorna da Home, uma por rank (src/shared/ranks.ts). São cores de
+ * ilustração, iguais nos dois temas, como o resto do desenho da bigorna.
+ * Cada skin define o corpo, a borda, a mesa (topo) e o brilho do metal.
+ */
+
+.hero-bigorna,
+.conquista-bigorna,
+.skin-miniatura {
+  --bigorna-corpo: #2b241d;
+  --bigorna-borda: #5a4a3b;
+  --bigorna-mesa: #463a2f;
+  --bigorna-reflexo: transparent;
+  --bigorna-aura: transparent;
+}
+
+[data-skin='prata'] {
+  --bigorna-corpo: #5d6670;
+  --bigorna-borda: #b9c3cc;
+  --bigorna-mesa: #8b96a1;
+  --bigorna-reflexo: rgb(255 255 255 / 35%);
+  --bigorna-aura: rgb(200 215 230 / 14%);
+}
+
+[data-skin='ouro'] {
+  --bigorna-corpo: #8a6418;
+  --bigorna-borda: #f2cf6a;
+  --bigorna-mesa: #c8992e;
+  --bigorna-reflexo: rgb(255 240 190 / 45%);
+  --bigorna-aura: rgb(255 200 80 / 16%);
+}
+
+[data-skin='diamante'] {
+  --bigorna-corpo: #2f6f86;
+  --bigorna-borda: #b6f0ff;
+  --bigorna-mesa: #5cc4e0;
+  --bigorna-reflexo: rgb(230 250 255 / 55%);
+  --bigorna-aura: rgb(120 220 255 / 18%);
+}
+
+[data-skin='esmeralda'] {
+  --bigorna-corpo: #155e3c;
+  --bigorna-borda: #7ff0b4;
+  --bigorna-mesa: #2fae6c;
+  --bigorna-reflexo: rgb(200 255 225 / 45%);
+  --bigorna-aura: rgb(60 230 140 / 16%);
+}
+
+/* Troca de skin sem pulo: só a cor muda, devagar. */
+.hero-bigorna svg [data-parte] {
+  transition: fill var(--duracao-painel) var(--curva-suave), stroke var(--duracao-painel) var(--curva-suave);
+}
+
+/* ───────────── Escolha nas Configurações ───────────── */
+
+.escolha-skin {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.escolha-skin legend {
+  margin-bottom: var(--espaco-2);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.escolha-skin-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.escolha-skin-opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-1);
+  width: 104px;
+  padding: var(--espaco-2);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+  cursor: pointer;
+}
+
+.escolha-skin-opcao[aria-checked='true'] {
+  border-color: var(--cor-brasa);
+  background: var(--cor-brasa-tenue);
+}
+
+.escolha-skin-opcao:disabled {
+  cursor: not-allowed;
+  /* Esmaecida, mas com a cor: dá vontade de chegar lá. */
+  opacity: 0.55;
+}
+
+.escolha-skin-opcao:focus-visible {
+  outline: none;
+  box-shadow: var(--halo-foco);
+}
+
+.escolha-skin-opcao small {
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.skin-miniatura {
+  width: 88px;
+  height: 68px;
+}
+
+.skin-miniatura svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ───────────── Conquista de rank ───────────── */
+
+.conquista-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  background: rgb(10 8 6 / 60%);
+  animation: mv-fade var(--duracao-painel) var(--curva-saida) both;
+}
+
+.conquista {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-6) var(--espaco-8);
+  border: 1px solid rgb(var(--brasa-rgb) / 35%);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie-elevada);
+  box-shadow: var(--sombra-3);
+  text-align: center;
+  animation: mv-pop 520ms var(--curva-saida) both;
+}
+
+.conquista-bigorna {
+  position: relative;
+  width: 200px;
+  height: 154px;
+}
+
+.conquista-bigorna svg {
+  width: 100%;
+  height: 100%;
+}
+
+.conquista-faisca {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cor-brasa);
+  opacity: 0;
+  animation: conquista-faisca 1100ms var(--curva-saida) 200ms both;
+}
+
+@keyframes conquista-faisca {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.4); }
+}
+
+.conquista h2 {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-titulo);
+}
+
+.conquista p {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-base);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conquista-fundo,
+  .conquista,
+  .conquista-faisca {
+    animation: none;
+  }
+
+  .conquista-faisca {
+    display: none;
+  }
+
+  .hero-bigorna svg [data-parte] {
+    transition: none;
+  }
+}

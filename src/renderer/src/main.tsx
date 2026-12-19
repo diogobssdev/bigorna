@@ -11,6 +11,7 @@ import './styles/tokens.css'
 import './styles/global.css'
 import './styles/componentes.css'
 import './styles/movimento.css'
+import './styles/skins.css'
 import { App } from './App'
 import { aplicarAparencia } from './preferencias'
 
