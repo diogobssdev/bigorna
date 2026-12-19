@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { COLUNAS, PERFIL_PADRAO, TAMANHOS, type CardDetalhe, type Coluna, type EdicaoCard, type EventoCard } from '../../../shared/api'
 import { ROTULO_IA, estadoDoCard, mensagemDeErro, quando, useCard, usePerfis, useProjetos, useSessoesIa } from '../dados'
 import { Icon } from './Icon'
+import { LigacoesRevisao } from './LigacoesRevisao'
 
 interface PainelCardProps {
   id: string | null
@@ -188,6 +189,8 @@ function ConteudoCard({ detalhe, onFechar, onComecar, onForjado }: ConteudoCardP
           </button>
         </div>
       )}
+
+      <LigacoesRevisao card={card} />
 
       {trocando && (
         <p className="dica" data-atencao>
