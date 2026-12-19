@@ -50,6 +50,8 @@ async function pngDaAreaDeTransferencia(): Promise<Buffer | null> {
 /** Ctrl+V com imagem: null quando a área de transferência não tem imagem (o texto segue o caminho normal). */
 export async function colarImagem(id: unknown, dono: number): Promise<ImagemNoTerminal | null> {
   const aba = abaDoDono(id, dono)
+  // Texto e imagem juntos (planilha, por exemplo): o texto ganha, como antes.
+  if (await clipboard.readText()) return null
   const png = await pngDaAreaDeTransferencia()
   if (!png) return null
   const imagem = nativeImage.createFromBuffer(png)

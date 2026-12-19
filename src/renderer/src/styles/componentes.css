@@ -4313,6 +4313,97 @@ h4 .contador {
   font-size: var(--texto-pequeno);
 }
 
+/* ───────────── Prints no terminal ───────────── */
+
+.bandeja-imagens {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  padding: var(--espaco-2) var(--espaco-4);
+  border-bottom: 1px solid var(--cor-borda-suave);
+  background: var(--cor-superficie-funda);
+  animation: entrar var(--duracao-rapida) var(--curva-saida) both;
+}
+
+.bandeja-imagens ul {
+  display: flex;
+  gap: var(--espaco-2);
+  margin: 0;
+  /* Espaço para o X de remover, que sai um pouco do canto da miniatura. */
+  padding: var(--espaco-2) var(--espaco-2) 0 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.bandeja-item {
+  position: relative;
+  flex: none;
+}
+
+.bandeja-item img {
+  display: block;
+  width: auto;
+  max-width: 160px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-editor);
+}
+
+.bandeja-legenda {
+  position: absolute;
+  bottom: var(--espaco-1);
+  left: var(--espaco-1);
+  padding: 0 var(--espaco-1);
+  border-radius: 4px;
+  background: var(--cor-superficie-elevada);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-mini);
+}
+
+.bandeja-remover {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 50%;
+  background: var(--cor-superficie-elevada);
+}
+
+.bandeja-texto {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  min-width: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.bandeja-texto p {
+  margin: 0;
+}
+
+.bandeja-texto p[role='alert'] {
+  color: var(--cor-erro);
+}
+
+.bandeja-aviso {
+  flex-basis: 100%;
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.bandeja-acoes {
+  display: flex;
+  gap: var(--espaco-2);
+}
+
 /* ───────────── Biblioteca de prompts ───────────── */
 
 .prompt-campo {
