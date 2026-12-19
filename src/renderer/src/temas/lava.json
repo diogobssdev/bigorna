@@ -1,0 +1,30 @@
+{
+  "id": "lava",
+  "nome": "Lava",
+  "descricao": "Dentro do vulcão: rocha escura e brilho de lava vermelho-alaranjado.",
+  "autor": "Bigorna",
+  "ambiente": "lava",
+  "periodo": null,
+  "cores": {
+    "--cor-fundo": "#0e0807",
+    "--cor-lateral": "#130a08",
+    "--cor-superficie": "#1a0f0c",
+    "--cor-superficie-funda": "#160c0a",
+    "--cor-superficie-elevada": "#21130f",
+    "--cor-superficie-hover": "#2a1712",
+    "--cor-terminal": "#0b0605",
+    "--cor-editor": "#120907",
+    "--cor-brasa": "#ff5a1f",
+    "--cor-brasa-clara": "#ff9a6b",
+    "--cor-brasa-rotulo": "#ff8a5c",
+    "--cor-brasa-brilho": "rgb(255 90 31 / 24%)",
+    "--cor-brasa-tenue": "rgb(255 90 31 / 11%)",
+    "--cor-brasa-borda": "rgb(255 90 31 / 26%)",
+    "--cor-brasa-luz": "rgb(255 70 20 / 34%)",
+    "--cor-brasa-ativa": "#ffd2bf",
+    "--cor-sobre-brasa": "#1a0804",
+    "--brasa-rgb": "255 90 31",
+    "--borda-rgb": "255 200 180",
+    "--terminal-selecao": "rgb(255 90 31 / 28%)"
+  }
+}

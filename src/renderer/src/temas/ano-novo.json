@@ -1,0 +1,32 @@
+{
+  "id": "ano-novo",
+  "nome": "Ano Novo",
+  "descricao": "Noite de virada: azul-meia-noite, fogos e brilho dourado.",
+  "autor": "Bigorna",
+  "ambiente": "fogos",
+  "periodo": { "tipo": "fixo", "inicio": "12-27", "fim": "01-06" },
+  "cores": {
+    "--cor-fundo": "#080a12",
+    "--cor-lateral": "#0a0c16",
+    "--cor-superficie": "#0f121e",
+    "--cor-superficie-funda": "#0c0f1a",
+    "--cor-superficie-elevada": "#141827",
+    "--cor-superficie-hover": "#1a1f31",
+    "--cor-terminal": "#06080f",
+    "--cor-editor": "#090b14",
+    "--cor-texto": "#eef0f8",
+    "--cor-texto-secundario": "#b7bdd2",
+    "--cor-texto-apagado": "#9097b0",
+    "--cor-brasa": "#f5c542",
+    "--cor-brasa-clara": "#ffe08a",
+    "--cor-brasa-rotulo": "#f7d06a",
+    "--cor-brasa-brilho": "rgb(245 197 66 / 22%)",
+    "--cor-brasa-tenue": "rgb(245 197 66 / 10%)",
+    "--cor-brasa-borda": "rgb(245 197 66 / 24%)",
+    "--cor-brasa-luz": "rgb(245 197 66 / 30%)",
+    "--cor-sobre-brasa": "#1a1505",
+    "--brasa-rgb": "245 197 66",
+    "--borda-rgb": "200 210 245",
+    "--terminal-selecao": "rgb(245 197 66 / 26%)"
+  }
+}

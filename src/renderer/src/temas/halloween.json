@@ -1,0 +1,32 @@
+{
+  "id": "halloween",
+  "nome": "Halloween",
+  "descricao": "Lua cheia, morcegos e abóbora: roxo profundo com laranja.",
+  "autor": "Bigorna",
+  "ambiente": "morcegos",
+  "periodo": { "tipo": "fixo", "inicio": "10-24", "fim": "11-01" },
+  "cores": {
+    "--cor-fundo": "#0d0912",
+    "--cor-lateral": "#110b17",
+    "--cor-superficie": "#17101f",
+    "--cor-superficie-funda": "#140d1a",
+    "--cor-superficie-elevada": "#1d1427",
+    "--cor-superficie-hover": "#251a31",
+    "--cor-terminal": "#09060d",
+    "--cor-editor": "#0f0a14",
+    "--cor-texto": "#f3eef8",
+    "--cor-texto-secundario": "#c4b8d2",
+    "--cor-texto-apagado": "#9f92b0",
+    "--cor-brasa": "#ff7a1a",
+    "--cor-brasa-clara": "#ffab6b",
+    "--cor-brasa-rotulo": "#ff9a52",
+    "--cor-brasa-brilho": "rgb(255 122 26 / 22%)",
+    "--cor-brasa-tenue": "rgb(255 122 26 / 10%)",
+    "--cor-brasa-borda": "rgb(255 122 26 / 24%)",
+    "--cor-brasa-luz": "rgb(255 122 26 / 30%)",
+    "--cor-sobre-brasa": "#1a0c03",
+    "--brasa-rgb": "255 122 26",
+    "--borda-rgb": "225 200 245",
+    "--terminal-selecao": "rgb(255 122 26 / 26%)"
+  }
+}

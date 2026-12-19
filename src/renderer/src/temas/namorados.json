@@ -1,0 +1,29 @@
+{
+  "id": "namorados",
+  "nome": "Dia dos Namorados",
+  "descricao": "Corações subindo e um rosa quente no lugar da brasa.",
+  "autor": "Bigorna",
+  "ambiente": "coracoes",
+  "periodo": { "tipo": "fixo", "inicio": "06-05", "fim": "06-13" },
+  "cores": {
+    "--cor-fundo": "#110a0c",
+    "--cor-lateral": "#150c0f",
+    "--cor-superficie": "#1c1014",
+    "--cor-superficie-funda": "#180e11",
+    "--cor-superficie-elevada": "#23141a",
+    "--cor-superficie-hover": "#2c1921",
+    "--cor-terminal": "#0c0709",
+    "--cor-editor": "#130b0e",
+    "--cor-brasa": "#ff5c8a",
+    "--cor-brasa-clara": "#ff9cb8",
+    "--cor-brasa-rotulo": "#ff86a8",
+    "--cor-brasa-brilho": "rgb(255 92 138 / 22%)",
+    "--cor-brasa-tenue": "rgb(255 92 138 / 10%)",
+    "--cor-brasa-borda": "rgb(255 92 138 / 24%)",
+    "--cor-brasa-luz": "rgb(255 92 138 / 30%)",
+    "--cor-sobre-brasa": "#22060f",
+    "--brasa-rgb": "255 92 138",
+    "--borda-rgb": "255 205 220",
+    "--terminal-selecao": "rgb(255 92 138 / 26%)"
+  }
+}

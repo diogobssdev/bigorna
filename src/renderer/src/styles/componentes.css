@@ -6010,3 +6010,9 @@ h4 .contador {
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* O "Agora: Natal" ocupa a linha toda, logo abaixo da escolha do tema. */
+.config-tema-agora {
+  flex-basis: 100%;
+  margin: 0;
+}
