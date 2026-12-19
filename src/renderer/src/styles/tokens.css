@@ -35,6 +35,9 @@
   --cor-erro: #e5605a;
   --cor-info: #8fb4e8;
   --cor-info-tenue: rgb(143 180 232 / 10%);
+  /* Diff da revisão: fundo tingido, texto normal por cima (contraste do texto não muda) */
+  --diff-entrou-fundo: rgb(127 209 139 / 12%);
+  --diff-saiu-fundo: rgb(229 96 90 / 14%);
 
   /* Tons do redesign: texto, campos e superfícies com luz de brasa */
   --cor-texto-forte: #e9dfd3;
@@ -165,6 +168,8 @@
   --cor-info: #2d5b96;
   --cor-sucesso-tenue: rgb(46 112 49 / 10%);
   --cor-info-tenue: rgb(45 91 150 / 10%);
+  --diff-entrou-fundo: rgb(46 112 49 / 11%);
+  --diff-saiu-fundo: rgb(180 42 34 / 9%);
 
   --cor-texto-forte: #2a241e;
   --cor-texto-suave: #574d43;

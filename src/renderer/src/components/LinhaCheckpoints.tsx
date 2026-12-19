@@ -155,8 +155,9 @@ export function LinhaCheckpoints({ aberto, projeto, onFechar }: LinhaCheckpoints
         {ultimaVolta && (
           <div className="checkpoint-volta" role="status">
             <p>
-              Arquivos como no checkpoint #{ultimaVolta.alvo}: {ultimaVolta.resultado.restaurados} restaurados, {ultimaVolta.resultado.apagados}{' '}
-              apagados.
+              Arquivos como no checkpoint #{ultimaVolta.alvo}: {ultimaVolta.resultado.restaurados}{' '}
+              {ultimaVolta.resultado.restaurados === 1 ? 'restaurado' : 'restaurados'}, {ultimaVolta.resultado.apagados}{' '}
+              {ultimaVolta.resultado.apagados === 1 ? 'apagado' : 'apagados'}.
               {ultimaVolta.resultado.commitsDepois && ' Os commits feitos depois continuam na branch; só os arquivos voltaram.'}
             </p>
             <button

@@ -26,6 +26,8 @@ export interface Preferencias {
   pausaMin: number
   /** Procurar versão nova no GitHub ao abrir e de tempos em tempos. Só manda a versão atual. */
   procurarAtualizacao: boolean
+  /** Abrir o painel de revisão sozinho quando a IA termina uma tarefa que mudou arquivos. */
+  revisaoAutomatica: boolean
 }
 
 export const LIMITES_PREFERENCIAS = {
@@ -43,7 +45,8 @@ const PADRAO: Preferencias = {
   tamanhoTerminal: 13.5,
   focoMin: 25,
   pausaMin: 5,
-  procurarAtualizacao: true
+  procurarAtualizacao: true,
+  revisaoAutomatica: true
 }
 
 const CHAVE = 'bigorna:preferencias'
@@ -74,7 +77,8 @@ export function lerPreferencias(): Preferencias {
     focoMin: Math.round(numero(salvo.focoMin, LIMITES_PREFERENCIAS.focoMin, PADRAO.focoMin)),
     pausaMin: Math.round(numero(salvo.pausaMin, LIMITES_PREFERENCIAS.pausaMin, PADRAO.pausaMin)),
     procurarAtualizacao:
-      typeof salvo.procurarAtualizacao === 'boolean' ? salvo.procurarAtualizacao : PADRAO.procurarAtualizacao
+      typeof salvo.procurarAtualizacao === 'boolean' ? salvo.procurarAtualizacao : PADRAO.procurarAtualizacao,
+    revisaoAutomatica: typeof salvo.revisaoAutomatica === 'boolean' ? salvo.revisaoAutomatica : PADRAO.revisaoAutomatica
   }
 }
 

@@ -3,6 +3,8 @@ import { PainelPrevia } from '../components/PainelPrevia'
 import type { ConversaAntiga, EstadoIa, Projeto, SessaoIa } from '../../../shared/api'
 import { HistoricoConversas } from '../components/HistoricoConversas'
 import { LinhaCheckpoints } from '../components/LinhaCheckpoints'
+import { PainelRevisao } from '../components/PainelRevisao'
+import { usePreferencias } from '../preferencias'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
 import { ROTULO_IA, mensagemDeErro, quando, useCard, useCards, usePerfis, useProjetos, useSessoesIa } from '../dados'
@@ -52,6 +54,14 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
   const fecharHistorico = useCallback(() => setHistorico(false), [])
   const [checkpoints, setCheckpoints] = useState(false)
   const fecharCheckpoints = useCallback(() => setCheckpoints(false), [])
+  // Aba em revisão (id da sessão do main). Abre sozinha quando a IA termina uma tarefa que mudou arquivos.
+  const [revisando, setRevisando] = useState<number | null>(null)
+  const fecharRevisao = useCallback(() => setRevisando(null), [])
+  const { revisaoAutomatica } = usePreferencias()
+  useEffect(() => {
+    if (!revisaoAutomatica) return
+    return window.bigorna.revisao.aoFicarPronta((terminalId) => setRevisando(terminalId))
+  }, [revisaoAutomatica])
   const alternarPrevia = (aberta: boolean): void => {
     localStorage.setItem('bigorna.previa.aberta', aberta ? '1' : '0')
     setPrevia(aberta)
@@ -255,12 +265,14 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                 estadoIa={estadoDaAba(aba.chave)}
                 uso={sessaoDaAba(aba.chave)?.uso ?? null}
                 onSessao={(terminal) => setTerminais((atual) => ({ ...atual, [aba.chave]: terminal }))}
+                onRevisar={setRevisando}
               />
             </div>
           ))}
         </div>
         {previa && abas.length > 0 && <PainelPrevia ativo={ativo} onFechar={() => alternarPrevia(false)} />}
       </div>
+      <PainelRevisao terminalId={revisando} onFechar={fecharRevisao} />
       <LinhaCheckpoints
         aberto={ativo && checkpoints}
         projeto={projetos.find((p) => p.id === projetoAtual) ?? null}

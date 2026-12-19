@@ -4,7 +4,9 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { EstadoIa, UsoIa } from '../../../shared/api'
 import { ROTULO_IA, resumoUso } from '../dados'
+import { Icon } from './Icon'
 import { EVENTO_TEMA, familiaTerminal, lerPreferencias, usePreferencias } from '../preferencias'
+import { registrarTerminalVivo } from '../terminais'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
 
@@ -29,6 +31,8 @@ interface PainelTerminalProps {
   estadoIa?: EstadoIa | null
   /** Contexto e custo estimado da sessão, vindos da status line. */
   uso?: UsoIa | null
+  /** Abre o painel de revisão desta aba (o "terminei" de qualquer CLI). */
+  onRevisar?: (terminalId: number) => void
 }
 
 const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'k', 'K', 'Tab'])
@@ -87,7 +91,8 @@ export function PainelTerminal({
   retomarId,
   onSessao,
   estadoIa = null,
-  uso = null
+  uso = null,
+  onRevisar
 }: PainelTerminalProps): React.JSX.Element {
   const areaRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
@@ -222,6 +227,17 @@ export function PainelTerminal({
           setEstado('encerrado')
         })
       )
+      // Revisão e prompts colam por aqui: term.paste usa bracketed paste se a
+      // CLI pediu, e o Enter vai separado, depois, para a colagem não ser enviada pela metade.
+      desfazer.push(
+        registrarTerminalVivo(sessao.id, {
+          colar: (texto, enviar) => {
+            term.paste(texto)
+            if (enviar) window.setTimeout(() => idRef.current === sessao.id && api.escrever(sessao.id, '\r'), 150)
+          },
+          focar: () => term.focus()
+        })
+      )
       const entrada = term.onData((dados) => api.escrever(sessao.id, dados))
       const redimensionamento = term.onResize((tamanho) => api.redimensionar(sessao.id, tamanho))
       desfazer.push(
@@ -346,6 +362,16 @@ export function PainelTerminal({
           </span>
         )}
         <div className="terminal-acoes">
+          {estado === 'vivo' && onRevisar && (
+            <button
+              type="button"
+              className="botao"
+              onClick={() => idRef.current !== undefined && onRevisar(idRef.current)}
+              title="Ver o que mudou desde o início da tarefa (o mesmo painel que abre quando a IA termina)"
+            >
+              <Icon nome="diff" tamanho={14} /> Revisar
+            </button>
+          )}
           {estado === 'vivo' && (
             <button type="button" className="botao botao-brasa" onClick={abrirClaude}>
               Abrir Claude Code

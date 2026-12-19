@@ -230,6 +230,14 @@ export function Configuracoes({ onIrParaTerminal }: ConfiguracoesProps): React.J
             />
             <span>Faíscas ao forjar um card</span>
           </label>
+          <label className="config-marcar">
+            <input
+              type="checkbox"
+              checked={preferencias.revisaoAutomatica}
+              onChange={(e) => salvarPreferencias({ revisaoAutomatica: e.target.checked })}
+            />
+            <span>Abrir a revisão sozinho quando a IA terminar</span>
+          </label>
           <label>
             <span>Fonte do terminal</span>
             <select
