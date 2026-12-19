@@ -100,8 +100,8 @@ const ANSI_LEGIVEIS = ['vermelho', 'verde', 'amarelo', 'azul', 'magenta', 'ciano
  * e o preto claro, usado para texto apagado, pede 3:1.
  */
 export const REGRAS_CONTRASTE: { frente: string; fundo: string; minimo: number }[] = [
-  ...['--cor-fundo', '--cor-superficie', '--cor-superficie-elevada', '--cor-terminal'].map((fundo) => ({ frente: '--cor-texto', fundo, minimo: 7 })),
-  ...['--cor-fundo', '--cor-superficie', '--cor-superficie-elevada'].flatMap((fundo) => [
+  ...['--cor-fundo', '--cor-superficie', '--cor-superficie-elevada', '--cor-superficie-brasa', '--cor-campo', '--cor-terminal'].map((fundo) => ({ frente: '--cor-texto', fundo, minimo: 7 })),
+  ...['--cor-fundo', '--cor-superficie', '--cor-superficie-elevada', '--cor-superficie-brasa'].flatMap((fundo) => [
     { frente: '--cor-texto-secundario', fundo, minimo: 4.5 },
     { frente: '--cor-texto-apagado', fundo, minimo: 4.5 },
     { frente: '--cor-brasa-rotulo', fundo, minimo: 4.5 }

@@ -12,6 +12,7 @@ import './styles/global.css'
 import './styles/componentes.css'
 import './styles/movimento.css'
 import './styles/skins.css'
+import './styles/ambientes.css'
 import { App } from './App'
 import { aplicarAparencia } from './preferencias'
 

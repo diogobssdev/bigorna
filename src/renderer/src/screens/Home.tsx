@@ -8,6 +8,8 @@ import { TopBar } from '../components/TopBar'
 import { ROTULO_IA, estadoDoCard, limitesPorConta, quando, renovacao, resumoUso, useCards, useEvolucao, useSessoesIa } from '../dados'
 import { nivelDe } from '../evolucao'
 import { ConquistaRank } from '../components/ConquistaRank'
+import { AmbienteHero } from '../components/AmbienteHero'
+import { temaDoMomento } from '../temas'
 import { usePreferencias } from '../preferencias'
 import { ehIdRank, rankDe, skinEfetiva, subiuDeRank, type Rank } from '../../../shared/ranks'
 
@@ -72,7 +74,8 @@ export function Home({ onVerCard, onComecar, onNavegar, onFoco }: HomeProps): Re
   const trabalhando = sessoes.filter((s) => s.estado === 'trabalhando').length
   const xp = evolucao?.xpTotal ?? 0
   const nivel = nivelDe(xp)
-  const { skinBigorna } = usePreferencias()
+  const { skinBigorna, temasAutomaticos, temaVisual } = usePreferencias()
+  const ambiente = temaDoMomento({ automaticos: temasAutomaticos, fixo: temaVisual })?.ambiente ?? 'nenhum'
   const skin = skinEfetiva(skinBigorna, xp)
   // Subiu de rank desde a última Home: comemora uma vez e lembra o rank visto.
   const [conquista, setConquista] = useState<Rank | null>(null)
@@ -112,7 +115,8 @@ export function Home({ onVerCard, onComecar, onNavegar, onFoco }: HomeProps): Re
 
       <div className="hero mv-rise mv-d1">
         <div className="hero-brilho mv-brilho" aria-hidden="true" />
-        <FaiscasSubindo />
+        <AmbienteHero ambiente={ambiente} />
+        {(ambiente === 'nenhum' || ambiente === 'lava') && <FaiscasSubindo />}
         <div className="hero-corpo">
           <p className="hero-sobre">Bem-vindo à oficina</p>
           <h2 className="hero-titulo">

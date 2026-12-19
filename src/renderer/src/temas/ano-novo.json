@@ -4,7 +4,11 @@
   "descricao": "Noite de virada: azul-meia-noite, fogos e brilho dourado.",
   "autor": "Bigorna",
   "ambiente": "fogos",
-  "periodo": { "tipo": "fixo", "inicio": "12-27", "fim": "01-06" },
+  "periodo": {
+    "tipo": "fixo",
+    "inicio": "12-27",
+    "fim": "01-06"
+  },
   "cores": {
     "--cor-fundo": "#080a12",
     "--cor-lateral": "#0a0c16",
@@ -27,6 +31,12 @@
     "--cor-sobre-brasa": "#1a1505",
     "--brasa-rgb": "245 197 66",
     "--borda-rgb": "200 210 245",
-    "--terminal-selecao": "rgb(245 197 66 / 26%)"
+    "--terminal-selecao": "rgb(245 197 66 / 26%)",
+    "--cor-superficie-brasa": "#17181f",
+    "--cor-campo": "#0e101c",
+    "--cor-linha": "#1a1f31",
+    "--cor-linha-suave": "#161a2a",
+    "--cor-avatar": "#272932",
+    "--cor-trilho": "#232839"
   }
 }

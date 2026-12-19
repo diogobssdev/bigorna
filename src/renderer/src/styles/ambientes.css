@@ -1,0 +1,191 @@
+/*
+ * Ambientação da Home por tema (src/renderer/src/temas/*.json, campo
+ * "ambiente"). Cores de ilustração, como as skins da bigorna. Só transform e
+ * opacity animam; com menos movimento as partículas ficam paradas no lugar.
+ */
+
+.ambiente {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambiente-p {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  animation-duration: var(--duracao);
+  animation-delay: var(--atraso);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Neve: cai em diagonal leve, do topo até sair por baixo. */
+.ambiente-neve .ambiente-p {
+  top: -8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f4f8ff;
+  opacity: 0.75;
+  scale: var(--escala);
+  animation-name: amb-cair;
+}
+
+/* No tema claro a neve branca sumiria no fundo. */
+[data-tema='claro'] .ambiente-neve .ambiente-p {
+  background: #8aa3bf;
+}
+
+@keyframes amb-cair {
+  from { transform: translate(0, 0); }
+  to { transform: translate(28px, 420px); }
+}
+
+/* Lava: brilho no pé do hero e bolhas subindo. */
+.ambiente-lava-brilho {
+  position: absolute;
+  inset: auto -10% -60px;
+  height: 160px;
+  background: radial-gradient(ellipse at 50% 100%, rgb(255 80 20 / 38%), rgb(255 80 20 / 0%) 70%);
+}
+
+.ambiente-lava .ambiente-p {
+  top: auto;
+  bottom: -20px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffd27a, #ff5a1f 60%, #b3260a);
+  box-shadow: 0 0 12px rgb(255 90 31 / 60%);
+  opacity: 0;
+  scale: var(--escala);
+  animation-name: amb-bolha;
+  animation-timing-function: ease-in;
+}
+
+@keyframes amb-bolha {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.85; }
+  100% { transform: translateY(-200px); opacity: 0; }
+}
+
+/* Fogos: raios saindo do centro e apagando, só do lado da bigorna (longe do texto). */
+.ambiente-fogos .ambiente-p {
+  left: calc(58% + var(--x) * 0.38);
+  top: calc(12% + var(--y) * 0.3);
+  width: 0;
+  height: 0;
+  animation-name: amb-estouro;
+  animation-timing-function: var(--curva-saida);
+  animation-duration: 3.6s;
+  --cor-fogo: #ffd35a;
+}
+
+.ambiente-fogos .ambiente-p[data-cor='1'] { --cor-fogo: #8fd0ff; }
+.ambiente-fogos .ambiente-p[data-cor='2'] { --cor-fogo: #ff8fb8; }
+
+.ambiente-fogos .ambiente-p i {
+  position: absolute;
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--cor-fogo);
+  box-shadow: 0 0 6px var(--cor-fogo);
+  transform: rotate(var(--angulo)) translateY(-34px);
+}
+
+@keyframes amb-estouro {
+  0% { transform: scale(0.2); opacity: 0; }
+  12% { opacity: 1; }
+  60% { transform: scale(1.4); opacity: 0.8; }
+  80%, 100% { transform: scale(1.6); opacity: 0; }
+}
+
+/* Halloween: lua cheia parada e morcegos atravessando. */
+.ambiente-lua {
+  position: absolute;
+  top: 24px;
+  right: 30%;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #fff6d6, #f3d68a);
+  box-shadow: 0 0 40px rgb(243 214 138 / 45%);
+  opacity: 0.85;
+}
+
+.ambiente-morcegos .ambiente-p {
+  left: -50px;
+  top: calc(var(--y) * 0.6);
+  fill: #120a18;
+  stroke: rgb(225 200 245 / 35%);
+  stroke-width: 0.6;
+  animation-name: amb-voar;
+  animation-duration: calc(var(--duracao) * 1.8);
+}
+
+@keyframes amb-voar {
+  0% { transform: translate(0, 0) scale(var(--escala)); }
+  25% { transform: translate(30vw, 14px) scale(var(--escala)); }
+  50% { transform: translate(60vw, -6px) scale(var(--escala)); }
+  75% { transform: translate(90vw, 12px) scale(var(--escala)); }
+  100% { transform: translate(120vw, 0) scale(var(--escala)); }
+}
+
+/* Páscoa: ovos pintados balançando de leve no chão do hero. */
+.ambiente-ovos .ambiente-p {
+  top: auto;
+  bottom: 14px;
+  left: calc(4% + var(--x) * 0.5);
+  transform-origin: 50% 100%;
+  opacity: 0.85;
+  scale: 1.35;
+  animation-name: amb-balanco;
+  animation-timing-function: ease-in-out;
+  animation-duration: 3.2s;
+}
+
+.ambiente-ovos .ambiente-p:nth-child(n + 4) { left: calc(52% + var(--x) * 0.45); }
+.ambiente-ovos .ovo-casca { fill: #f2c5e0; }
+.ambiente-ovos .ovo-faixa { fill: none; stroke: #9b6fd0; stroke-width: 2.2; }
+.ambiente-ovos [data-cor='1'] .ovo-casca { fill: #bfe6c8; }
+.ambiente-ovos [data-cor='1'] .ovo-faixa { stroke: #e07a9a; }
+.ambiente-ovos [data-cor='2'] .ovo-casca { fill: #fbe3a6; }
+.ambiente-ovos [data-cor='2'] .ovo-faixa { stroke: #5aa7d6; }
+
+@keyframes amb-balanco {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+
+/* Namorados: corações subindo e sumindo. */
+.ambiente-coracoes .ambiente-p {
+  top: auto;
+  bottom: -20px;
+  fill: #ff5c8a;
+  opacity: 0;
+  animation-name: amb-subir;
+  animation-timing-function: ease-out;
+}
+
+@keyframes amb-subir {
+  0% { transform: translate(0, 0) scale(var(--escala)) rotate(-8deg); opacity: 0; }
+  12% { opacity: 0.75; }
+  70% { opacity: 0.6; }
+  100% { transform: translate(14px, -420px) scale(var(--escala)) rotate(8deg); opacity: 0; }
+}
+
+/* Menos movimento: tudo parado, mas o cenário continua lá. */
+@media (prefers-reduced-motion: reduce) {
+  .ambiente-p {
+    animation: none !important;
+  }
+
+  .ambiente-neve .ambiente-p { top: var(--y); }
+  .ambiente-lava .ambiente-p,
+  .ambiente-coracoes .ambiente-p { bottom: calc(var(--y) * 0.8); opacity: 0.6; }
+  .ambiente-fogos .ambiente-p { transform: scale(1.2); opacity: 0.7; }
+  .ambiente-morcegos .ambiente-p { left: calc(62% + var(--x) * 0.34); transform: scale(var(--escala)); }
+}

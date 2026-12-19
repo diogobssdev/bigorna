@@ -4,7 +4,11 @@
   "descricao": "Neve caindo na oficina, verde de pinheiro e brasa dourada.",
   "autor": "Bigorna",
   "ambiente": "neve",
-  "periodo": { "tipo": "fixo", "inicio": "12-01", "fim": "12-26" },
+  "periodo": {
+    "tipo": "fixo",
+    "inicio": "12-01",
+    "fim": "12-26"
+  },
   "cores": {
     "--cor-fundo": "#08100c",
     "--cor-lateral": "#0a130e",
@@ -27,6 +31,12 @@
     "--cor-sobre-brasa": "#1a1405",
     "--brasa-rgb": "242 182 50",
     "--borda-rgb": "200 235 210",
-    "--terminal-selecao": "rgb(242 182 50 / 26%)"
+    "--terminal-selecao": "rgb(242 182 50 / 26%)",
+    "--cor-superficie-brasa": "#171e14",
+    "--cor-campo": "#0e1712",
+    "--cor-linha": "#18281f",
+    "--cor-linha-suave": "#14221b",
+    "--cor-avatar": "#253120",
+    "--cor-trilho": "#213128"
   }
 }

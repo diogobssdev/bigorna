@@ -4,7 +4,11 @@
   "descricao": "Ovos pintados e tons de chocolate com lilás.",
   "autor": "Bigorna",
   "ambiente": "ovos",
-  "periodo": { "tipo": "pascoa", "antes": 7, "depois": 1 },
+  "periodo": {
+    "tipo": "pascoa",
+    "antes": 7,
+    "depois": 1
+  },
   "cores": {
     "--cor-fundo": "#0f0b0a",
     "--cor-lateral": "#130e0c",
@@ -23,6 +27,12 @@
     "--cor-brasa-luz": "rgb(217 160 240 / 28%)",
     "--cor-sobre-brasa": "#1c0f22",
     "--brasa-rgb": "217 160 240",
-    "--terminal-selecao": "rgb(217 160 240 / 24%)"
+    "--terminal-selecao": "rgb(217 160 240 / 24%)",
+    "--cor-superficie-brasa": "#211818",
+    "--cor-campo": "#181210",
+    "--cor-linha": "#2a1f1a",
+    "--cor-linha-suave": "#241a16",
+    "--cor-avatar": "#342727",
+    "--cor-trilho": "#332823"
   }
 }

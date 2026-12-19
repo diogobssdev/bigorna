@@ -25,6 +25,12 @@
     "--cor-sobre-brasa": "#1a0804",
     "--brasa-rgb": "255 90 31",
     "--borda-rgb": "255 200 180",
-    "--terminal-selecao": "rgb(255 90 31 / 28%)"
+    "--terminal-selecao": "rgb(255 90 31 / 28%)",
+    "--cor-superficie-brasa": "#22120d",
+    "--cor-campo": "#180e0b",
+    "--cor-linha": "#2a1712",
+    "--cor-linha-suave": "#241410",
+    "--cor-avatar": "#371b13",
+    "--cor-trilho": "#33201b"
   }
 }

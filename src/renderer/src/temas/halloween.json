@@ -4,7 +4,11 @@
   "descricao": "Lua cheia, morcegos e abóbora: roxo profundo com laranja.",
   "autor": "Bigorna",
   "ambiente": "morcegos",
-  "periodo": { "tipo": "fixo", "inicio": "10-24", "fim": "11-01" },
+  "periodo": {
+    "tipo": "fixo",
+    "inicio": "10-24",
+    "fim": "11-01"
+  },
   "cores": {
     "--cor-fundo": "#0d0912",
     "--cor-lateral": "#110b17",
@@ -27,6 +31,12 @@
     "--cor-sobre-brasa": "#1a0c03",
     "--brasa-rgb": "255 122 26",
     "--borda-rgb": "225 200 245",
-    "--terminal-selecao": "rgb(255 122 26 / 26%)"
+    "--terminal-selecao": "rgb(255 122 26 / 26%)",
+    "--cor-superficie-brasa": "#1f141f",
+    "--cor-campo": "#160e1c",
+    "--cor-linha": "#251a31",
+    "--cor-linha-suave": "#1f162a",
+    "--cor-avatar": "#322030",
+    "--cor-trilho": "#2e2339"
   }
 }
