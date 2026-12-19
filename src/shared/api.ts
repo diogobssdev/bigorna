@@ -1,5 +1,6 @@
 import type { ArquivoDiff } from './diff'
 import type { NovoPrompt, Prompt } from './prompts'
+import type { CliDaAba } from './clisImagem'
 
 /**
  * Contrato da ponte entre o renderer e o processo principal.
@@ -269,6 +270,28 @@ export interface CheckpointsApi {
   /** git init na pasta do projeto. Quem chama pede confirmação antes. */
   iniciarGit: (projetoId: string) => Promise<void>
   aoMudar: (ouvinte: () => void) => Desinscrever
+}
+
+export interface ImagemNoTerminal {
+  /** Onde a imagem está no disco (o print salvo, ou o arquivo que a pessoa soltou). */
+  caminho: string
+  /** PNG pequeno em data URL, para a miniatura. */
+  miniatura: string
+  largura: number
+  altura: number
+  /** Print criado pela Bigorna (descartar apaga o arquivo); false para arquivo solto. */
+  temporario: boolean
+  /** CLI de IA que está rodando na aba, se houver. */
+  cli: CliDaAba | null
+}
+
+export interface ImagensApi {
+  /** Salva a imagem da área de transferência na pasta da aba. null = não tinha imagem. */
+  colar: (terminalId: number) => Promise<ImagemNoTerminal | null>
+  /** Imagem arrastada para o terminal (caminho de `terminal.caminhoDoArquivo`). */
+  soltar: (terminalId: number, caminho: string) => Promise<ImagemNoTerminal>
+  /** Tira a miniatura; se era um print da Bigorna, apaga o arquivo. */
+  descartar: (terminalId: number, caminho: string) => Promise<void>
 }
 
 export interface ResultadoImportacao {
@@ -928,6 +951,7 @@ export interface BigornaApi {
   checkpoints: CheckpointsApi
   revisao: RevisaoApi
   prompts: PromptsApi
+  imagens: ImagensApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -997,6 +1021,9 @@ export const IPC = {
   revisaoMarcarInicio: 'revisao:marcar-inicio',
   revisaoAprovar: 'revisao:aprovar',
   revisaoDesfazer: 'revisao:desfazer',
+  imagensColar: 'imagens:colar',
+  imagensSoltar: 'imagens:soltar',
+  imagensDescartar: 'imagens:descartar',
   promptsListar: 'prompts:listar',
   promptsCriar: 'prompts:criar',
   promptsEditar: 'prompts:editar',

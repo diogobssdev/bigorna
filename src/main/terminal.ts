@@ -31,6 +31,8 @@ interface Sessao {
   /** Projeto da aba sem card: dá a pasta e o modo de permissão. */
   projetoId: string | null
   perfil: PerfilConta | null
+  /** Pasta onde o shell abriu (a do projeto, a do worktree ou a pessoal). */
+  pasta: string
   dono: number
   /** Conversa do histórico que o Claude Code retoma ao abrir (--resume). */
   retomar: string | null
@@ -315,7 +317,7 @@ function abrir(
     env: ambienteDoShell(id, cardId, perfil)
   })
 
-  const sessao: Sessao = { pty, shell, cardId, projetoId, perfil, dono: janela.id, retomar, pendente: '', agendado: null }
+  const sessao: Sessao = { pty, shell, cardId, projetoId, perfil, pasta, dono: janela.id, retomar, pendente: '', agendado: null }
   sessoes.set(id, sessao)
   registrarTerminalIa(id, cardId, nomeDoPerfil(perfil), perfil?.id ?? null)
   observarJanela(janela)
@@ -339,6 +341,15 @@ function abrir(
   })
 
   return { id, shell: shell.nome, pasta }
+}
+
+/** Para os prints: pasta e processo da aba, só para a janela que a abriu. */
+export function dadosDaAba(id: unknown, dono: number): { pasta: string; pid: number; deProjeto: boolean } | null {
+  if (typeof id !== 'number') return null
+  const sessao = sessoes.get(id)
+  if (!sessao || sessao.dono !== dono) return null
+  const deProjeto = Boolean(sessao.cardId ? projetoDoCard(sessao.cardId) : sessao.projetoId)
+  return { pasta: sessao.pasta, pid: sessao.pty.pid, deProjeto }
 }
 
 export function registrarTerminal(): void {
