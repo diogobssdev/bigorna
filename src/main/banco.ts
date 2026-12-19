@@ -197,6 +197,22 @@ const MIGRACOES: string[] = [
   `
   ALTER TABLE cards ADD COLUMN checkpoint_id INTEGER;
   ALTER TABLE cards ADD COLUMN commit_aprovado TEXT;
+  `,
+  // Biblioteca de prompts: projeto_id nulo = global.
+  `
+  CREATE TABLE prompts (
+    id TEXT PRIMARY KEY,
+    projeto_id TEXT REFERENCES projetos(id) ON DELETE CASCADE,
+    nome TEXT NOT NULL,
+    descricao TEXT NOT NULL DEFAULT '',
+    atalho TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '[]',
+    texto TEXT NOT NULL,
+    inicial INTEGER NOT NULL DEFAULT 0,
+    criado_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL
+  );
+  CREATE INDEX prompts_por_projeto ON prompts(projeto_id);
   `
 ]
 

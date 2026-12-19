@@ -1,4 +1,5 @@
 import type { ArquivoDiff } from './diff'
+import type { NovoPrompt, Prompt } from './prompts'
 
 /**
  * Contrato da ponte entre o renderer e o processo principal.
@@ -267,6 +268,29 @@ export interface CheckpointsApi {
   voltar: (checkpointId: number) => Promise<ResultadoVolta>
   /** git init na pasta do projeto. Quem chama pede confirmação antes. */
   iniciarGit: (projetoId: string) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
+}
+
+export interface ResultadoImportacao {
+  importados: number
+  /** Iguais (nome e texto) a um que já estava: ficaram de fora. */
+  repetidos: number
+  /** Entraram sem atalho porque a tecla já tinha dono. */
+  semAtalho: number
+}
+
+export interface PromptsApi {
+  /** Globais e os do projeto; sem projeto, só os globais. */
+  listar: (projetoId: string | null) => Promise<Prompt[]>
+  criar: (novo: NovoPrompt) => Promise<Prompt>
+  editar: (id: string, novo: NovoPrompt) => Promise<Prompt>
+  remover: (id: string) => Promise<void>
+  /** O main abre o seletor do Windows e lê o arquivo; null = cancelado. */
+  importar: (projetoId: string | null) => Promise<ResultadoImportacao | null>
+  /** O main abre o seletor para salvar e escreve o arquivo; devolve o caminho ou null. */
+  exportar: (ids: string[]) => Promise<string | null>
+  /** Põe de volta os do pacote inicial que foram apagados; devolve quantos voltaram. */
+  restaurarIniciais: () => Promise<number>
   aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
@@ -903,6 +927,7 @@ export interface BigornaApi {
   atualizacao: AtualizacaoApi
   checkpoints: CheckpointsApi
   revisao: RevisaoApi
+  prompts: PromptsApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -972,9 +997,17 @@ export const IPC = {
   revisaoMarcarInicio: 'revisao:marcar-inicio',
   revisaoAprovar: 'revisao:aprovar',
   revisaoDesfazer: 'revisao:desfazer',
+  promptsListar: 'prompts:listar',
+  promptsCriar: 'prompts:criar',
+  promptsEditar: 'prompts:editar',
+  promptsRemover: 'prompts:remover',
+  promptsImportar: 'prompts:importar',
+  promptsExportar: 'prompts:exportar',
+  promptsRestaurar: 'prompts:restaurar',
   // main → renderer
   checkpointsMudou: 'checkpoints:mudou',
   revisaoPronta: 'revisao:pronta',
+  promptsMudou: 'prompts:mudou',
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',
   kanbanMudou: 'kanban:mudou',

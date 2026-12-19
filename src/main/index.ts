@@ -7,6 +7,7 @@ import { registrarAtualizacao } from './atualizacao'
 import { abrirBanco, fecharBanco } from './banco'
 import { registrarIpcKanban } from './ipc'
 import { semearBoasVindas } from './kanban'
+import { semearPromptsIniciais } from './prompts'
 import { conexaoLocal, iniciarServidorLocal, pararServidorLocal } from './mcp'
 import { assertTrustedSender, isAppUrl } from './security'
 import { registrarPrevia } from './previa'
@@ -125,6 +126,7 @@ if (!app.requestSingleInstanceLock()) {
     // O Kanban mora num SQLite na pasta de dados do app, só nesta máquina.
     const { novo } = abrirBanco(join(app.getPath('userData'), 'bigorna.db'))
     if (novo) semearBoasVindas()
+    semearPromptsIniciais()
 
     // Sobe antes da janela: o primeiro terminal já nasce com o endereço do MCP.
     // Se falhar, o app abre do mesmo jeito e o Claude Code roda sem o Kanban.

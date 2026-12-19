@@ -1,5 +1,5 @@
 import { BrowserWindow, app, dialog, ipcMain, webContents } from 'electron'
-import { writeFile } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   IPC,
@@ -7,6 +7,7 @@ import {
   type CardDetalhe,
   type Checkpoint,
   type LinhaDoTempo,
+  type ResultadoImportacao,
   type ResultadoVolta,
   type RevisaoTarefa,
   type ConfigProjeto,
@@ -37,6 +38,8 @@ import {
   removerAutomacao
 } from './automacoes'
 import { checkpointManual, iniciarGitNoProjeto, linhaDoTempo, voltarAoCheckpoint } from './checkpoints'
+import { criarPrompt, editarPrompt, importarPrompts, listarPrompts, promptsPorId, removerPrompt, restaurarIniciais } from './prompts'
+import { LIMITES_PROMPT, lerArquivoPrompts, paraArquivo, type Prompt } from '../shared/prompts'
 import { lerContexto, salvarContexto } from './contexto'
 import { aoTerminarTarefa, aprovar, avisosRevisao, desfazer, lerRevisao, marcarInicio } from './revisao'
 import { diaDeTrabalho } from './diario'
@@ -223,6 +226,48 @@ export function registrarIpcKanban(): void {
   })
   mudancasIa.on('fim-tarefa', (terminalId: number) => void aoTerminarTarefa(terminalId).catch(() => undefined))
 
+  handle(IPC.promptsListar, (projetoId): Prompt[] => listarPrompts(projetoId))
+  handle(IPC.promptsCriar, (novo): Prompt => criarPrompt(novo))
+  handle(IPC.promptsEditar, (id, novo): Prompt => editarPrompt(id, novo))
+  handle(IPC.promptsRemover, (id): void => removerPrompt(id))
+  handle(IPC.promptsRestaurar, (): number => restaurarIniciais())
+  // Arquivos de prompts: o caminho vem sempre do seletor do Windows e quem lê e escreve é o main.
+  ipcMain.handle(IPC.promptsImportar, async (event, projetoId: unknown): Promise<ResultadoImportacao | null> => {
+    assertTrustedSender(event)
+    const janela = BrowserWindow.fromWebContents(event.sender)
+    const opcoes = {
+      title: 'Importar prompts',
+      properties: ['openFile' as const],
+      filters: [{ name: 'Prompts da Bigorna', extensions: ['json'] }]
+    }
+    const escolha = janela ? await dialog.showOpenDialog(janela, opcoes) : await dialog.showOpenDialog(opcoes)
+    const [arquivo] = escolha.filePaths
+    if (escolha.canceled || !arquivo) return null
+    if ((await stat(arquivo)).size > LIMITES_PROMPT.arquivo) throw new ErroKanban('O arquivo passa de 2 MB')
+    let lidos
+    try {
+      lidos = lerArquivoPrompts(await readFile(arquivo, 'utf8'))
+    } catch (erro) {
+      throw new ErroKanban(erro instanceof Error ? erro.message : 'Não deu para ler o arquivo')
+    }
+    return importarPrompts(lidos, projetoId)
+  })
+  ipcMain.handle(IPC.promptsExportar, async (event, ids: unknown): Promise<string | null> => {
+    assertTrustedSender(event)
+    const prompts = promptsPorId(ids)
+    if (prompts.length === 0) throw new ErroKanban('Escolha ao menos um prompt para exportar')
+    const janela = BrowserWindow.fromWebContents(event.sender)
+    const opcoes = {
+      title: 'Exportar prompts',
+      defaultPath: join(app.getPath('documents'), 'prompts-bigorna.json'),
+      filters: [{ name: 'Prompts da Bigorna', extensions: ['json'] }]
+    }
+    const escolha = janela ? await dialog.showSaveDialog(janela, opcoes) : await dialog.showSaveDialog(opcoes)
+    if (escolha.canceled || !escolha.filePath) return null
+    await writeFile(escolha.filePath, `${JSON.stringify(paraArquivo(prompts), null, 2)}\n`, 'utf8')
+    return escolha.filePath
+  })
+
   handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
   handle(IPC.contextoSalvar, (projetoId, caminho, conteudo): void => salvarContexto(projetoId, caminho, conteudo))
 
@@ -232,6 +277,7 @@ export function registrarIpcKanban(): void {
   mudancas.on('automacoes', () => paraTodas(IPC.automacoesMudou))
   mudancas.on('historico', () => paraTodas(IPC.historicoMudou))
   mudancas.on('checkpoints', () => paraTodas(IPC.checkpointsMudou))
+  mudancas.on('prompts', () => paraTodas(IPC.promptsMudou))
   // Disparo de agente aprovado: a janela abre uma aba nova do card para ele.
   mudancas.on('automacao-abrir', (aba: AbaDeDisparo) => paraTodas(IPC.automacoesAbrirTerminal, aba))
   iniciarAutomacoes()
