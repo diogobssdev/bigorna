@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, Notification } from 'electron'
+import { Notification } from 'electron'
+import { janelaPrincipal } from './janela'
 import {
   ACOES_AUTOMACAO,
   FORMATO_HORA,
@@ -363,7 +364,7 @@ function notificar(titulo: string, corpo: string): void {
   if (!Notification.isSupported()) return
   const aviso = new Notification({ title: titulo, body: corpo, silent: false })
   aviso.on('click', () => {
-    const [janela] = BrowserWindow.getAllWindows()
+    const janela = janelaPrincipal()
     if (!janela) return
     if (janela.isMinimized()) janela.restore()
     janela.focus()

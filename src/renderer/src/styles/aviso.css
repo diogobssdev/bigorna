@@ -1,0 +1,151 @@
+/*
+ * Pop-up de avisos: janela transparente do tamanho do cartão. Só tokens: o
+ * tema ativo (claro, escuro e os temas visuais) vale aqui também.
+ */
+
+html,
+body.pagina-aviso {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--fonte-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#root {
+  height: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+.aviso-flutuante {
+  display: flex;
+  height: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgb(var(--borda-rgb) / 14%);
+  border-left: 3px solid var(--cor-brasa);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie-elevada);
+  color: var(--cor-texto);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  animation: aviso-entra 260ms var(--curva-saida) both;
+}
+
+/* A IA esperando é o aviso mais importante: a brasa respira na borda. */
+.aviso-flutuante[data-tipo='esperando'] {
+  border-color: rgb(var(--brasa-rgb) / 45%);
+  border-left-color: var(--cor-brasa);
+}
+
+.aviso-flutuante[data-tipo='erro'] {
+  border-left-color: var(--cor-erro);
+}
+
+@keyframes aviso-entra {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+.aviso-corpo {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-2) var(--espaco-3) var(--espaco-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aviso-corpo:focus-visible,
+.aviso-acao:focus-visible,
+.aviso-fechar:focus-visible {
+  outline: none;
+  box-shadow: var(--halo-foco);
+}
+
+.aviso-icone {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--raio-pequeno);
+}
+
+.aviso-textos {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.aviso-textos strong {
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-medio);
+  font-weight: 600;
+}
+
+.aviso-linha,
+.aviso-projeto {
+  overflow: hidden;
+  font-size: var(--texto-pequeno);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aviso-linha {
+  color: var(--cor-texto-secundario);
+}
+
+.aviso-projeto {
+  color: var(--cor-texto-apagado);
+}
+
+.aviso-lado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: var(--espaco-2);
+}
+
+.aviso-fechar {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-medio);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.aviso-fechar:hover {
+  background: var(--cor-superficie-hover);
+  color: var(--cor-texto);
+}
+
+.aviso-acao {
+  padding: var(--espaco-1) var(--espaco-2);
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-brasa);
+  color: var(--cor-sobre-brasa);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso-flutuante {
+    animation: none;
+  }
+}

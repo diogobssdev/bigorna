@@ -117,3 +117,11 @@ test('configuração do renderer: campo estranho volta ao padrão', async () => 
   for (const calado of ['2', '3', '4', '6', '7']) assert.equal(aceitaPeloEstado(calado), false)
   assert.equal(aceitaPeloEstado(''), true, 'sem resposta, avisa')
 })
+
+test('canais do preload do pop-up batem com os do main', async () => {
+  const { IPC } = await import('../src/shared/api.ts')
+  const fonte = (await import('node:fs')).readFileSync(new URL('../src/preload/aviso.ts', import.meta.url), 'utf8')
+  assert.match(fonte, new RegExp(`CANAL_MOSTRAR = '${IPC.avisoMostrar}'`))
+  assert.match(fonte, new RegExp(`CANAL_AGIR = '${IPC.avisoAgir}'`))
+  assert.doesNotMatch(fonte, /import \{[^}]*\bIPC\b/, 'só tipos de shared/api')
+})

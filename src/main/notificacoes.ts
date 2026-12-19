@@ -12,6 +12,8 @@ import {
 } from '../shared/notificacoes'
 import { IPC, type DestinoAviso } from '../shared/api'
 import { LADO_CONTADOR, desenharContador } from './contador'
+import { fecharFlutuante, mostrarFlutuante } from './avisoFlutuante'
+import { windowsAceitaAvisos } from './naoPerturbe'
 import { lerCard, projetoDoCard, projetoPorId } from './kanban'
 import icone from '../../resources/icon.png?asset'
 
@@ -34,8 +36,6 @@ let numeroDaRajada = 0
 /** Avisos ainda não vistos: viram o número no ícone da barra de tarefas. */
 let naoVistos: Aviso[] = []
 
-/** Ganchos para quem mostra o pop-up próprio (passo seguinte). */
-export const mostradores: ((junto: AvisoJunto, config: ConfigAvisos) => void)[] = []
 
 function contexto(): ContextoAvisos {
   const emFoco = Boolean(janela && !janela.isDestroyed() && janela.isFocused() && !janela.isMinimized() && janela.isVisible())
@@ -86,7 +86,8 @@ function mostrarToast(id: string, junto: AvisoJunto): Notification | null {
     title: texto.titulo,
     body: texto.projeto ? `${texto.linha}\n${texto.projeto}` : texto.linha,
     icon: icone,
-    silent: !config.som,
+    // Com o pop-up ligado, o som sai dele: o toast fica mudo para não tocar dois.
+    silent: !config.som || config.flutuante,
     actions: comRevisao ? [{ type: 'button', text: 'Abrir revisão' }] : []
   })
   toast.on('click', () => abrirDestino(principal, false))
@@ -95,11 +96,22 @@ function mostrarToast(id: string, junto: AvisoJunto): Notification | null {
   return toast
 }
 
+/** O pop-up é uma janela comum: no Não Perturbe do Windows (e em tela cheia) ele cala. */
+async function mostrarPopup(junto: AvisoJunto): Promise<void> {
+  if (!(await windowsAceitaAvisos())) return
+  const { texto, principal, quantidade } = junto
+  const revisao = quantidade === 1 && principal.motivo === 'pronta-com-mudancas' && principal.terminalId !== null
+  await mostrarFlutuante(
+    { tipo: principal.tipo, titulo: texto.titulo, linha: texto.linha, projeto: texto.projeto, quantidade, revisao, som: config.som },
+    (acao) => abrirDestino(principal, acao === 'revisao')
+  )
+}
+
 function mostrar(): void {
   if (!rajada) return
   const junto = juntarAvisos(rajada.avisos)
   rajada.toast = mostrarToast(rajada.id, junto)
-  if (config.flutuante) for (const mostrar of mostradores) mostrar(junto, config)
+  if (config.flutuante) void mostrarPopup(junto)
 }
 
 export function avisar(aviso: Aviso): void {
@@ -151,5 +163,7 @@ export function iniciarAvisos(principal: BrowserWindow): void {
   principal.on('focus', marcarVistos)
   principal.on('closed', () => {
     janela = null
+    // Sem a janela principal, o pop-up não pode segurar o app aberto.
+    fecharFlutuante()
   })
 }

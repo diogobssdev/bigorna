@@ -136,14 +136,21 @@ export const micaLigada = (): boolean => micaAtiva
  * terminal já ler os tokens novos; depois pede ao main a barra de título
  * e a Mica combinando.
  */
-export function aplicarAparencia(): void {
-  const { tema, mica, temasAutomaticos, temaVisual } = lerPreferencias()
+/** Tema claro ou escuro e o tema visual nesta página (o pop-up de avisos usa sozinho). */
+export function aplicarTemaNaPagina(): 'escuro' | 'claro' {
+  const { tema, temasAutomaticos, temaVisual } = lerPreferencias()
   const efetivo = temaEfetivo(tema)
-  const raiz = document.documentElement
-  raiz.dataset.tema = efetivo
+  document.documentElement.dataset.tema = efetivo
   const visual = temaDoMomento({ automaticos: temasAutomaticos, fixo: temaVisual })
   aplicarTemaVisual(visual, efetivo === 'escuro')
   temaVisualAplicado = visual?.id ?? ID_PADRAO
+  return efetivo
+}
+
+export function aplicarAparencia(): void {
+  const { mica } = lerPreferencias()
+  const efetivo = aplicarTemaNaPagina()
+  const raiz = document.documentElement
   window.dispatchEvent(new Event(EVENTO_TEMA))
   void window.bigorna
     ?.aparencia({ tema: efetivo, mica })

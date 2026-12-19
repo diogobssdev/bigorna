@@ -1,7 +1,7 @@
 import type { ArquivoDiff } from './diff'
 import type { NovoPrompt, Prompt } from './prompts'
 import type { CliDaAba } from './clisImagem'
-import type { ConfigAvisos } from './notificacoes'
+import type { ConfigAvisos, TipoAviso } from './notificacoes'
 
 /**
  * Contrato da ponte entre o renderer e o processo principal.
@@ -310,6 +310,29 @@ export interface AvisosApi {
   informarTela: (tela: { terminalVisivel: number | null; modoFoco: boolean }) => void
   /** Clicou numa notificação: abrir a aba, o card ou a revisão. */
   aoAbrir: (ouvinte: (destino: DestinoAviso) => void) => Desinscrever
+}
+
+/** O que o pop-up da Bigorna mostra: só o texto já pronto, sem ids nem caminhos. */
+export interface AvisoNaTela {
+  tipo: TipoAviso
+  titulo: string
+  linha: string
+  projeto: string | null
+  quantidade: number
+  /** Mostra o botão "Abrir revisão". */
+  revisao: boolean
+  /** Toca o som curto (o toast fica mudo para não tocar dois). */
+  som: boolean
+}
+
+/** abrir/revisao levam à tarefa; fechar some; segurar/soltar pausam o sumiço com o mouse em cima. */
+export const ACOES_AVISO = ['abrir', 'revisao', 'fechar', 'segurar', 'soltar'] as const
+export type AcaoAviso = (typeof ACOES_AVISO)[number]
+
+/** A ponte da página do pop-up: só isto, nada do resto da Bigorna. */
+export interface AvisoFlutuanteApi {
+  aoMostrar: (ouvinte: (aviso: AvisoNaTela) => void) => Desinscrever
+  agir: (acao: AcaoAviso) => void
 }
 
 export interface ResultadoImportacao {
@@ -1045,6 +1068,7 @@ export const IPC = {
   imagensDescartar: 'imagens:descartar',
   avisosConfigurar: 'avisos:configurar',
   avisosTela: 'avisos:tela',
+  avisoAgir: 'aviso:agir',
   promptsListar: 'prompts:listar',
   promptsCriar: 'prompts:criar',
   promptsEditar: 'prompts:editar',
@@ -1063,7 +1087,8 @@ export const IPC = {
   iaMudou: 'ia:mudou',
   historicoMudou: 'historico:mudou',
   atualizacaoMudou: 'atualizacao:mudou',
-  avisosAbrir: 'avisos:abrir'
+  avisosAbrir: 'avisos:abrir',
+  avisoMostrar: 'aviso:mostrar'
 } as const
 
 /** Limites que o main impõe a tudo que chega do renderer. */
