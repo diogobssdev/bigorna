@@ -11,6 +11,7 @@ export type NomeIcone =
   | 'play'
   | 'pasta'
   | 'check'
+  | 'copiar'
   | 'escudo'
   | 'contexto'
   | 'diario'
@@ -25,8 +26,36 @@ export type NomeIcone =
   | 'robo'
   | 'relogio'
   | 'baixar'
+  | 'marco'
+  | 'desfazer'
+  | 'diff'
+  | 'prompt'
 
 const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
+  marco: (
+    <>
+      <path d="M5.5 17.5V3" />
+      <path d="M5.5 3.5h9l-2 3 2 3h-9" />
+    </>
+  ),
+  desfazer: (
+    <>
+      <path d="M7 5 3.5 8.5 7 12" />
+      <path d="M3.5 8.5H12a4.5 4.5 0 0 1 0 9H9" />
+    </>
+  ),
+  diff: (
+    <>
+      <path d="M6 3v6M3 6h6M11.5 14.5h5.5" />
+      <rect x="2.5" y="11.5" width="15" height="6" rx="1.5" />
+    </>
+  ),
+  prompt: (
+    <>
+      <path d="M4 4.5h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
+      <path d="m6.5 8.5 2 1.5-2 1.5M10.5 12h3" />
+    </>
+  ),
   diario: (
     <>
       <path d="M4.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v11a.5.5 0 0 1-.5.5H6a1.5 1.5 0 0 1-1.5-1.5z" />
@@ -91,6 +120,12 @@ const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
   play: <path d="M6.5 4.5v11l9-5.5z" />,
   pasta: <path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z" />,
   check: <path d="m4.5 10.5 3.5 3.5 7.5-8" />,
+  copiar: (
+    <>
+      <rect x="7" y="7" width="9.5" height="9.5" rx="2" />
+      <path d="M13 7V5.5a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7" />
+    </>
+  ),
   escudo: <path d="M10 2.5 16 5v4.5c0 3.8-2.6 6.6-6 8-3.4-1.4-6-4.2-6-8V5z" />,
   alerta: (
     <>

@@ -2,9 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PainelPrevia } from '../components/PainelPrevia'
 import type { ConversaAntiga, EstadoIa, Projeto, SessaoIa } from '../../../shared/api'
 import { HistoricoConversas } from '../components/HistoricoConversas'
+import { LinhaCheckpoints } from '../components/LinhaCheckpoints'
+import { PainelRevisao } from '../components/PainelRevisao'
+import { SeletorPrompts } from '../components/SeletorPrompts'
+import { EVENTO_PROMPTS, colarNoTerminal, definirAtalhosDePrompt } from '../terminais'
+import { atalhoDoEvento, extrairVariaveis, type Prompt } from '../../../shared/prompts'
+import { usePreferencias } from '../preferencias'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
-import { ROTULO_IA, mensagemDeErro, quando, useCard, useCards, usePerfis, useProjetos, useSessoesIa } from '../dados'
+import { ROTULO_IA, mensagemDeErro, quando, useCard, useCards, usePerfis, usePrompts, useProjetos, useSessoesIa } from '../dados'
 import { Ilustracao } from '../components/Ilustracao'
 
 export interface Aba {
@@ -32,13 +38,15 @@ interface WorkspaceProps {
   onNova: (projetoId: string | null) => void
   onRetomar: (conversa: ConversaAntiga) => void
   onVerCard: (cardId: string) => void
+  /** Leva à aba Prompts do Contexto da IA. */
+  onGerenciarPrompts: () => void
 }
 
 /**
  * A tela onde o dev passa o dia: o card à esquerda e o terminal à direita.
  * Todas as abas ficam montadas, para nenhum shell morrer ao trocar de aba.
  */
-export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, onRetomar, onVerCard }: WorkspaceProps): React.JSX.Element {
+export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, onRetomar, onVerCard, onGerenciarPrompts }: WorkspaceProps): React.JSX.Element {
   const cards = useCards()
   const sessoes = useSessoesIa()
   const perfis = usePerfis()
@@ -49,6 +57,16 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
   const [erro, setErro] = useState<string | null>(null)
   const [historico, setHistorico] = useState(false)
   const fecharHistorico = useCallback(() => setHistorico(false), [])
+  const [checkpoints, setCheckpoints] = useState(false)
+  const fecharCheckpoints = useCallback(() => setCheckpoints(false), [])
+  // Aba em revisão (id da sessão do main). Abre sozinha quando a IA termina uma tarefa que mudou arquivos.
+  const [revisando, setRevisando] = useState<number | null>(null)
+  const fecharRevisao = useCallback(() => setRevisando(null), [])
+  const { revisaoAutomatica } = usePreferencias()
+  useEffect(() => {
+    if (!revisaoAutomatica) return
+    return window.bigorna.revisao.aoFicarPronta((terminalId) => setRevisando(terminalId))
+  }, [revisaoAutomatica])
   const alternarPrevia = (aberta: boolean): void => {
     localStorage.setItem('bigorna.previa.aberta', aberta ? '1' : '0')
     setPrevia(aberta)
@@ -115,6 +133,46 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
     }
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)
+  }, [ativo])
+
+  // Biblioteca de prompts: os do projeto da aba e os globais.
+  const prompts = usePrompts(projetoAtual)
+  const [seletor, setSeletor] = useState<{ terminalId: number; inicial: Prompt | null } | null>(null)
+  const fecharSeletor = useCallback(() => setSeletor(null), [])
+  useEffect(() => {
+    definirAtalhosDePrompt((prompts ?? []).flatMap((p) => (p.atalho ? [p.atalho] : [])))
+  }, [prompts])
+  const terminalAtivo = ativa ? (terminais[ativa.chave] ?? null) : null
+  const promptsRef = useRef({ prompts, terminalAtivo })
+  promptsRef.current = { prompts, terminalAtivo }
+  useEffect(() => {
+    const abrir = (): void => {
+      const { terminalAtivo: id } = promptsRef.current
+      if (id !== null) setSeletor({ terminalId: id, inicial: null })
+    }
+    window.addEventListener(EVENTO_PROMPTS, abrir)
+    if (!ativo) return () => window.removeEventListener(EVENTO_PROMPTS, abrir)
+    const aoTeclar = (evento: KeyboardEvent): void => {
+      const { prompts: lista, terminalAtivo: id } = promptsRef.current
+      if (id === null || evento.repeat) return
+      if (evento.ctrlKey && evento.shiftKey && !evento.altKey && evento.code === 'Space') {
+        evento.preventDefault()
+        setSeletor((atual) => (atual ? null : { terminalId: id, inicial: null }))
+        return
+      }
+      const atalho = atalhoDoEvento(evento)
+      const prompt = atalho ? lista?.find((p) => p.atalho === atalho) : undefined
+      if (!prompt) return
+      evento.preventDefault()
+      // Sem variáveis vai direto; com variáveis (ou se a aba não aceita colagem) abre para perguntar ou avisar.
+      if (extrairVariaveis(prompt.texto).length === 0 && colarNoTerminal(id, prompt.texto, true) === 'ok') return
+      setSeletor({ terminalId: id, inicial: prompt })
+    }
+    window.addEventListener('keydown', aoTeclar)
+    return () => {
+      window.removeEventListener(EVENTO_PROMPTS, abrir)
+      window.removeEventListener('keydown', aoTeclar)
+    }
   }, [ativo])
 
   return (
@@ -191,6 +249,15 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
             <Icon nome="historico" tamanho={14} /> Histórico
           </button>
           <button
+            type="button"
+            className="botao workspace-botao-previa"
+            aria-pressed={checkpoints}
+            onClick={() => setCheckpoints((c) => !c)}
+            title="Checkpoints deste projeto: criar, ver e voltar"
+          >
+            <Icon nome="marco" tamanho={14} /> Checkpoints
+          </button>
+          <button
           type="button"
           className="botao workspace-botao-previa"
           aria-pressed={previa}
@@ -243,12 +310,32 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
                 estadoIa={estadoDaAba(aba.chave)}
                 uso={sessaoDaAba(aba.chave)?.uso ?? null}
                 onSessao={(terminal) => setTerminais((atual) => ({ ...atual, [aba.chave]: terminal }))}
+                onRevisar={setRevisando}
               />
             </div>
           ))}
         </div>
         {previa && abas.length > 0 && <PainelPrevia ativo={ativo} onFechar={() => alternarPrevia(false)} />}
       </div>
+      <PainelRevisao terminalId={revisando} onFechar={fecharRevisao} />
+      {seletor && (
+        <SeletorPrompts
+          key={`${seletor.terminalId}-${seletor.inicial?.id ?? ''}`}
+          terminalId={seletor.terminalId}
+          prompts={prompts ?? []}
+          inicial={seletor.inicial}
+          onFechar={fecharSeletor}
+          onGerenciar={() => {
+            setSeletor(null)
+            onGerenciarPrompts()
+          }}
+        />
+      )}
+      <LinhaCheckpoints
+        aberto={ativo && checkpoints}
+        projeto={projetos.find((p) => p.id === projetoAtual) ?? null}
+        onFechar={fecharCheckpoints}
+      />
       <HistoricoConversas
         aberto={ativo && historico}
         onFechar={fecharHistorico}

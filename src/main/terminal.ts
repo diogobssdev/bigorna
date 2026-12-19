@@ -22,6 +22,7 @@ import { nomeDoPerfil, perfilPorId } from './perfis'
 import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
 import { garantirWorktree } from './worktree'
+import { esquecerTarefaDaAba, garantirBase, registrarTarefaDaAba } from './revisao'
 
 interface Sessao {
   pty: IPty
@@ -246,6 +247,7 @@ function encerrar(id: number): void {
   if (!sessao) return
   sessoes.delete(id)
   esquecerTerminalIa(id)
+  esquecerTarefaDaAba(id)
   if (sessao.agendado) clearTimeout(sessao.agendado)
   try {
     sessao.pty.kill()
@@ -319,6 +321,7 @@ function abrir(
   observarJanela(janela)
   // Bots "ao abrir o projeto" olham o projeto da aba: o do card, ou o da aba livre.
   const projetoDaAba = cardId ? (projetoDoCard(cardId)?.id ?? null) : projetoId
+  registrarTarefaDaAba(id, { dono: janela.id, cardId, projetoId: projetoDaAba, pasta })
   if (projetoDaAba) mudancas.emit('projeto-aberto', projetoDaAba)
 
   pty.onData((dados) => {
@@ -331,6 +334,7 @@ function abrir(
     descarregar(id, sessao)
     sessoes.delete(id)
     esquecerTerminalIa(id)
+    esquecerTarefaDaAba(id)
     enviar(sessao.dono, IPC.terminalSaiu, id, exitCode)
   })
 
@@ -397,10 +401,13 @@ export function registrarTerminal(): void {
     if (sessao && valido) sessao.pty.resize(valido.cols, valido.rows)
   })
 
-  ipcMain.on(IPC.terminalAbrirClaude, (event, id: unknown, disparoId: unknown) => {
+  ipcMain.on(IPC.terminalAbrirClaude, async (event, id: unknown, disparoId: unknown) => {
     if (!confiavel(event)) return
     const sessao = sessaoDe(event.sender, id)
     if (!sessao) return
+    // Checkpoint antes da tarefa: falha no git não impede o Claude de abrir.
+    await garantirBase(id as number).catch(() => undefined)
+    if (!sessoes.has(id as number)) return
     // Pedido de automação: o texto vem do main e vale uma vez. Disparo
     // desconhecido não roda nada, em vez de cair no pedido comum. Um bot de
     // comando usa o mesmo canal: a aba é visível e o comando foi aprovado.

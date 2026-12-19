@@ -1,3 +1,6 @@
+import type { ArquivoDiff } from './diff'
+import type { NovoPrompt, Prompt } from './prompts'
+
 /**
  * Contrato da ponte entre o renderer e o processo principal.
  * Tudo que o renderer pode pedir ao main passa por aqui. Adicionar um canal
@@ -36,6 +39,10 @@ export interface Card {
   worktree: string | null
   /** Perfil de conta da última sessão aberta no card (null = Padrão). */
   perfilId: string | null
+  /** Checkpoint do início da última tarefa da IA no card (para voltar a ele). */
+  checkpointId: number | null
+  /** Commit feito ao aprovar a revisão. */
+  commitAprovado: string | null
   ordem: number
   criadoEm: string
   atualizadoEm: string
@@ -191,11 +198,100 @@ export interface Projeto {
   modoPermissao: ModoPermissao
   /** Se cada card ganha um git worktree próprio ao começar. */
   worktree: boolean
+  /** Quantos checkpoints ficam guardados neste projeto. */
+  checkpointsMax: number
 }
 
 export interface ConfigProjeto {
   modoPermissao?: ModoPermissao
   worktree?: boolean
+  checkpointsMax?: number
+}
+
+/* ───────────────────────── Checkpoints ───────────────────────── */
+
+/**
+ * Por que o checkpoint existe: começo de uma tarefa da IA, pedido seu, a
+ * segurança tirada logo antes de voltar a outro, ou a nova referência depois
+ * de aprovar arquivos na revisão.
+ */
+export type OrigemCheckpoint = 'tarefa' | 'manual' | 'antes-de-voltar' | 'aprovado'
+
+export interface Checkpoint {
+  id: number
+  projetoId: string
+  /** Raiz do repositório (a do projeto, ou o worktree do card). */
+  pasta: string
+  cardId: string | null
+  tituloCard: string | null
+  /** Commit guardado em refs/bigorna/checkpoints/. */
+  commit: string
+  /** Onde a branch estava (null num repositório sem commits). */
+  head: string | null
+  origem: OrigemCheckpoint
+  descricao: string
+  criadoEm: string
+  /** Arquivos que mudaram depois dele (null quando não deu para contar). */
+  mudadosDepois: number | null
+}
+
+export interface LinhaDoTempo {
+  projetoId: string
+  /** sem-git: a pasta não é repositório; sem-pasta: a pasta sumiu do disco. */
+  estado: 'ok' | 'sem-git' | 'sem-pasta'
+  pasta: string
+  checkpoints: Checkpoint[]
+  /** Quantos ficam guardados; os mais antigos são apagados sozinhos. */
+  maximo: number
+}
+
+export interface ResultadoVolta {
+  restaurados: number
+  apagados: number
+  /** Checkpoint do estado de logo antes de voltar: voltar para ele desfaz a volta. */
+  seguranca: Checkpoint
+  /** A branch andou depois do checkpoint (commits ficam; só os arquivos voltaram). */
+  commitsDepois: boolean
+}
+
+export const LIMITES_CHECKPOINT = {
+  descricao: 200,
+  maximo: [5, 500] as const,
+  padrao: 50
+} as const
+
+export interface CheckpointsApi {
+  listar: (projetoId: string) => Promise<LinhaDoTempo>
+  /** Checkpoint feito à mão, na pasta do projeto. */
+  criar: (projetoId: string, descricao: string) => Promise<Checkpoint>
+  /** Salva o estado atual e deixa os arquivos como no checkpoint. Quem chama pede confirmação antes. */
+  voltar: (checkpointId: number) => Promise<ResultadoVolta>
+  /** git init na pasta do projeto. Quem chama pede confirmação antes. */
+  iniciarGit: (projetoId: string) => Promise<void>
+  aoMudar: (ouvinte: () => void) => Desinscrever
+}
+
+export interface ResultadoImportacao {
+  importados: number
+  /** Iguais (nome e texto) a um que já estava: ficaram de fora. */
+  repetidos: number
+  /** Entraram sem atalho porque a tecla já tinha dono. */
+  semAtalho: number
+}
+
+export interface PromptsApi {
+  /** Globais e os do projeto; sem projeto, só os globais. */
+  listar: (projetoId: string | null) => Promise<Prompt[]>
+  criar: (novo: NovoPrompt) => Promise<Prompt>
+  editar: (id: string, novo: NovoPrompt) => Promise<Prompt>
+  remover: (id: string) => Promise<void>
+  /** O main abre o seletor do Windows e lê o arquivo; null = cancelado. */
+  importar: (projetoId: string | null) => Promise<ResultadoImportacao | null>
+  /** O main abre o seletor para salvar e escreve o arquivo; devolve o caminho ou null. */
+  exportar: (ids: string[]) => Promise<string | null>
+  /** Põe de volta os do pacote inicial que foram apagados; devolve quantos voltaram. */
+  restaurarIniciais: () => Promise<number>
+  aoMudar: (ouvinte: () => void) => Desinscrever
 }
 
 export interface ProjetosApi {
@@ -341,6 +437,50 @@ export interface AutomacoesApi {
   aoMudar: (ouvinte: () => void) => Desinscrever
   /** O main pede uma aba nova para rodar o agente ou o comando de um disparo. */
   aoAbrirTerminal: (ouvinte: (aba: AbaDeDisparo) => void) => Desinscrever
+}
+
+/* ───────────────────────── Revisão da tarefa ───────────────────────── */
+
+/**
+ * O que a IA mudou numa aba desde o checkpoint do início da tarefa.
+ * sem-base: a aba ainda não tem checkpoint de início (a tarefa começou fora
+ * da Bigorna, ou noutra CLI); sem-git: a pasta não é repositório.
+ */
+export interface RevisaoTarefa {
+  terminalId: number
+  estado: 'ok' | 'sem-base' | 'sem-git' | 'sem-projeto'
+  cardId: string | null
+  tituloCard: string | null
+  projetoId: string | null
+  checkpoint: Checkpoint | null
+  arquivos: ArquivoDiff[]
+  resumo: string
+  mensagemSugerida: string
+  /** O diff passou do limite: arquivos grandes vieram sem o conteúdo. */
+  cortado: boolean
+  /** Algo já foi aprovado nesta tarefa (desfazer então não volta o card para A fazer). */
+  jaAprovou: boolean
+}
+
+export const LIMITES_REVISAO = {
+  mensagem: 2_000,
+  ajuste: 4_000,
+  arquivos: 2_000
+} as const
+
+export interface RevisaoApi {
+  ler: (terminalId: number) => Promise<RevisaoTarefa>
+  /** Começa a tarefa agora: guarda o checkpoint de início desta aba. */
+  marcarInicio: (terminalId: number) => Promise<void>
+  /**
+   * Commita os arquivos escolhidos (null = todos) com a mensagem. O card vai
+   * para Feito e guarda o commit e o checkpoint.
+   */
+  aprovar: (terminalId: number, caminhos: string[] | null, mensagem: string) => Promise<{ commit: string }>
+  /** Volta ao checkpoint do início (o estado de agora vira um checkpoint antes). O card volta para A fazer. */
+  desfazer: (terminalId: number) => Promise<ResultadoVolta>
+  /** A IA terminou uma tarefa numa aba desta janela e há mudança para revisar. */
+  aoFicarPronta: (ouvinte: (terminalId: number) => void) => Desinscrever
 }
 
 /* ───────────────────────── Sessões de IA ───────────────────────── */
@@ -785,6 +925,9 @@ export interface BigornaApi {
   historico: HistoricoApi
   metricas: MetricasApi
   atualizacao: AtualizacaoApi
+  checkpoints: CheckpointsApi
+  revisao: RevisaoApi
+  prompts: PromptsApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -846,7 +989,25 @@ export const IPC = {
   atualizacaoLer: 'atualizacao:ler',
   atualizacaoProcurar: 'atualizacao:procurar',
   atualizacaoInstalar: 'atualizacao:instalar',
+  checkpointsListar: 'checkpoints:listar',
+  checkpointsCriar: 'checkpoints:criar',
+  checkpointsVoltar: 'checkpoints:voltar',
+  checkpointsIniciarGit: 'checkpoints:iniciar-git',
+  revisaoLer: 'revisao:ler',
+  revisaoMarcarInicio: 'revisao:marcar-inicio',
+  revisaoAprovar: 'revisao:aprovar',
+  revisaoDesfazer: 'revisao:desfazer',
+  promptsListar: 'prompts:listar',
+  promptsCriar: 'prompts:criar',
+  promptsEditar: 'prompts:editar',
+  promptsRemover: 'prompts:remover',
+  promptsImportar: 'prompts:importar',
+  promptsExportar: 'prompts:exportar',
+  promptsRestaurar: 'prompts:restaurar',
   // main → renderer
+  checkpointsMudou: 'checkpoints:mudou',
+  revisaoPronta: 'revisao:pronta',
+  promptsMudou: 'prompts:mudou',
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',
   kanbanMudou: 'kanban:mudou',

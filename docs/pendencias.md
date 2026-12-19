@@ -72,6 +72,18 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Notificação do Windows no app instalado**: no `npm run dev` ela aparece com o nome do Electron; conferir nome e ícone no instalador.
 - [ ] **Métricas antigas**: o tempo por coluna depende do texto dos eventos de movimento; cards movidos antes deste pacote contam igual, mas sprints só existem a partir do primeiro "Novo sprint".
 
+## Checkpoints, revisão e prompts (19/12/2026), branch feat/checkpoints-revisao-prompts
+
+- [x] **Checkpoints** por projeto em `refs/bigorna/checkpoints/` (sem tocar no histórico), linha do tempo no Terminal, voltar com confirmação e desfazer, checkpoint à mão, limpeza dos últimos N (Configurações) e oferta de `git init`.
+- [x] **Painel de revisão** ao fim da tarefa (hook `Stop` do Claude Code) ou pelo botão Revisar: diff unificado ou lado a lado, aprovar tudo ou parte (commit), desfazer, pedir ajuste. O card vai para Feito ou A fazer e guarda commit e checkpoint.
+- [x] **Biblioteca de prompts** com pacote inicial, variáveis, atalhos, escopo global ou por projeto, importar e exportar.
+- [ ] **Codex e Gemini sem adaptador de fim de tarefa.** A documentação confirma o `notify` (evento `agent-turn-complete`) e hooks no Codex, e o hook `AfterAgent` no Gemini CLI (que a própria documentação diz ter sido substituído pelo Antigravity CLI em 18/06/2026). Hoje essas CLIs usam o botão Revisar; ligar os hooks delas é fase nova.
+- [ ] **Ver o fim de tarefa com o Claude Code de verdade.** Os hooks `UserPromptSubmit` e `Stop` foram testados com pedidos HTTP no formato da documentação, mandados de dentro do terminal da Bigorna; uma sessão real, não.
+- [ ] **Importar e exportar pela interface.** O seletor do Windows não é dirigível pelo teste automático; o formato e as regras estão cobertos pelos testes.
+- [ ] **Refs de checkpoints ficam no repositório** quando o projeto sai da Bigorna. Apagar à mão: `git for-each-ref --format="%(refname)" refs/bigorna/ | git update-ref --stdin` com `delete` na frente de cada linha.
+- [ ] **Arquivo grande não ignorado** deixa o checkpoint lento (ele entra no objeto do git). O `.gitignore` do projeto é respeitado.
+- [ ] **Dois projetos adicionados no mesmo milissegundo** teriam o mesmo id (`p<Date.now()>`). Não acontece pelo seletor, mas um id com parte aleatória resolveria.
+
 ## Para você decidir ou fazer
 
 - [ ] **Revisar e subir a branch.** Os commits estão só na sua máquina, em `feat/mcp-local`. Nada foi enviado ao GitHub e nenhum PR foi aberto: isso espera a sua permissão.

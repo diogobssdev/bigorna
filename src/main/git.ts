@@ -1,16 +1,12 @@
-import { execFile } from 'node:child_process'
 import { ErroKanban } from './kanban'
+import { ErroGit, rodarGit, type OpcoesGit } from './rodarGit'
 
 /** O git roda direto, sem shell: nada do card vira comando. */
-export function git(pasta: string, args: string[], timeout = 60_000): Promise<string> {
-  return new Promise((ok, falha) => {
-    execFile('git', ['-C', pasta, ...args], { windowsHide: true, timeout }, (erro, saida, saidaErro) => {
-      if (erro) {
-        const motivo = String(saidaErro).trim().split('\n').at(-1) || erro.message
-        falha(new ErroKanban(`Git: ${motivo}`))
-        return
-      }
-      ok(String(saida).trim())
-    })
-  })
+export async function git(pasta: string, args: string[], opcoes: number | OpcoesGit = {}): Promise<string> {
+  try {
+    return await rodarGit(pasta, args, typeof opcoes === 'number' ? { timeout: opcoes } : opcoes)
+  } catch (erro) {
+    // Quem chama mostra ErroKanban direto na tela; o resto vira "erro inesperado".
+    throw erro instanceof ErroGit ? new ErroKanban(erro.message) : erro
+  }
 }

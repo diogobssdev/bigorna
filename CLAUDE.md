@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro, perfis de conta e automações. O que falta está em `docs/pendencias.md`.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro, perfis de conta, automações, checkpoints, revisão da tarefa e biblioteca de prompts. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -21,6 +21,7 @@ Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban
 npm install          # instalar dependências (Node 22 ou mais novo); o postinstall baixa o Electron
 npm run dev          # abrir o app com recarga automática
 npm run typecheck    # checar tipos do main/preload e do renderer
+npm test             # testes (node --test) do git dos checkpoints, revisão, diff e prompts
 npm run build        # typecheck + build de produção em out/
 npm run preview      # abrir o build de produção
 npm run dist         # instalador do Windows em release/ (electron-builder, NSIS)
@@ -45,6 +46,9 @@ src/
     diario.ts      eventos e seus commits de um dia, para o diário
     contexto.ts    leitura e escrita de CLAUDE.md, regras, agentes e MCPs (.mcp.json) dos projetos
     evolucao.ts    XP e evidências a partir dos cards forjados
+    checkpoints.ts checkpoints por projeto (banco) e voltar; o git deles em checkpointsGit.ts
+    revisao.ts     revisão da tarefa por aba: base no início, aviso no fim, aprovar e desfazer
+    prompts.ts     biblioteca de prompts (globais e por projeto), importar e exportar
     metricas.ts    métricas do Sprint (sprints, burndown, tempo por coluna) recalculadas dos eventos criado e movido
     automacoes.ts  bots: gatilhos (horário, abrir projeto, mover card), disparos com confirmação e limite por dia
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
@@ -121,6 +125,11 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Métricas: `metricas.ts` lê o destino do movimento no texto do evento ("Movido para X (de Y)", "Forjado (de Y)"). Mudou esse texto em `moverCard`, mude `lerMovimento` junto. Gráficos são SVG à mão (sem biblioteca), com cores por classe no CSS.
 - Atalhos de tela (Ctrl+1..9) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
+- Checkpoints: commit solto em `refs/bigorna/checkpoints/` feito num índice temporário (`GIT_INDEX_FILE`), com não rastreados e sem ignorados; nunca mexe em HEAD, branch, índice real nem stash. Voltar troca só os arquivos (apaga o que não existia, dentro da raiz) e grava antes um checkpoint "antes de voltar". `git stash create` não serve: ignora não rastreados e o commit some no gc. Base de sessão aberta não entra na limpeza.
+- Revisão: a base da tarefa sai no botão Abrir Claude Code e no hook `UserPromptSubmit` (o MCP segura a resposta até 4 s para a foto vir antes da IA mexer); o hook `Stop` abre o painel se algo mudou. Outras CLIs usam o botão Revisar ("Marcar o início"). Aprovar parcial faz `commit --only` dos caminhos e a nova base soma o aprovado.
+- Colar no terminal (prompts, pedir ajuste) só com o modo 2004 ligado pelo programa da aba (`term.modes.bracketedPasteMode`): as CLIs ligam, o PowerShell não, e lá cada linha viraria comando. Por CDP o `Input.insertText` não chega ao xterm; escreva com `window.bigorna.terminal.escrever`.
+- Prompts: a barra fica com as CLIs (nas três abre os comandos delas). A biblioteca abre por Ctrl+Shift+Espaço; atalho de prompt é sempre Ctrl+Shift+letra/número (F, C e V reservados), lido por `event.code`, e o terminal só deixa passar os que estão salvos (`definirAtalhosDePrompt`).
+- Testes: `npm test` (`node --test` com type stripping e `test/carregador.mjs`); banco em `:memory:` e repositórios git temporários.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.
 
 ## Git

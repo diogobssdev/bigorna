@@ -189,6 +189,8 @@ export function receberHook(terminalId: number, carga: unknown): void {
     case 'Stop':
       anotarConversa(terminalId, dados)
       mudarEstado(terminalId, 'terminou')
+      // Fim da resposta: a revisão confere se a tarefa mudou arquivos.
+      mudancasIa.emit('fim-tarefa', terminalId)
       break
     case 'SessionEnd':
       anotarConversa(terminalId, dados)

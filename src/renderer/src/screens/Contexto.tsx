@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ArquivoContexto, ContextoProjeto } from '../../../shared/api'
 import { GerenciadorMcp } from '../components/GerenciadorMcp'
+import { EditorPrompts } from '../components/EditorPrompts'
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
 import {
@@ -19,7 +20,7 @@ import {
 import { mensagemDeErro, useProjetos } from '../dados'
 import { Ilustracao } from '../components/Ilustracao'
 
-type Aba = 'claude' | 'agentes' | 'mcps'
+type Aba = 'claude' | 'agentes' | 'mcps' | 'prompts'
 
 interface Pendente {
   caminho: string
@@ -28,11 +29,11 @@ interface Pendente {
 }
 
 /** Editor visual do contexto da IA: CLAUDE.md, regras e subagentes do projeto. */
-export function Contexto(): React.JSX.Element {
+export function Contexto({ abaInicial = null }: { abaInicial?: 'prompts' | null }): React.JSX.Element {
   const projetos = useProjetos()
   const [projetoId, setProjetoId] = useState<string | null>(null)
   const [contexto, setContexto] = useState<ContextoProjeto | null>(null)
-  const [aba, setAba] = useState<Aba>('claude')
+  const [aba, setAba] = useState<Aba>(abaInicial ?? 'claude')
   const [erro, setErro] = useState<string | null>(null)
   const [pendente, setPendente] = useState<Pendente | null>(null)
   const [salvo, setSalvo] = useState<string | null>(null)
@@ -113,6 +114,9 @@ export function Contexto(): React.JSX.Element {
           <button type="button" role="tab" aria-selected={aba === 'mcps'} onClick={() => setAba('mcps')}>
             MCPs
           </button>
+          <button type="button" role="tab" aria-selected={aba === 'prompts'} onClick={() => setAba('prompts')}>
+            Prompts
+          </button>
         </div>
         {salvo && (
           <span className="contexto-salvo" role="status">
@@ -121,7 +125,7 @@ export function Contexto(): React.JSX.Element {
         )}
       </div>
 
-      {erro && (
+      {erro && aba !== 'prompts' && (
         <p className="aviso" role="alert">
           {erro}
         </p>
@@ -158,6 +162,8 @@ export function Contexto(): React.JSX.Element {
           }}
         />
       )}
+
+      {aba === 'prompts' && <EditorPrompts projeto={projetos.find((p) => p.id === projetoId) ?? null} />}
 
       {pendente && <RevisaoDiff pendente={pendente} onCancelar={() => setPendente(null)} onConfirmar={() => void confirmarGravacao()} />}
     </section>

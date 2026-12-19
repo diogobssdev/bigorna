@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { Prompt } from '../../shared/prompts'
 import type {
   Automacao,
   Card,
@@ -7,6 +8,7 @@ import type {
   Disparo,
   EstadoAtualizacao,
   LimiteIa,
+  LinhaDoTempo,
   MetricasSprint,
   NovoSprint,
   PerfilConta,
@@ -115,6 +117,27 @@ export function useProjetos(): Projeto[] {
   return projetos
 }
 
+/** Prompts globais e do projeto (null = só os globais), sempre em dia com o banco. */
+export function usePrompts(projetoId: string | null): Prompt[] | null {
+  const [prompts, setPrompts] = useState<Prompt[] | null>(null)
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.prompts
+        .listar(projetoId)
+        .then((lista) => vivo && setPrompts(lista))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.prompts.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [projetoId])
+  return prompts
+}
+
 export function usePerfis(): PerfilConta[] {
   const [perfis, setPerfis] = useState<PerfilConta[]>([])
   useEffect(() => {
@@ -174,6 +197,41 @@ export function useHistorico(): ConversaAntiga[] | null {
     }
   }, [])
   return conversas
+}
+
+/**
+ * Checkpoints de um projeto, lidos só com o painel aberto: contar o que
+ * mudou depois de cada um custa um `git add` num índice temporário.
+ */
+export function useLinhaDoTempo(projetoId: string | null, aberto: boolean): { linha: LinhaDoTempo | null; erro: string | null; recarregar: () => void } {
+  const [linha, setLinha] = useState<LinhaDoTempo | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [versao, setVersao] = useState(0)
+  const recarregar = useCallback(() => setVersao((v) => v + 1), [])
+  useEffect(() => {
+    if (!projetoId || !aberto) {
+      setLinha(null)
+      return
+    }
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.checkpoints
+        .listar(projetoId)
+        .then((lida) => {
+          if (!vivo) return
+          setLinha(lida)
+          setErro(null)
+        })
+        .catch((e: unknown) => vivo && setErro(mensagemDeErro(e)))
+    }
+    carregar()
+    const parar = window.bigorna.checkpoints.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [projetoId, aberto, versao])
+  return { linha, erro, recarregar }
 }
 
 /** XP e níveis: relê quando um card muda, porque o XP sai dos cards forjados. */

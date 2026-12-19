@@ -126,6 +126,34 @@ const api: BigornaApi = {
       return () => ipcRenderer.removeListener(IPC.automacoesAbrirTerminal, repassar)
     }
   },
+  checkpoints: {
+    listar: (projetoId) => ipcRenderer.invoke(IPC.checkpointsListar, projetoId),
+    criar: (projetoId, descricao) => ipcRenderer.invoke(IPC.checkpointsCriar, projetoId, descricao),
+    voltar: (checkpointId) => ipcRenderer.invoke(IPC.checkpointsVoltar, checkpointId),
+    iniciarGit: (projetoId) => ipcRenderer.invoke(IPC.checkpointsIniciarGit, projetoId),
+    aoMudar: (ouvinte) => ouvir(IPC.checkpointsMudou, ouvinte)
+  },
+  prompts: {
+    listar: (projetoId) => ipcRenderer.invoke(IPC.promptsListar, projetoId),
+    criar: (novo) => ipcRenderer.invoke(IPC.promptsCriar, novo),
+    editar: (id, novo) => ipcRenderer.invoke(IPC.promptsEditar, id, novo),
+    remover: (id) => ipcRenderer.invoke(IPC.promptsRemover, id),
+    importar: (projetoId) => ipcRenderer.invoke(IPC.promptsImportar, projetoId),
+    exportar: (ids) => ipcRenderer.invoke(IPC.promptsExportar, ids),
+    restaurarIniciais: () => ipcRenderer.invoke(IPC.promptsRestaurar),
+    aoMudar: (ouvinte) => ouvir(IPC.promptsMudou, ouvinte)
+  },
+  revisao: {
+    ler: (terminalId) => ipcRenderer.invoke(IPC.revisaoLer, terminalId),
+    marcarInicio: (terminalId) => ipcRenderer.invoke(IPC.revisaoMarcarInicio, terminalId),
+    aprovar: (terminalId, caminhos, mensagem) => ipcRenderer.invoke(IPC.revisaoAprovar, terminalId, caminhos, mensagem),
+    desfazer: (terminalId) => ipcRenderer.invoke(IPC.revisaoDesfazer, terminalId),
+    aoFicarPronta: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, terminalId: number): void => ouvinte(terminalId)
+      ipcRenderer.on(IPC.revisaoPronta, repassar)
+      return () => ipcRenderer.removeListener(IPC.revisaoPronta, repassar)
+    }
+  },
   atualizacao: {
     ler: () => ipcRenderer.invoke(IPC.atualizacaoLer),
     procurar: () => ipcRenderer.invoke(IPC.atualizacaoProcurar),

@@ -4,7 +4,10 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { EstadoIa, UsoIa } from '../../../shared/api'
 import { ROTULO_IA, resumoUso } from '../dados'
+import { Icon } from './Icon'
 import { EVENTO_TEMA, familiaTerminal, lerPreferencias, usePreferencias } from '../preferencias'
+import { ehAtalhoDePrompt, registrarTerminalVivo } from '../terminais'
+import { atalhoDoEvento } from '../../../shared/prompts'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
 
@@ -29,6 +32,8 @@ interface PainelTerminalProps {
   estadoIa?: EstadoIa | null
   /** Contexto e custo estimado da sessão, vindos da status line. */
   uso?: UsoIa | null
+  /** Abre o painel de revisão desta aba (o "terminei" de qualquer CLI). */
+  onRevisar?: (terminalId: number) => void
 }
 
 const ATALHOS_DO_APP = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'k', 'K', 'Tab'])
@@ -87,7 +92,8 @@ export function PainelTerminal({
   retomarId,
   onSessao,
   estadoIa = null,
-  uso = null
+  uso = null,
+  onRevisar
 }: PainelTerminalProps): React.JSX.Element {
   const areaRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
@@ -165,6 +171,9 @@ export function PainelTerminal({
       }
       // Ctrl+Alt+←/→ trocam de projeto: ficam com o app, não com o shell.
       if (evento.ctrlKey && evento.altKey && (evento.key === 'ArrowLeft' || evento.key === 'ArrowRight')) return false
+      // Biblioteca de prompts (Ctrl+Shift+Espaço) e os atalhos dos prompts salvos ficam com o app.
+      if (evento.ctrlKey && evento.shiftKey && !evento.altKey && evento.code === 'Space') return false
+      if (ehAtalhoDePrompt(atalhoDoEvento(evento))) return false
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
       if (evento.shiftKey && evento.key.toLowerCase() === 'f') return false
@@ -220,6 +229,18 @@ export function PainelTerminal({
           avisarSessao.current?.(null)
           setCodigoSaida(codigo)
           setEstado('encerrado')
+        })
+      )
+      // Revisão e prompts colam por aqui: term.paste usa bracketed paste se a
+      // CLI pediu, e o Enter vai separado, depois, para a colagem não ser enviada pela metade.
+      desfazer.push(
+        registrarTerminalVivo(sessao.id, {
+          colar: (texto, enviar) => {
+            term.paste(texto)
+            if (enviar) window.setTimeout(() => idRef.current === sessao.id && api.escrever(sessao.id, '\r'), 150)
+          },
+          focar: () => term.focus(),
+          aceitaColagem: () => term.modes.bracketedPasteMode
         })
       )
       const entrada = term.onData((dados) => api.escrever(sessao.id, dados))
@@ -346,6 +367,16 @@ export function PainelTerminal({
           </span>
         )}
         <div className="terminal-acoes">
+          {estado === 'vivo' && onRevisar && (
+            <button
+              type="button"
+              className="botao"
+              onClick={() => idRef.current !== undefined && onRevisar(idRef.current)}
+              title="Ver o que mudou desde o início da tarefa (o mesmo painel que abre quando a IA termina)"
+            >
+              <Icon nome="diff" tamanho={14} /> Revisar
+            </button>
+          )}
           {estado === 'vivo' && (
             <button type="button" className="botao botao-brasa" onClick={abrirClaude}>
               Abrir Claude Code

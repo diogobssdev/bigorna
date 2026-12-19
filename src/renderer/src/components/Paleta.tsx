@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { mensagemDeErro, useCards } from '../dados'
 import { Icon, type NomeIcone } from './Icon'
 import { ITENS, type Tela } from './Sidebar'
+import { EVENTO_PROMPTS } from '../terminais'
 
 interface PaletaProps {
   onFechar: () => void
@@ -46,6 +47,17 @@ export function Paleta({ onFechar, onNavegar, onVerCard, onComecar, onNovoTermin
         })
       ),
       { id: 'novo-terminal', rotulo: 'Novo terminal', icone: 'terminal', executar: onNovoTerminal },
+      {
+        id: 'prompts',
+        rotulo: 'Biblioteca de prompts',
+        detalhe: 'Ctrl+Shift+Espaço',
+        icone: 'prompt',
+        executar: () => {
+          onNavegar('workspace')
+          // Depois do Terminal voltar à tela, para a aba ativa já existir.
+          window.setTimeout(() => window.dispatchEvent(new Event(EVENTO_PROMPTS)), 50)
+        }
+      },
       {
         id: 'modo-foco',
         rotulo: focoAtivo ? 'Sair do modo foco' : 'Entrar no modo foco (25 + 5 min)',
