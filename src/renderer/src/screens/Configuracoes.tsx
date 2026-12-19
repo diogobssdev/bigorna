@@ -94,6 +94,21 @@ export function Configuracoes({ onIrParaTerminal }: ConfiguracoesProps): React.J
                       />
                       <span>Um git worktree por card</span>
                     </label>
+                    <label>
+                      <span>Checkpoints guardados</span>
+                      <select
+                        value={p.checkpointsMax}
+                        onChange={(e) => tentar(window.bigorna.projetos.configurar(p.id, { checkpointsMax: Number(e.target.value) }))}
+                      >
+                        {[...new Set([10, 25, 50, 100, 200, p.checkpointsMax])]
+                          .sort((a, b) => a - b)
+                          .map((n) => (
+                            <option key={n} value={n}>
+                              Os últimos {n}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
                   </div>
                   <p className="dica" data-atencao={p.modoPermissao === 'acceptEdits' || undefined}>
                     {MODOS[p.modoPermissao].dica}

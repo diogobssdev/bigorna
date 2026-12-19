@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PainelPrevia } from '../components/PainelPrevia'
 import type { ConversaAntiga, EstadoIa, Projeto, SessaoIa } from '../../../shared/api'
 import { HistoricoConversas } from '../components/HistoricoConversas'
+import { LinhaCheckpoints } from '../components/LinhaCheckpoints'
 import { Icon } from '../components/Icon'
 import { PainelTerminal } from '../components/PainelTerminal'
 import { ROTULO_IA, mensagemDeErro, quando, useCard, useCards, usePerfis, useProjetos, useSessoesIa } from '../dados'
@@ -49,6 +50,8 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
   const [erro, setErro] = useState<string | null>(null)
   const [historico, setHistorico] = useState(false)
   const fecharHistorico = useCallback(() => setHistorico(false), [])
+  const [checkpoints, setCheckpoints] = useState(false)
+  const fecharCheckpoints = useCallback(() => setCheckpoints(false), [])
   const alternarPrevia = (aberta: boolean): void => {
     localStorage.setItem('bigorna.previa.aberta', aberta ? '1' : '0')
     setPrevia(aberta)
@@ -191,6 +194,15 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
             <Icon nome="historico" tamanho={14} /> Histórico
           </button>
           <button
+            type="button"
+            className="botao workspace-botao-previa"
+            aria-pressed={checkpoints}
+            onClick={() => setCheckpoints((c) => !c)}
+            title="Checkpoints deste projeto: criar, ver e voltar"
+          >
+            <Icon nome="marco" tamanho={14} /> Checkpoints
+          </button>
+          <button
           type="button"
           className="botao workspace-botao-previa"
           aria-pressed={previa}
@@ -249,6 +261,11 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
         </div>
         {previa && abas.length > 0 && <PainelPrevia ativo={ativo} onFechar={() => alternarPrevia(false)} />}
       </div>
+      <LinhaCheckpoints
+        aberto={ativo && checkpoints}
+        projeto={projetos.find((p) => p.id === projetoAtual) ?? null}
+        onFechar={fecharCheckpoints}
+      />
       <HistoricoConversas
         aberto={ativo && historico}
         onFechar={fecharHistorico}

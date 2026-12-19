@@ -25,8 +25,36 @@ export type NomeIcone =
   | 'robo'
   | 'relogio'
   | 'baixar'
+  | 'marco'
+  | 'desfazer'
+  | 'diff'
+  | 'prompt'
 
 const CAMINHOS: Record<NomeIcone, React.JSX.Element> = {
+  marco: (
+    <>
+      <path d="M5.5 17.5V3" />
+      <path d="M5.5 3.5h9l-2 3 2 3h-9" />
+    </>
+  ),
+  desfazer: (
+    <>
+      <path d="M7 5 3.5 8.5 7 12" />
+      <path d="M3.5 8.5H12a4.5 4.5 0 0 1 0 9H9" />
+    </>
+  ),
+  diff: (
+    <>
+      <path d="M6 3v6M3 6h6M11.5 14.5h5.5" />
+      <rect x="2.5" y="11.5" width="15" height="6" rx="1.5" />
+    </>
+  ),
+  prompt: (
+    <>
+      <path d="M4 4.5h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
+      <path d="m6.5 8.5 2 1.5-2 1.5M10.5 12h3" />
+    </>
+  ),
   diario: (
     <>
       <path d="M4.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v11a.5.5 0 0 1-.5.5H6a1.5 1.5 0 0 1-1.5-1.5z" />
