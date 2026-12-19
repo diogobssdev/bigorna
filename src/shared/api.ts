@@ -1,3 +1,5 @@
+import type { ArquivoDiff } from './diff'
+
 /**
  * Contrato da ponte entre o renderer e o processo principal.
  * Tudo que o renderer pode pedir ao main passa por aqui. Adicionar um canal
@@ -36,6 +38,10 @@ export interface Card {
   worktree: string | null
   /** Perfil de conta da última sessão aberta no card (null = Padrão). */
   perfilId: string | null
+  /** Checkpoint do início da última tarefa da IA no card (para voltar a ele). */
+  checkpointId: number | null
+  /** Commit feito ao aprovar a revisão. */
+  commitAprovado: string | null
   ordem: number
   criadoEm: string
   atualizadoEm: string
@@ -407,6 +413,50 @@ export interface AutomacoesApi {
   aoMudar: (ouvinte: () => void) => Desinscrever
   /** O main pede uma aba nova para rodar o agente ou o comando de um disparo. */
   aoAbrirTerminal: (ouvinte: (aba: AbaDeDisparo) => void) => Desinscrever
+}
+
+/* ───────────────────────── Revisão da tarefa ───────────────────────── */
+
+/**
+ * O que a IA mudou numa aba desde o checkpoint do início da tarefa.
+ * sem-base: a aba ainda não tem checkpoint de início (a tarefa começou fora
+ * da Bigorna, ou noutra CLI); sem-git: a pasta não é repositório.
+ */
+export interface RevisaoTarefa {
+  terminalId: number
+  estado: 'ok' | 'sem-base' | 'sem-git' | 'sem-projeto'
+  cardId: string | null
+  tituloCard: string | null
+  projetoId: string | null
+  checkpoint: Checkpoint | null
+  arquivos: ArquivoDiff[]
+  resumo: string
+  mensagemSugerida: string
+  /** O diff passou do limite: arquivos grandes vieram sem o conteúdo. */
+  cortado: boolean
+  /** Algo já foi aprovado nesta tarefa (desfazer então não volta o card para A fazer). */
+  jaAprovou: boolean
+}
+
+export const LIMITES_REVISAO = {
+  mensagem: 2_000,
+  ajuste: 4_000,
+  arquivos: 2_000
+} as const
+
+export interface RevisaoApi {
+  ler: (terminalId: number) => Promise<RevisaoTarefa>
+  /** Começa a tarefa agora: guarda o checkpoint de início desta aba. */
+  marcarInicio: (terminalId: number) => Promise<void>
+  /**
+   * Commita os arquivos escolhidos (null = todos) com a mensagem. O card vai
+   * para Feito e guarda o commit e o checkpoint.
+   */
+  aprovar: (terminalId: number, caminhos: string[] | null, mensagem: string) => Promise<{ commit: string }>
+  /** Volta ao checkpoint do início (o estado de agora vira um checkpoint antes). O card volta para A fazer. */
+  desfazer: (terminalId: number) => Promise<ResultadoVolta>
+  /** A IA terminou uma tarefa numa aba desta janela e há mudança para revisar. */
+  aoFicarPronta: (ouvinte: (terminalId: number) => void) => Desinscrever
 }
 
 /* ───────────────────────── Sessões de IA ───────────────────────── */
@@ -852,6 +902,7 @@ export interface BigornaApi {
   metricas: MetricasApi
   atualizacao: AtualizacaoApi
   checkpoints: CheckpointsApi
+  revisao: RevisaoApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -917,8 +968,13 @@ export const IPC = {
   checkpointsCriar: 'checkpoints:criar',
   checkpointsVoltar: 'checkpoints:voltar',
   checkpointsIniciarGit: 'checkpoints:iniciar-git',
+  revisaoLer: 'revisao:ler',
+  revisaoMarcarInicio: 'revisao:marcar-inicio',
+  revisaoAprovar: 'revisao:aprovar',
+  revisaoDesfazer: 'revisao:desfazer',
   // main → renderer
   checkpointsMudou: 'checkpoints:mudou',
+  revisaoPronta: 'revisao:pronta',
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',
   kanbanMudou: 'kanban:mudou',

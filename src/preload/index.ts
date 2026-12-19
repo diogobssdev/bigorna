@@ -133,6 +133,17 @@ const api: BigornaApi = {
     iniciarGit: (projetoId) => ipcRenderer.invoke(IPC.checkpointsIniciarGit, projetoId),
     aoMudar: (ouvinte) => ouvir(IPC.checkpointsMudou, ouvinte)
   },
+  revisao: {
+    ler: (terminalId) => ipcRenderer.invoke(IPC.revisaoLer, terminalId),
+    marcarInicio: (terminalId) => ipcRenderer.invoke(IPC.revisaoMarcarInicio, terminalId),
+    aprovar: (terminalId, caminhos, mensagem) => ipcRenderer.invoke(IPC.revisaoAprovar, terminalId, caminhos, mensagem),
+    desfazer: (terminalId) => ipcRenderer.invoke(IPC.revisaoDesfazer, terminalId),
+    aoFicarPronta: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, terminalId: number): void => ouvinte(terminalId)
+      ipcRenderer.on(IPC.revisaoPronta, repassar)
+      return () => ipcRenderer.removeListener(IPC.revisaoPronta, repassar)
+    }
+  },
   atualizacao: {
     ler: () => ipcRenderer.invoke(IPC.atualizacaoLer),
     procurar: () => ipcRenderer.invoke(IPC.atualizacaoProcurar),

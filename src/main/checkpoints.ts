@@ -83,7 +83,7 @@ export function arvoreDoCheckpoint(id: number): { pasta: string; arvore: string 
 const filas = new Map<string, Promise<unknown>>()
 
 /** Dois checkpoints (ou um checkpoint e uma volta) no mesmo repo nunca rodam juntos. */
-function naFila<T>(raiz: string, trabalho: () => Promise<T>): Promise<T> {
+export function naFila<T>(raiz: string, trabalho: () => Promise<T>): Promise<T> {
   const chave = raiz.toLowerCase()
   const anterior = filas.get(chave) ?? Promise.resolve()
   const proximo = anterior.catch(() => undefined).then(trabalho)

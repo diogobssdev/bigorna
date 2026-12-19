@@ -8,6 +8,7 @@ import {
   type Checkpoint,
   type LinhaDoTempo,
   type ResultadoVolta,
+  type RevisaoTarefa,
   type ConfigProjeto,
   type AbaDeDisparo,
   type Automacao,
@@ -37,6 +38,7 @@ import {
 } from './automacoes'
 import { checkpointManual, iniciarGitNoProjeto, linhaDoTempo, voltarAoCheckpoint } from './checkpoints'
 import { lerContexto, salvarContexto } from './contexto'
+import { aoTerminarTarefa, aprovar, avisosRevisao, desfazer, lerRevisao, marcarInicio } from './revisao'
 import { diaDeTrabalho } from './diario'
 import { evolucaoEmMarkdown, resumoEvolucao } from './evolucao'
 import { esquecerConversa, listarConversas } from './historico'
@@ -204,6 +206,23 @@ export function registrarIpcKanban(): void {
   handle(IPC.checkpointsCriar, (projetoId, descricao): Promise<Checkpoint> => checkpointManual(projetoId, descricao))
   handle(IPC.checkpointsVoltar, (id): Promise<ResultadoVolta> => voltarAoCheckpoint(id))
   handle(IPC.checkpointsIniciarGit, (projetoId): Promise<void> => iniciarGitNoProjeto(projetoId))
+  // Revisão: só a janela que abriu o terminal lê e age nele.
+  const comDono = <T>(canal: string, trabalho: (dono: number, ...args: unknown[]) => Promise<T>): void => {
+    ipcMain.handle(canal, (event, ...args: unknown[]) => {
+      assertTrustedSender(event)
+      return trabalho(event.sender.id, ...args)
+    })
+  }
+  comDono(IPC.revisaoLer, (dono, id): Promise<RevisaoTarefa> => lerRevisao(id, dono))
+  comDono(IPC.revisaoMarcarInicio, (dono, id): Promise<void> => marcarInicio(id, dono))
+  comDono(IPC.revisaoAprovar, (dono, id, caminhos, mensagem): Promise<{ commit: string }> => aprovar(id, dono, caminhos, mensagem))
+  comDono(IPC.revisaoDesfazer, (dono, id): Promise<ResultadoVolta> => desfazer(id, dono))
+  avisosRevisao.on('pronta', ({ terminalId, dono }: { terminalId: number; dono: number }) => {
+    const destino = webContents.fromId(dono)
+    if (destino && !destino.isDestroyed()) destino.send(IPC.revisaoPronta, terminalId)
+  })
+  mudancasIa.on('fim-tarefa', (terminalId: number) => void aoTerminarTarefa(terminalId).catch(() => undefined))
+
   handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
   handle(IPC.contextoSalvar, (projetoId, caminho, conteudo): void => salvarContexto(projetoId, caminho, conteudo))
 

@@ -9,6 +9,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod'
 import { COLUNAS, FERRAMENTAS_PRE_LIBERADAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
 import { perfilDoTerminal, receberHook, receberUso } from './ia'
+import { garantirBase } from './revisao'
 import {
   ErroKanban,
   comPerfil,
@@ -383,6 +384,13 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
     if (Number.isInteger(terminal)) {
       const receber = url.pathname === CAMINHO_HOOKS ? receberHook : receberUso
       comPerfil(perfil, () => receber(terminal, corpo))
+      // O Claude Code espera a resposta do hook antes de seguir: o checkpoint
+      // do início da tarefa sai antes de a IA mexer em qualquer arquivo. O
+      // teto fica abaixo do timeout do hook (5 s) para nunca travar a sessão.
+      const evento = typeof corpo === 'object' && corpo !== null ? (corpo as Record<string, unknown>).hook_event_name : undefined
+      if (url.pathname === CAMINHO_HOOKS && evento === 'UserPromptSubmit') {
+        await Promise.race([garantirBase(terminal), new Promise((ok) => setTimeout(ok, 4000))])
+      }
     }
     // Resposta vazia: a Bigorna só observa, nunca decide pelo dev.
     res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')

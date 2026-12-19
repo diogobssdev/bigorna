@@ -192,6 +192,11 @@ const MIGRACOES: string[] = [
   );
   CREATE INDEX checkpoints_por_projeto ON checkpoints(projeto_id, id);
   ALTER TABLE projetos ADD COLUMN checkpoints_max INTEGER NOT NULL DEFAULT 50;
+  `,
+  // Revisão: o checkpoint do início da última tarefa do card e o commit aprovado.
+  `
+  ALTER TABLE cards ADD COLUMN checkpoint_id INTEGER;
+  ALTER TABLE cards ADD COLUMN commit_aprovado TEXT;
   `
 ]
 

@@ -112,6 +112,8 @@ interface LinhaCard {
   projeto_id: string | null
   worktree: string | null
   perfil_id: string | null
+  checkpoint_id: number | null
+  commit_aprovado: string | null
   ordem: number
   criado_em: string
   atualizado_em: string
@@ -138,6 +140,8 @@ function paraCard(linha: LinhaCard): Card {
     projetoId: linha.projeto_id,
     worktree: linha.worktree,
     perfilId: linha.perfil_id,
+    checkpointId: linha.checkpoint_id,
+    commitAprovado: linha.commit_aprovado,
     ordem: linha.ordem,
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
@@ -501,6 +505,13 @@ export function configurarProjeto(id: unknown, config: ConfigProjeto): Projeto {
 /** Lembra o perfil da última sessão do card, para a próxima abrir no mesmo. */
 export function definirPerfilDoCard(cardId: string, perfilId: string | null): void {
   banco().prepare('UPDATE cards SET perfil_id = ? WHERE id = ?').run(perfilId, cardId)
+  avisarCards()
+}
+
+/** Liga ao card o checkpoint do início da tarefa e, ao aprovar, o commit. */
+export function definirRevisaoDoCard(cardId: string, campos: { checkpointId?: number; commitAprovado?: string | null }): void {
+  if (campos.checkpointId !== undefined) banco().prepare('UPDATE cards SET checkpoint_id = ? WHERE id = ?').run(campos.checkpointId, cardId)
+  if (campos.commitAprovado !== undefined) banco().prepare('UPDATE cards SET commit_aprovado = ? WHERE id = ?').run(campos.commitAprovado, cardId)
   avisarCards()
 }
 
