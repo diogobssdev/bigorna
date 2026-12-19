@@ -419,6 +419,7 @@ const EVENTOS_DE_HOOK = [
   'PostToolUse',
   'Notification',
   'Stop',
+  'StopFailure',
   'SessionEnd'
 ] as const
 

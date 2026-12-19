@@ -40,13 +40,29 @@ interface WorkspaceProps {
   onVerCard: (cardId: string) => void
   /** Leva à aba Prompts do Contexto da IA. */
   onGerenciarPrompts: () => void
+  /** Modo foco ligado: o main silencia os avisos se a pessoa quiser. */
+  modoFoco: boolean
+  /** Ativa a aba e mostra a tela do terminal (clique numa notificação). */
+  onMostrarAba: (chave: number) => void
 }
 
 /**
  * A tela onde o dev passa o dia: o card à esquerda e o terminal à direita.
  * Todas as abas ficam montadas, para nenhum shell morrer ao trocar de aba.
  */
-export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, onRetomar, onVerCard, onGerenciarPrompts }: WorkspaceProps): React.JSX.Element {
+export function Workspace({
+  ativo,
+  abas,
+  abaAtiva,
+  onAtivar,
+  onFechar,
+  onNova,
+  onRetomar,
+  onVerCard,
+  onGerenciarPrompts,
+  modoFoco,
+  onMostrarAba
+}: WorkspaceProps): React.JSX.Element {
   const cards = useCards()
   const sessoes = useSessoesIa()
   const perfis = usePerfis()
@@ -67,6 +83,26 @@ export function Workspace({ ativo, abas, abaAtiva, onAtivar, onFechar, onNova, o
     if (!revisaoAutomatica) return
     return window.bigorna.revisao.aoFicarPronta((terminalId) => setRevisando(terminalId))
   }, [revisaoAutomatica])
+  // Conta ao main qual sessão está na tela: aviso do que a pessoa já vê não aparece.
+  const terminalNaTela = ativo && abaAtiva !== null ? (terminais[abaAtiva] ?? null) : null
+  useEffect(() => {
+    window.bigorna.avisos.informarTela({ terminalVisivel: terminalNaTela, modoFoco })
+  }, [terminalNaTela, modoFoco])
+
+  // Clique numa notificação: a aba da tarefa (e a revisão, se pediu), senão o card.
+  const destinoRef = useRef({ terminais, onMostrarAba, onVerCard })
+  destinoRef.current = { terminais, onMostrarAba, onVerCard }
+  useEffect(() => {
+    return window.bigorna.avisos.aoAbrir(({ terminalId, cardId, revisao }) => {
+      const { terminais: mapa, onMostrarAba: mostrar, onVerCard: verCard } = destinoRef.current
+      const chave = terminalId === null ? undefined : Object.entries(mapa).find(([, id]) => id === terminalId)?.[0]
+      if (chave !== undefined) {
+        mostrar(Number(chave))
+        if (revisao && terminalId !== null) setRevisando(terminalId)
+      } else if (cardId) verCard(cardId)
+    })
+  }, [])
+
   const alternarPrevia = (aberta: boolean): void => {
     localStorage.setItem('bigorna.previa.aberta', aberta ? '1' : '0')
     setPrevia(aberta)

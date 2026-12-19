@@ -48,6 +48,9 @@ import { diaDeTrabalho } from './diario'
 import { evolucaoEmMarkdown, resumoEvolucao } from './evolucao'
 import { esquecerConversa, listarConversas } from './historico'
 import { listarSessoes, mudancasIa } from './ia'
+import { avisarCardMovido, avisarDaAba, configurarAvisos, informarTela } from './notificacoes'
+import { abaDoAviso } from './terminal'
+import { lerConfigAvisos, type MotivoAviso, type TipoAviso } from '../shared/notificacoes'
 import {
   ErroKanban,
   adicionarProjeto,
@@ -231,7 +234,32 @@ export function registrarIpcKanban(): void {
     const destino = webContents.fromId(dono)
     if (destino && !destino.isDestroyed()) destino.send(IPC.revisaoPronta, terminalId)
   })
-  mudancasIa.on('fim-tarefa', (terminalId: number) => void aoTerminarTarefa(terminalId).catch(() => undefined))
+  mudancasIa.on('fim-tarefa', (terminalId: number) => {
+    // A aba é lida já: ela pode fechar enquanto o git confere as mudanças.
+    const aba = abaDoAviso(terminalId)
+    void aoTerminarTarefa(terminalId)
+      .catch(() => false)
+      .then((mudou) => aba && avisarDaAba(aba, 'terminou', mudou ? 'pronta-com-mudancas' : 'pronta'))
+  })
+  mudancasIa.on('aviso', ({ terminalId, tipo, motivo }: { terminalId: number; tipo: TipoAviso; motivo: MotivoAviso }) => {
+    const aba = abaDoAviso(terminalId)
+    if (aba) avisarDaAba(aba, tipo, motivo)
+  })
+  // Card andou sem ser pela pessoa (IA, bot): vale aviso.
+  mudancas.on('movido', (m: { cardId: string; para: string; autor: string }) => {
+    if (m.autor !== 'voce') avisarCardMovido(m.cardId, m.para)
+  })
+  handle(IPC.avisosConfigurar, (config): void => configurarAvisos(lerConfigAvisos(config)))
+  ipcMain.on(IPC.avisosTela, (event, valor: unknown) => {
+    try {
+      assertTrustedSender(event)
+    } catch {
+      return
+    }
+    const o = typeof valor === 'object' && valor !== null ? (valor as Record<string, unknown>) : {}
+    const terminal = typeof o.terminalVisivel === 'number' && Number.isInteger(o.terminalVisivel) ? o.terminalVisivel : null
+    informarTela({ terminalVisivel: terminal, modoFoco: o.modoFoco === true })
+  })
 
   handle(IPC.promptsListar, (projetoId): Prompt[] => listarPrompts(projetoId))
   handle(IPC.promptsCriar, (novo): Prompt => criarPrompt(novo))

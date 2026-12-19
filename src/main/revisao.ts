@@ -166,16 +166,17 @@ async function estadoDaTarefa(aba: TarefaDaAba): Promise<Estado | null> {
   })
 }
 
-/** O Claude Code terminou uma resposta: se a tarefa mudou arquivos, a janela abre a revisão. */
-export async function aoTerminarTarefa(terminalId: number): Promise<void> {
+/** O Claude Code terminou uma resposta: se a tarefa mudou arquivos, a janela abre a revisão. Devolve se mudou. */
+export async function aoTerminarTarefa(terminalId: number): Promise<boolean> {
   const aba = abas.get(terminalId)
-  if (!aba?.base) return
+  if (!aba?.base) return false
   const base = arvoreDoCheckpoint(aba.base)
-  if (!base || !existsSync(base.pasta)) return
+  if (!base || !existsSync(base.pasta)) return false
   const mudou = await naFila(base.pasta, async () => (await mudancasEntre(base.pasta, base.arvore, await arvoreAtual(base.pasta))).length > 0).catch(
     () => false
   )
   if (mudou && abas.has(terminalId)) avisosRevisao.emit('pronta', { terminalId, dono: aba.dono })
+  return mudou
 }
 
 export async function lerRevisao(terminalId: unknown, dono: number): Promise<RevisaoTarefa> {

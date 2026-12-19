@@ -12,6 +12,7 @@ import { conexaoLocal, iniciarServidorLocal, pararServidorLocal } from './mcp'
 import { assertTrustedSender, isAppUrl } from './security'
 import { registrarPrevia } from './previa'
 import { registrarTerminal } from './terminal'
+import { iniciarAvisos } from './notificacoes'
 import icone from '../../resources/icon.png?asset'
 
 const isDev = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL)
@@ -40,6 +41,7 @@ function createWindow(): BrowserWindow {
   })
 
   win.once('ready-to-show', () => win.show())
+  iniciarAvisos(win)
 
   // Links externos abrem no navegador do sistema, nunca dentro do app.
   win.webContents.setWindowOpenHandler(({ url }) => {

@@ -238,3 +238,21 @@ export function juntarAvisos(avisos: readonly Aviso[]): AvisoJunto {
   const linha = [...contagem].map(([tipo, n]) => PLURAL[tipo](n)).join(', ')
   return { texto: { titulo: `${avisos.length} avisos da Bigorna`, linha, projeto }, principal, quantidade: avisos.length }
 }
+
+/* ───────────── configuração vinda do renderer ───────────── */
+
+/** O renderer guarda as preferências; o main confere campo a campo antes de usar. */
+export function lerConfigAvisos(valor: unknown): ConfigAvisos {
+  const o = typeof valor === 'object' && valor !== null ? (valor as Record<string, unknown>) : {}
+  const sim = (v: unknown, padrao: boolean): boolean => (typeof v === 'boolean' ? v : padrao)
+  const tipos = typeof o.tipos === 'object' && o.tipos !== null ? (o.tipos as Record<string, unknown>) : {}
+  const ate = typeof o.silenciadoAte === 'number' && Number.isFinite(o.silenciadoAte) ? Math.max(0, o.silenciadoAte) : 0
+  return {
+    tipos: Object.fromEntries(TIPOS_AVISO.map((t) => [t, sim(tipos[t], CONFIG_AVISOS_PADRAO.tipos[t])])) as Record<TipoAviso, boolean>,
+    nativo: sim(o.nativo, CONFIG_AVISOS_PADRAO.nativo),
+    flutuante: sim(o.flutuante, CONFIG_AVISOS_PADRAO.flutuante),
+    som: sim(o.som, CONFIG_AVISOS_PADRAO.som),
+    silenciarNoFoco: sim(o.silenciarNoFoco, CONFIG_AVISOS_PADRAO.silenciarNoFoco),
+    silenciadoAte: ate
+  }
+}

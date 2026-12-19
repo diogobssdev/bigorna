@@ -1,6 +1,7 @@
 import type { ArquivoDiff } from './diff'
 import type { NovoPrompt, Prompt } from './prompts'
 import type { CliDaAba } from './clisImagem'
+import type { ConfigAvisos } from './notificacoes'
 
 /**
  * Contrato da ponte entre o renderer e o processo principal.
@@ -292,6 +293,23 @@ export interface ImagensApi {
   soltar: (terminalId: number, caminho: string) => Promise<ImagemNoTerminal>
   /** Tira a miniatura; se era um print da Bigorna, apaga o arquivo. */
   descartar: (terminalId: number, caminho: string) => Promise<void>
+}
+
+/** Para onde o clique numa notificação leva. */
+export interface DestinoAviso {
+  terminalId: number | null
+  cardId: string | null
+  /** Clicou em "Abrir revisão". */
+  revisao: boolean
+}
+
+export interface AvisosApi {
+  /** Preferências de notificação (guardadas no renderer); o main confere antes de usar. */
+  configurar: (config: ConfigAvisos) => Promise<void>
+  /** O que está na tela agora: não avisa o que a pessoa já vê. */
+  informarTela: (tela: { terminalVisivel: number | null; modoFoco: boolean }) => void
+  /** Clicou numa notificação: abrir a aba, o card ou a revisão. */
+  aoAbrir: (ouvinte: (destino: DestinoAviso) => void) => Desinscrever
 }
 
 export interface ResultadoImportacao {
@@ -952,6 +970,7 @@ export interface BigornaApi {
   revisao: RevisaoApi
   prompts: PromptsApi
   imagens: ImagensApi
+  avisos: AvisosApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -1024,6 +1043,8 @@ export const IPC = {
   imagensColar: 'imagens:colar',
   imagensSoltar: 'imagens:soltar',
   imagensDescartar: 'imagens:descartar',
+  avisosConfigurar: 'avisos:configurar',
+  avisosTela: 'avisos:tela',
   promptsListar: 'prompts:listar',
   promptsCriar: 'prompts:criar',
   promptsEditar: 'prompts:editar',
@@ -1041,7 +1062,8 @@ export const IPC = {
   projetosMudou: 'projetos:mudou',
   iaMudou: 'ia:mudou',
   historicoMudou: 'historico:mudou',
-  atualizacaoMudou: 'atualizacao:mudou'
+  atualizacaoMudou: 'atualizacao:mudou',
+  avisosAbrir: 'avisos:abrir'
 } as const
 
 /** Limites que o main impõe a tudo que chega do renderer. */

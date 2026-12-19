@@ -23,6 +23,7 @@ import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
 import { garantirWorktree } from './worktree'
 import { esquecerTarefaDaAba, garantirBase, registrarTarefaDaAba } from './revisao'
+import { avisarDaAba } from './notificacoes'
 
 interface Sessao {
   pty: IPty
@@ -332,7 +333,12 @@ function abrir(
   })
 
   pty.onExit(({ exitCode }) => {
+    // Fechada pela Bigorna (aba fechada): a sessão já saiu do mapa e não é erro.
     if (!sessoes.has(id)) return
+    if (exitCode !== 0) {
+      const aba = abaDoAviso(id)
+      if (aba) avisarDaAba(aba, 'erro', 'terminal-fechou', { codigo: exitCode })
+    }
     descarregar(id, sessao)
     sessoes.delete(id)
     esquecerTerminalIa(id)
@@ -344,6 +350,13 @@ function abrir(
 }
 
 /** Para os prints: pasta e processo da aba, só para a janela que a abriu. */
+/** Card e projeto da aba, para o texto do aviso (sem dono: quem pede é o próprio main). */
+export function abaDoAviso(id: number): { terminalId: number; cardId: string | null; projetoId: string | null } | null {
+  const sessao = sessoes.get(id)
+  if (!sessao) return null
+  return { terminalId: id, cardId: sessao.cardId, projetoId: sessao.cardId ? (projetoDoCard(sessao.cardId)?.id ?? null) : sessao.projetoId }
+}
+
 export function dadosDaAba(id: unknown, dono: number): { pasta: string; pid: number; deProjeto: boolean } | null {
   if (typeof id !== 'number') return null
   const sessao = sessoes.get(id)
