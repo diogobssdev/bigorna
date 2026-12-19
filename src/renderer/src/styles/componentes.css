@@ -4313,6 +4313,270 @@ h4 .contador {
   font-size: var(--texto-pequeno);
 }
 
+/* ───────────── Biblioteca de prompts ───────────── */
+
+.prompt-campo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  min-width: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.seletor-prompts {
+  width: min(680px, 92vw);
+  max-height: 70vh;
+}
+
+.seletor-prompt-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.seletor-prompt-texto small {
+  overflow: hidden;
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seletor-tag {
+  margin-left: var(--espaco-2);
+  color: var(--cor-brasa-rotulo);
+}
+
+.seletor-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  padding: var(--espaco-2) var(--espaco-3);
+  border-top: 1px solid var(--cor-borda-suave);
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.seletor-aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  margin: var(--espaco-2) var(--espaco-3);
+}
+
+.seletor-variaveis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  overflow-y: auto;
+}
+
+.seletor-variaveis header h2 {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-medio);
+}
+
+.seletor-variaveis header p {
+  margin: var(--espaco-1) 0 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.seletor-variaveis textarea {
+  resize: vertical;
+}
+
+.seletor-previa summary {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  cursor: pointer;
+}
+
+.seletor-previa pre {
+  max-height: 200px;
+  margin: var(--espaco-2) 0 0;
+  padding: var(--espaco-3);
+  overflow: auto;
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-editor);
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-mini);
+  white-space: pre-wrap;
+}
+
+.seletor-acoes,
+.editor-prompts-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+}
+
+.editor-prompts-acoes .botao-perigo {
+  margin-right: auto;
+}
+
+.editor-prompts {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) 1fr;
+  gap: var(--espaco-4);
+  align-items: start;
+}
+
+.editor-prompts-lista,
+.editor-prompts-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+}
+
+.editor-prompts-barra {
+  display: flex;
+  gap: var(--espaco-2);
+}
+
+.editor-prompts-busca {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: 0 var(--espaco-2);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno);
+  color: var(--cor-texto-apagado);
+}
+
+.editor-prompts-busca:focus-within {
+  box-shadow: var(--halo-foco);
+}
+
+.editor-prompts-busca input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+}
+
+.editor-prompts-lista ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 52vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.editor-prompts-lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding-left: var(--espaco-1);
+  border-radius: var(--raio-pequeno);
+}
+
+.editor-prompts-lista li[data-atual] {
+  background: var(--cor-brasa-tenue);
+}
+
+.editor-prompts-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--espaco-2);
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+  text-align: left;
+  cursor: pointer;
+}
+
+.editor-prompts-item:hover {
+  background: var(--cor-superficie-hover);
+}
+
+.editor-prompts-item:focus-visible {
+  outline: none;
+  box-shadow: var(--halo-foco);
+}
+
+.editor-prompts-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-prompts-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  font-size: var(--texto-mini);
+}
+
+.editor-prompts-nada {
+  padding: var(--espaco-3);
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-pequeno);
+}
+
+.editor-prompts-arquivo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  padding-top: var(--espaco-3);
+  border-top: 1px solid var(--cor-borda-suave);
+}
+
+.editor-prompts-form form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.editor-prompts-linha {
+  display: flex;
+  gap: var(--espaco-3);
+}
+
+.editor-prompts-texto {
+  font-family: var(--fonte-mono);
+  resize: vertical;
+}
+
+.editor-prompts-explica {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  max-width: 560px;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-base);
+}
+
+.editor-prompts-explica svg {
+  color: var(--cor-brasa);
+}
+
+.editor-prompts-explica p {
+  margin: 0;
+}
+
 /* ───────────── Controles comuns ───────────── */
 
 .campo {

@@ -6,7 +6,8 @@ import type { EstadoIa, UsoIa } from '../../../shared/api'
 import { ROTULO_IA, resumoUso } from '../dados'
 import { Icon } from './Icon'
 import { EVENTO_TEMA, familiaTerminal, lerPreferencias, usePreferencias } from '../preferencias'
-import { registrarTerminalVivo } from '../terminais'
+import { ehAtalhoDePrompt, registrarTerminalVivo } from '../terminais'
+import { atalhoDoEvento } from '../../../shared/prompts'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
 
@@ -170,6 +171,9 @@ export function PainelTerminal({
       }
       // Ctrl+Alt+←/→ trocam de projeto: ficam com o app, não com o shell.
       if (evento.ctrlKey && evento.altKey && (evento.key === 'ArrowLeft' || evento.key === 'ArrowRight')) return false
+      // Biblioteca de prompts (Ctrl+Shift+Espaço) e os atalhos dos prompts salvos ficam com o app.
+      if (evento.ctrlKey && evento.shiftKey && !evento.altKey && evento.code === 'Space') return false
+      if (ehAtalhoDePrompt(atalhoDoEvento(evento))) return false
       if (evento.type !== 'keydown' || !evento.ctrlKey || evento.altKey) return true
       if (!evento.shiftKey && ATALHOS_DO_APP.has(evento.key)) return false
       if (evento.shiftKey && evento.key.toLowerCase() === 'f') return false
@@ -235,7 +239,8 @@ export function PainelTerminal({
             term.paste(texto)
             if (enviar) window.setTimeout(() => idRef.current === sessao.id && api.escrever(sessao.id, '\r'), 150)
           },
-          focar: () => term.focus()
+          focar: () => term.focus(),
+          aceitaColagem: () => term.modes.bracketedPasteMode
         })
       )
       const entrada = term.onData((dados) => api.escrever(sessao.id, dados))

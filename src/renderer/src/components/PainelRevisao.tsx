@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { LIMITES_REVISAO, type ResultadoVolta, type RevisaoTarefa } from '../../../shared/api'
 import type { ArquivoDiff, EstadoArquivoDiff } from '../../../shared/diff'
 import { mensagemDeErro } from '../dados'
-import { colarNoTerminal } from '../terminais'
+import { RECADO_COLAGEM, colarNoTerminal } from '../terminais'
 import { DialogoConfirmar } from './DialogoConfirmar'
 import { Icon } from './Icon'
 import { VisorDiff, type ModoDiff } from './VisorDiff'
@@ -145,8 +145,9 @@ export function PainelRevisao({ terminalId, onFechar }: PainelRevisaoProps): Rea
     evento.preventDefault()
     if (terminalId === null || !ajuste.trim()) return
     const foco = arquivoAtual ? `Sobre ${arquivoAtual.caminho}: ` : ''
-    if (!colarNoTerminal(terminalId, `${foco}${ajuste.trim()}`, true)) {
-      setRecado({ tipo: 'erro', texto: 'Esta aba não está mais aberta.' })
+    const colou = colarNoTerminal(terminalId, `${foco}${ajuste.trim()}`, true)
+    if (colou !== 'ok') {
+      setRecado({ tipo: 'erro', texto: RECADO_COLAGEM[colou] })
       return
     }
     setAjuste('')

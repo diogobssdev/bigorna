@@ -33,6 +33,8 @@ export function App(): React.JSX.Element {
   })
   const { abas, ativa: abaAtiva } = terminais
   const [paletaAberta, setPaletaAberta] = useState(false)
+  // Aba com que o Contexto da IA abre (o "Gerenciar prompts" do terminal leva direto à de prompts).
+  const [abaContexto, setAbaContexto] = useState<'prompts' | null>(null)
   const [foco, setFoco] = useState<EstadoFoco | null>(null)
   const proximaChave = useRef(2)
   const { procurarAtualizacao } = usePreferencias()
@@ -178,7 +180,7 @@ export function App(): React.JSX.Element {
           <Sprint selecionado={cardAberto} onSelecionar={setCardAberto} onComecar={comecarNoTerminal} />
         )}
         {tela === 'diario' && <Diario onVerCard={verCard} />}
-        {tela === 'contexto' && <Contexto />}
+        {tela === 'contexto' && <Contexto abaInicial={abaContexto} />}
         {tela === 'evolucao' && <Evolucao onVerCard={verCard} />}
         {tela === 'automacoes' && <Automacoes onVerCard={verCard} />}
         {tela === 'seguranca' && <Seguranca onVerCard={verCard} onNavegar={setTela} />}
@@ -195,6 +197,10 @@ export function App(): React.JSX.Element {
           onNova={(projetoId) => abrirAba(null, false, null, projetoId)}
           onRetomar={retomarConversa}
           onVerCard={verCard}
+          onGerenciarPrompts={() => {
+            setAbaContexto('prompts')
+            setTela('contexto')
+          }}
         />
       </main>
       <AvisosAutomacao

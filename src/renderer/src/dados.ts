@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { Prompt } from '../../shared/prompts'
 import type {
   Automacao,
   Card,
@@ -114,6 +115,27 @@ export function useProjetos(): Projeto[] {
     }
   }, [])
   return projetos
+}
+
+/** Prompts globais e do projeto (null = só os globais), sempre em dia com o banco. */
+export function usePrompts(projetoId: string | null): Prompt[] | null {
+  const [prompts, setPrompts] = useState<Prompt[] | null>(null)
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.prompts
+        .listar(projetoId)
+        .then((lista) => vivo && setPrompts(lista))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.prompts.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [projetoId])
+  return prompts
 }
 
 export function usePerfis(): PerfilConta[] {
