@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { LIMITE_NOME_PERFIL, MODOS_PERMISSAO, PERFIL_PADRAO, type EstadoAtualizacao, type ModoPermissao } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { EscolhaSkin } from '../components/EscolhaSkin'
+import { SecaoAvisos } from '../components/SecaoAvisos'
 import { EscolhaTemaVisual } from '../components/EscolhaTemaVisual'
 import { TopBar } from '../components/TopBar'
 import { mensagemDeErro, useAtualizacao, usePerfis, useProjetos } from '../dados'
@@ -281,6 +282,7 @@ export function Configuracoes({ onIrParaTerminal }: ConfiguracoesProps): React.J
         </p>
       </article>
 
+      <SecaoAvisos />
       <SecaoAtualizacao ligada={preferencias.procurarAtualizacao} />
     </section>
   )

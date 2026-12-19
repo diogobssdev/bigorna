@@ -6016,3 +6016,14 @@ h4 .contador {
   flex-basis: 100%;
   margin: 0;
 }
+
+/* Silenciar as notificações: rótulo e botões numa linha. */
+.config-silenciar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-3);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-base);
+}

@@ -101,3 +101,19 @@ test('contador da barra de tarefas: 1 a 9, depois 9+, e nada com zero', () => {
   assert.equal(bitmap[centro + 3], 255)
   assert.notDeepEqual(desenharContador(3), desenharContador(8))
 })
+
+test('configuração do renderer: campo estranho volta ao padrão', async () => {
+  const { lerConfigAvisos } = await import('../src/shared/notificacoes.ts')
+  const { aceitaPeloEstado } = await import('../src/main/naoPerturbe.ts')
+  assert.deepEqual(lerConfigAvisos(null), CONFIG_AVISOS_PADRAO)
+  const lido = lerConfigAvisos({ tipos: { card: false, erro: 'sim' }, som: true, silenciadoAte: -5, extra: 1 })
+  assert.equal(lido.tipos.card, false)
+  assert.equal(lido.tipos.erro, true)
+  assert.equal(lido.som, true)
+  assert.equal(lido.silenciadoAte, 0)
+  assert.ok(!('extra' in lido))
+  // SHQueryUserNotificationState: 5 aceita; tela cheia (3), apresentação (4) e horário silencioso (6) calam.
+  assert.equal(aceitaPeloEstado('5\r\n'), true)
+  for (const calado of ['2', '3', '4', '6', '7']) assert.equal(aceitaPeloEstado(calado), false)
+  assert.equal(aceitaPeloEstado(''), true, 'sem resposta, avisa')
+})
