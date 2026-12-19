@@ -98,6 +98,17 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [x] **Ligaduras no terminal**: o renderizador DOM do xterm já deixa o Chromium desenhar as ligaduras; ficou só o liga e desliga com prévia. O `@xterm/addon-ligatures` não entrou: ele lê arquivos de fonte do sistema, o que o renderer em sandbox não pode. Se um dia o terminal usar o renderizador WebGL, as ligaduras precisam ser revistas.
 - [x] **Prévia embutida** ao lado do terminal (pacote 7), seguindo `docs/seguranca-previa.md`.
 
+## Print, skins e temas (19/12/2026), branch `feat/print-skins-temas`
+
+- [x] **Colar print no terminal**: Ctrl+V com imagem salva em `.bigorna/screenshots/` e mostra a miniatura; Enter põe o caminho no pedido, Esc descarta. Texto segue colando como antes. Arrastar uma imagem também abre a bandeja. Prints com mais de 7 dias somem sozinhos.
+- [x] **Skins da bigorna** por rank (Ferro, Prata 250, Ouro 750, Diamante 1500, Esmeralda 3000 XP), escolha entre as desbloqueadas e comemoração ao subir.
+- [x] **Temas**: Oficina, Lava, Natal, Ano Novo, Halloween, Páscoa e Dia dos Namorados, com datas automáticas, tema fixo e guia em `docs/temas.md`.
+- [ ] **Codex e imagens**: a documentação diz que dá para colar imagem no composer e usar `-i`, mas não diz se um caminho colado vira anexo. A Bigorna cola o caminho e avisa. Conferir com o Codex de verdade.
+- [ ] **Gemini CLI e imagens**: a documentação só fala de `@` para texto e pastas, e diz que o Gemini CLI foi substituído pelo Antigravity CLI em 18/06/2026 para parte dos usuários. A Bigorna avisa e oferece colar o caminho mesmo assim.
+- [ ] **Arrastar imagem pela interface** não foi testado de ponta a ponta (o CDP não arrasta arquivo com facilidade); a parte do main está nos testes e o colar foi testado no app.
+- [ ] **Prints de worktree** só são limpos quando alguém cola ali de novo, ou quando a pasta é a de um projeto cadastrado.
+- [ ] **Ver o tema claro com cada tema sazonal**: no claro só a ambientação muda, por decisão; se quiserem cores sazonais no claro, cada tema precisa de um bloco de cores claro medido à parte.
+
 ## Fase 3: agentes e automações
 
 - [x] **Automações** ao mudar de coluna (pacote 5), num horário e ao abrir um projeto (Oficina v2).
