@@ -7,6 +7,7 @@ import {
   type CardDetalhe,
   type Checkpoint,
   type LinhaDoTempo,
+  type ImagemNoTerminal,
   type ResultadoImportacao,
   type ResultadoVolta,
   type RevisaoTarefa,
@@ -38,6 +39,7 @@ import {
   removerAutomacao
 } from './automacoes'
 import { checkpointManual, iniciarGitNoProjeto, linhaDoTempo, voltarAoCheckpoint } from './checkpoints'
+import { colarImagem, descartarImagem, limparPrintsAoAbrir, soltarImagem } from './imagens'
 import { criarPrompt, editarPrompt, importarPrompts, listarPrompts, promptsPorId, removerPrompt, restaurarIniciais } from './prompts'
 import { LIMITES_PROMPT, lerArquivoPrompts, paraArquivo, type Prompt } from '../shared/prompts'
 import { lerContexto, salvarContexto } from './contexto'
@@ -216,6 +218,11 @@ export function registrarIpcKanban(): void {
       return trabalho(event.sender.id, ...args)
     })
   }
+  // Prints no terminal: a pasta e o processo saem da aba, que só a janela dona usa.
+  comDono(IPC.imagensColar, (dono, id): Promise<ImagemNoTerminal | null> => colarImagem(id, dono))
+  comDono(IPC.imagensSoltar, (dono, id, caminho): Promise<ImagemNoTerminal> => soltarImagem(id, dono, caminho))
+  comDono(IPC.imagensDescartar, async (dono, id, caminho): Promise<void> => descartarImagem(id, dono, caminho))
+  setTimeout(limparPrintsAoAbrir, 10_000)
   comDono(IPC.revisaoLer, (dono, id): Promise<RevisaoTarefa> => lerRevisao(id, dono))
   comDono(IPC.revisaoMarcarInicio, (dono, id): Promise<void> => marcarInicio(id, dono))
   comDono(IPC.revisaoAprovar, (dono, id, caminhos, mensagem): Promise<{ commit: string }> => aprovar(id, dono, caminhos, mensagem))

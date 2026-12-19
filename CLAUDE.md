@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro, perfis de conta, automações, checkpoints, revisão da tarefa e biblioteca de prompts. O que falta está em `docs/pendencias.md`.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro, perfis de conta, automações, checkpoints, revisão da tarefa, biblioteca de prompts, print colado no terminal, skins da bigorna por rank e temas. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -62,6 +62,7 @@ src/
     src/diario.ts    resumo do dia e rascunho da daily (puro)
     src/mcps.ts      servidores do .mcp.json, liga e desliga, edição cirúrgica do JSON (puro)
     src/contexto.ts  avaliação do CLAUDE.md, diff e formato dos agentes (puro, sem IPC)
+    src/temas/       um JSON por tema visual (guia em docs/temas.md); regras em shared/temas.ts
     src/styles/      tokens.css, global.css e componentes.css
 ```
 
@@ -129,6 +130,10 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Revisão: a base da tarefa sai no botão Abrir Claude Code e no hook `UserPromptSubmit` (o MCP segura a resposta até 4 s para a foto vir antes da IA mexer); o hook `Stop` abre o painel se algo mudou. Outras CLIs usam o botão Revisar ("Marcar o início"). Aprovar parcial faz `commit --only` dos caminhos e a nova base soma o aprovado.
 - Colar no terminal (prompts, pedir ajuste) só com o modo 2004 ligado pelo programa da aba (`term.modes.bracketedPasteMode`): as CLIs ligam, o PowerShell não, e lá cada linha viraria comando. Por CDP o `Input.insertText` não chega ao xterm; escreva com `window.bigorna.terminal.escrever`.
 - Prompts: a barra fica com as CLIs (nas três abre os comandos delas). A biblioteca abre por Ctrl+Shift+Espaço; atalho de prompt é sempre Ctrl+Shift+letra/número (F, C e V reservados), lido por `event.code`, e o terminal só deixa passar os que estão salvos (`definirAtalhosDePrompt`).
+- Print no terminal: o Ctrl+V do xterm manda `^V` ao pty e não gera evento `paste`. O `PainelTerminal` segura a tecla, pergunta ao main (`imagens.colar`) e, sem imagem, escreve `\x16` (o PSReadLine e as CLIs colam o texto). A área de transferência do Electron 45 é assíncrona (`clipboard.read()`; não há `readImage`). Prints vão para `<pasta>/.bigorna/screenshots/`, que se ignora sozinha com `.bigorna/.gitignore` (`*`); o `.gitignore` da pessoa nunca é tocado. Apagar só nome no padrão `print-AAAAMMDD-HHMMSS-xxxxxx.png`.
+- A CLI da aba sai da árvore de processos do pty (`processos.ts`, uma consulta CIM de ~600 ms), não do nome da aba. Como cada CLI recebe imagem fica em `shared/clisImagem.ts`; CLI sem jeito documentado ganha aviso, nunca falha calada.
+- Ranks e skins: faixas em `shared/ranks.ts`, cores em `styles/skins.css`. A comemoração compara com `bigorna.rank.visto` no localStorage; sem valor salvo ela só grava (quem atualiza já com XP não ganha festa).
+- Temas visuais: cores aplicadas como propriedades no `<html>` só no escuro; `aplicarAparencia` aplica antes de avisar o xterm. Tema novo precisa passar o contraste do teste. Ambientação em `AmbienteHero.tsx` e `styles/ambientes.css`, longe do texto do hero e parada com menos movimento.
 - Testes: `npm test` (`node --test` com type stripping e `test/carregador.mjs`); banco em `:memory:` e repositórios git temporários.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.
 

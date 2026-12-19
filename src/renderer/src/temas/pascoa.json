@@ -1,0 +1,38 @@
+{
+  "id": "pascoa",
+  "nome": "Páscoa",
+  "descricao": "Ovos pintados e tons de chocolate com lilás.",
+  "autor": "Bigorna",
+  "ambiente": "ovos",
+  "periodo": {
+    "tipo": "pascoa",
+    "antes": 7,
+    "depois": 1
+  },
+  "cores": {
+    "--cor-fundo": "#0f0b0a",
+    "--cor-lateral": "#130e0c",
+    "--cor-superficie": "#1a1310",
+    "--cor-superficie-funda": "#161010",
+    "--cor-superficie-elevada": "#211814",
+    "--cor-superficie-hover": "#2a1f1a",
+    "--cor-terminal": "#0b0807",
+    "--cor-editor": "#120d0b",
+    "--cor-brasa": "#d9a0f0",
+    "--cor-brasa-clara": "#ecc8fa",
+    "--cor-brasa-rotulo": "#e0b0f4",
+    "--cor-brasa-brilho": "rgb(217 160 240 / 22%)",
+    "--cor-brasa-tenue": "rgb(217 160 240 / 10%)",
+    "--cor-brasa-borda": "rgb(217 160 240 / 24%)",
+    "--cor-brasa-luz": "rgb(217 160 240 / 28%)",
+    "--cor-sobre-brasa": "#1c0f22",
+    "--brasa-rgb": "217 160 240",
+    "--terminal-selecao": "rgb(217 160 240 / 24%)",
+    "--cor-superficie-brasa": "#211818",
+    "--cor-campo": "#181210",
+    "--cor-linha": "#2a1f1a",
+    "--cor-linha-suave": "#241a16",
+    "--cor-avatar": "#342727",
+    "--cor-trilho": "#332823"
+  }
+}

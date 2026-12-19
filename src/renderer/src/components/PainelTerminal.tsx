@@ -3,10 +3,13 @@ import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { EstadoIa, UsoIa } from '../../../shared/api'
-import { ROTULO_IA, resumoUso } from '../dados'
+import { ROTULO_IA, mensagemDeErro, resumoUso } from '../dados'
 import { Icon } from './Icon'
 import { EVENTO_TEMA, familiaTerminal, lerPreferencias, usePreferencias } from '../preferencias'
 import { ehAtalhoDePrompt, registrarTerminalVivo } from '../terminais'
+import { BandejaImagens } from './BandejaImagens'
+import type { ImagemNoTerminal } from '../../../shared/api'
+import { adaptadorPara } from '../../../shared/clisImagem'
 import { atalhoDoEvento } from '../../../shared/prompts'
 
 type Estado = 'abrindo' | 'vivo' | 'encerrado' | 'erro'
@@ -105,6 +108,12 @@ export function PainelTerminal({
   const [codigoSaida, setCodigoSaida] = useState<number>()
   const [pasta, setPasta] = useState('')
   const [soltando, setSoltando] = useState(false)
+  // Prints esperando para entrar no pedido (Ctrl+V com imagem ou imagem solta).
+  const [imagens, setImagens] = useState<ImagemNoTerminal[]>([])
+  const [recadoImagem, setRecadoImagem] = useState<string | null>(null)
+  const imagensRef = useRef(imagens)
+  imagensRef.current = imagens
+  const acoesImagem = useRef({ inserir: () => undefined as void, descartarTudo: () => undefined as void })
   // Lido no atalho de teclado, que é registrado uma vez por shell.
   const claudeAberto = useRef(false)
   claudeAberto.current = estadoIa !== null
@@ -158,6 +167,37 @@ export function PainelTerminal({
     // Ctrl+C com seleção copia (como no Windows Terminal); sem seleção, interrompe.
     // Ctrl+1..9 ficam com o app, para trocar de tela.
     term.attachCustomKeyEventHandler((evento) => {
+      // Ctrl+V: o xterm mandaria ^V e quem cola é o programa da aba (o PSReadLine cola
+      // várias linhas sem executar). Com imagem na área de transferência, vira print;
+      // sem imagem, o ^V segue igual a antes.
+      if (evento.ctrlKey && !evento.shiftKey && !evento.altKey && !evento.metaKey && evento.code === 'KeyV') {
+        if (evento.type === 'keydown') {
+          evento.preventDefault()
+          const id = idRef.current
+          if (id !== undefined) {
+            window.bigorna.imagens
+              .colar(id)
+              .then((imagem) => {
+                if (!imagem) return api.escrever(id, '\x16')
+                setRecadoImagem(null)
+                setImagens((atuais) => [...atuais, imagem])
+              })
+              .catch((e: unknown) => setRecadoImagem(mensagemDeErro(e)))
+          }
+        }
+        return false
+      }
+      // Com prints na bandeja, Enter põe no pedido e Esc descarta (o resto segue para o shell).
+      if (imagensRef.current.length > 0 && !evento.ctrlKey && !evento.altKey && !evento.shiftKey && !evento.metaKey) {
+        if (evento.key === 'Enter' || evento.key === 'Escape') {
+          if (evento.type === 'keydown') {
+            evento.preventDefault()
+            if (evento.key === 'Enter') acoesImagem.current.inserir()
+            else acoesImagem.current.descartarTudo()
+          }
+          return false
+        }
+      }
       // Shift+Enter com o Claude Code aberto quebra a linha em vez de enviar.
       // No shell puro segue como Enter: o ESC apagaria a linha do PowerShell.
       const shiftEnter = evento.key === 'Enter' && evento.shiftKey && !evento.ctrlKey && !evento.altKey && !evento.metaKey
@@ -328,14 +368,51 @@ export function PainelTerminal({
     setSoltando(false)
     if (estado !== 'vivo' || !temArquivos(evento)) return
     evento.preventDefault()
-    const caminhos = Array.from(evento.dataTransfer.files)
+    const todos = Array.from(evento.dataTransfer.files)
       .map((arquivo) => window.bigorna.terminal.caminhoDoArquivo(arquivo))
       .filter(Boolean)
+    // Imagem vai para a bandeja (com miniatura e o jeito da CLI); outro arquivo cola o caminho.
+    const ehImagem = (c: string): boolean => /\.(png|jpe?g|gif|webp|bmp)$/i.test(c)
+    const id = idRef.current
+    if (id !== undefined) {
+      setRecadoImagem(null)
+      for (const caminho of todos.filter(ehImagem)) {
+        window.bigorna.imagens
+          .soltar(id, caminho)
+          .then((imagem) => setImagens((atuais) => (atuais.some((a) => a.caminho === imagem.caminho) ? atuais : [...atuais, imagem])))
+          .catch((e: unknown) => setRecadoImagem(mensagemDeErro(e)))
+      }
+    }
+    const caminhos = todos.filter((c) => !ehImagem(c))
     const term = termRef.current
     if (!term || caminhos.length === 0) return
     term.paste(`${caminhos.map(citarCaminho).join(' ')} `)
     term.focus()
   }
+
+  const inserirImagens = (): void => {
+    const term = termRef.current
+    const lista = imagensRef.current
+    if (!term || lista.length === 0) return
+    const adaptador = adaptadorPara(lista.at(-1)?.cli ?? null)
+    term.paste(`${lista.map((i) => adaptador.formato(i.caminho)).join(' ')} `)
+    setImagens([])
+    setRecadoImagem(null)
+    term.focus()
+  }
+
+  const removerImagem = (caminho: string): void => {
+    const id = idRef.current
+    setImagens((atuais) => atuais.filter((i) => i.caminho !== caminho))
+    if (id !== undefined) void window.bigorna.imagens.descartar(id, caminho).catch(() => undefined)
+    termRef.current?.focus()
+  }
+
+  const descartarImagens = (): void => {
+    for (const imagem of imagensRef.current) removerImagem(imagem.caminho)
+    setRecadoImagem(null)
+  }
+  acoesImagem.current = { inserir: inserirImagens, descartarTudo: descartarImagens }
 
   const reabrir = (): void => {
     setEstado('abrindo')
@@ -397,6 +474,13 @@ export function PainelTerminal({
           {estado === 'abrindo' && <span className="terminal-dica">acendendo…</span>}
         </div>
       </div>
+      <BandejaImagens
+        imagens={imagens}
+        recado={recadoImagem}
+        onInserir={inserirImagens}
+        onRemover={removerImagem}
+        onDescartarTudo={descartarImagens}
+      />
       <div
         className="terminal-area"
         ref={areaRef}

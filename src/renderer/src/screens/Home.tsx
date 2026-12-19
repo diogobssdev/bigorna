@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BigornaHero } from '../components/BigornaHero'
 import { FaiscasSubindo } from '../components/FaiscasSubindo'
 import { Icon } from '../components/Icon'
@@ -7,6 +7,13 @@ import type { Tela } from '../components/Sidebar'
 import { TopBar } from '../components/TopBar'
 import { ROTULO_IA, estadoDoCard, limitesPorConta, quando, renovacao, resumoUso, useCards, useEvolucao, useSessoesIa } from '../dados'
 import { nivelDe } from '../evolucao'
+import { ConquistaRank } from '../components/ConquistaRank'
+import { AmbienteHero } from '../components/AmbienteHero'
+import { temaDoMomento } from '../temas'
+import { usePreferencias } from '../preferencias'
+import { ehIdRank, rankDe, skinEfetiva, subiuDeRank, type Rank } from '../../../shared/ranks'
+
+const CHAVE_RANK_VISTO = 'bigorna.rank.visto'
 
 function saudacao(agora: Date): string {
   const hora = agora.getHours()
@@ -67,6 +74,19 @@ export function Home({ onVerCard, onComecar, onNavegar, onFoco }: HomeProps): Re
   const trabalhando = sessoes.filter((s) => s.estado === 'trabalhando').length
   const xp = evolucao?.xpTotal ?? 0
   const nivel = nivelDe(xp)
+  const { skinBigorna, temasAutomaticos, temaVisual } = usePreferencias()
+  const ambiente = temaDoMomento({ automaticos: temasAutomaticos, fixo: temaVisual })?.ambiente ?? 'nenhum'
+  const skin = skinEfetiva(skinBigorna, xp)
+  // Subiu de rank desde a última Home: comemora uma vez e lembra o rank visto.
+  const [conquista, setConquista] = useState<Rank | null>(null)
+  useEffect(() => {
+    if (!evolucao) return
+    const visto = localStorage.getItem(CHAVE_RANK_VISTO)
+    const novo = subiuDeRank(ehIdRank(visto) ? visto : null, evolucao.xpTotal)
+    localStorage.setItem(CHAVE_RANK_VISTO, rankDe(evolucao.xpTotal).id)
+    if (novo) setConquista(novo)
+  }, [evolucao])
+  const fecharConquista = useCallback(() => setConquista(null), [])
   const alvoXp = nivel.proximo?.desde ?? xp
   const continuar = foco[0] ?? null
   const tituloDe = (id: string | null): string => {
@@ -95,7 +115,8 @@ export function Home({ onVerCard, onComecar, onNavegar, onFoco }: HomeProps): Re
 
       <div className="hero mv-rise mv-d1">
         <div className="hero-brilho mv-brilho" aria-hidden="true" />
-        <FaiscasSubindo />
+        <AmbienteHero ambiente={ambiente} />
+        {(ambiente === 'nenhum' || ambiente === 'lava') && <FaiscasSubindo />}
         <div className="hero-corpo">
           <p className="hero-sobre">Bem-vindo à oficina</p>
           <h2 className="hero-titulo">
@@ -118,7 +139,7 @@ export function Home({ onVerCard, onComecar, onNavegar, onFoco }: HomeProps): Re
             </button>
           </div>
         </div>
-        <BigornaHero />
+        <BigornaHero skin={skin} />
       </div>
 
       <div className="home-colunas">
@@ -284,6 +305,7 @@ export function Home({ onVerCard, onComecar, onNavegar, onFoco }: HomeProps): Re
           </div>
         )}
       </section>
+      {conquista && <ConquistaRank rank={conquista} xp={xp} onFechar={fecharConquista} />}
     </section>
   )
 }

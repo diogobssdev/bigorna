@@ -7,6 +7,10 @@ import { useEffect, useState } from 'react'
  */
 
 export const FONTES_TERMINAL = ['JetBrains Mono', 'Cascadia Code', 'Consolas'] as const
+import { ehIdRank, type EscolhaSkin } from '../../shared/ranks'
+import { ID_PADRAO } from '../../shared/temas'
+import { TEMAS_VISUAIS, aplicarTemaVisual, temaDoMomento } from './temas'
+
 export type FonteTerminal = (typeof FONTES_TERMINAL)[number]
 
 export const TEMAS = ['escuro', 'claro', 'sistema'] as const
@@ -28,6 +32,12 @@ export interface Preferencias {
   procurarAtualizacao: boolean
   /** Abrir o painel de revisão sozinho quando a IA termina uma tarefa que mudou arquivos. */
   revisaoAutomatica: boolean
+  /** Skin da bigorna da Home: "auto" segue o rank; um id fixa uma já desbloqueada. */
+  skinBigorna: EscolhaSkin
+  /** Temas de datas (Natal, Páscoa...) entram sozinhos pelo relógio do computador. */
+  temasAutomaticos: boolean
+  /** Tema visual fixo; "padrao" deixa as datas decidirem (se os automáticos estiverem ligados). */
+  temaVisual: string
 }
 
 export const LIMITES_PREFERENCIAS = {
@@ -46,7 +56,10 @@ const PADRAO: Preferencias = {
   focoMin: 25,
   pausaMin: 5,
   procurarAtualizacao: true,
-  revisaoAutomatica: true
+  revisaoAutomatica: true,
+  skinBigorna: 'auto',
+  temasAutomaticos: true,
+  temaVisual: ID_PADRAO
 }
 
 const CHAVE = 'bigorna:preferencias'
@@ -78,13 +91,16 @@ export function lerPreferencias(): Preferencias {
     pausaMin: Math.round(numero(salvo.pausaMin, LIMITES_PREFERENCIAS.pausaMin, PADRAO.pausaMin)),
     procurarAtualizacao:
       typeof salvo.procurarAtualizacao === 'boolean' ? salvo.procurarAtualizacao : PADRAO.procurarAtualizacao,
-    revisaoAutomatica: typeof salvo.revisaoAutomatica === 'boolean' ? salvo.revisaoAutomatica : PADRAO.revisaoAutomatica
+    revisaoAutomatica: typeof salvo.revisaoAutomatica === 'boolean' ? salvo.revisaoAutomatica : PADRAO.revisaoAutomatica,
+    skinBigorna: salvo.skinBigorna === 'auto' || ehIdRank(salvo.skinBigorna) ? salvo.skinBigorna : PADRAO.skinBigorna,
+    temasAutomaticos: typeof salvo.temasAutomaticos === 'boolean' ? salvo.temasAutomaticos : PADRAO.temasAutomaticos,
+    temaVisual: TEMAS_VISUAIS.some((t) => t.id === salvo.temaVisual) ? (salvo.temaVisual as string) : PADRAO.temaVisual
   }
 }
 
 export function salvarPreferencias(mudanca: Partial<Preferencias>): void {
   localStorage.setItem(CHAVE, JSON.stringify({ ...lerPreferencias(), ...mudanca }))
-  if ('tema' in mudanca || 'mica' in mudanca) aplicarAparencia()
+  if ('tema' in mudanca || 'mica' in mudanca || 'temasAutomaticos' in mudanca || 'temaVisual' in mudanca) aplicarAparencia()
   window.dispatchEvent(new Event(EVENTO))
 }
 
@@ -99,6 +115,7 @@ export function temaEfetivo(tema: Tema): 'escuro' | 'claro' {
 }
 
 let micaAtiva = false
+let temaVisualAplicado = ID_PADRAO
 
 /** Se o main conseguiu ligar a Mica (só no Windows 11). */
 export const micaLigada = (): boolean => micaAtiva
@@ -109,10 +126,13 @@ export const micaLigada = (): boolean => micaAtiva
  * e a Mica combinando.
  */
 export function aplicarAparencia(): void {
-  const { tema, mica } = lerPreferencias()
+  const { tema, mica, temasAutomaticos, temaVisual } = lerPreferencias()
   const efetivo = temaEfetivo(tema)
   const raiz = document.documentElement
   raiz.dataset.tema = efetivo
+  const visual = temaDoMomento({ automaticos: temasAutomaticos, fixo: temaVisual })
+  aplicarTemaVisual(visual, efetivo === 'escuro')
+  temaVisualAplicado = visual?.id ?? ID_PADRAO
   window.dispatchEvent(new Event(EVENTO_TEMA))
   void window.bigorna
     ?.aparencia({ tema: efetivo, mica })
@@ -124,6 +144,15 @@ export function aplicarAparencia(): void {
     })
     .catch(() => undefined)
 }
+
+// A data virou com o app aberto (26 para 27 de dezembro, por exemplo): troca o tema sozinho.
+window.setInterval(() => {
+  const { temasAutomaticos, temaVisual } = lerPreferencias()
+  if ((temaDoMomento({ automaticos: temasAutomaticos, fixo: temaVisual })?.id ?? ID_PADRAO) !== temaVisualAplicado) {
+    aplicarAparencia()
+    window.dispatchEvent(new Event(EVENTO))
+  }
+}, 10 * 60_000)
 
 // Seguir o Windows: quando ele troca de claro para escuro, o app vai junto.
 escuroNoSistema.addEventListener('change', () => {
