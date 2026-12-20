@@ -125,3 +125,15 @@ test('canais do preload do pop-up batem com os do main', async () => {
   assert.match(fonte, new RegExp(`CANAL_AGIR = '${IPC.avisoAgir}'`))
   assert.doesNotMatch(fonte, /import \{[^}]*\bIPC\b/, 'só tipos de shared/api')
 })
+
+test('identidade no Windows: ID próprio no dev e nome e ícone da Bigorna', async () => {
+  const { ID_APP, comandosDeRegistro, idDoApp, nomeDoApp } = await import('../src/shared/identidade.ts')
+  assert.equal(idDoApp(true), ID_APP)
+  assert.notEqual(idDoApp(false), ID_APP, 'o dev não pode dividir o ID com o instalado')
+  assert.equal(nomeDoApp(true), 'Bigorna')
+  assert.doesNotMatch(nomeDoApp(false), /electron/i)
+  const comandos = comandosDeRegistro(ID_APP, 'Bigorna', 'C:\\Program Files\\Bigorna\\resources\\icon.png')
+  assert.deepEqual(comandos[0], ['add', 'HKCU\\Software\\Classes\\AppUserModelId\\dev.bigorna.app', '/v', 'DisplayName', '/t', 'REG_SZ', '/d', 'Bigorna', '/f'])
+  assert.equal(comandos[1][3], 'IconUri')
+  assert.equal(comandosDeRegistro(ID_APP, 'Bigorna', null).length, 1, 'sem ícone, só o nome')
+})

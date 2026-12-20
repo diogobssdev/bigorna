@@ -17,6 +17,12 @@ files:
   # O node-pty carrega o binário de prebuilds/win32-x64; a cópia compilada em build/ não é usada.
   - '!**/node_modules/node-pty/build/**'
 
+# Ícone em arquivo solto em resources/: o Windows lê dele o ícone das
+# notificações (registrado em identidade.ts) e não enxerga dentro do asar.
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+
 # node-pty é módulo nativo: precisa ficar fora do asar para o Windows carregar o .node e o conpty.
 asarUnpack:
   - '**/node_modules/node-pty/**'
