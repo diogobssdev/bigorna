@@ -14,10 +14,11 @@ import './styles/movimento.css'
 import './styles/skins.css'
 import './styles/ambientes.css'
 import { App } from './App'
-import { aplicarAparencia } from './preferencias'
+import { aplicarAparencia, sincronizarAvisos } from './preferencias'
 
 // Antes do primeiro desenho: sem piscar o tema escuro para quem usa o claro.
 aplicarAparencia()
+sincronizarAvisos()
 
 // Arquivo solto fora de um alvo (terminal, prévia) não faz nada: o padrão do
 // Chromium seria abrir o arquivo no lugar do app. Quem aceita o arquivo chama

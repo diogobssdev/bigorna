@@ -197,6 +197,11 @@ export function App(): React.JSX.Element {
           onNova={(projetoId) => abrirAba(null, false, null, projetoId)}
           onRetomar={retomarConversa}
           onVerCard={verCard}
+          modoFoco={foco !== null}
+          onMostrarAba={(chave) => {
+            setAbaAtiva(chave)
+            setTela('workspace')
+          }}
           onGerenciarPrompts={() => {
             setAbaContexto('prompts')
             setTela('contexto')

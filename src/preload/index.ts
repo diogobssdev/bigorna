@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { IPC, type AbaDeDisparo, type BigornaApi, type Desinscrever, type EstadoAtualizacao, type EstadoPrevia, type SessaoIa } from '../shared/api'
+import { IPC, type AbaDeDisparo, type BigornaApi, type DestinoAviso, type Desinscrever, type EstadoAtualizacao, type EstadoPrevia, type SessaoIa } from '../shared/api'
 
 /** Ouvinte sem argumentos: o objeto do evento nunca chega ao renderer. */
 function ouvir(canal: string, ouvinte: () => void): Desinscrever {
@@ -147,6 +147,15 @@ const api: BigornaApi = {
     exportar: (ids) => ipcRenderer.invoke(IPC.promptsExportar, ids),
     restaurarIniciais: () => ipcRenderer.invoke(IPC.promptsRestaurar),
     aoMudar: (ouvinte) => ouvir(IPC.promptsMudou, ouvinte)
+  },
+  avisos: {
+    configurar: (config) => ipcRenderer.invoke(IPC.avisosConfigurar, config),
+    informarTela: (tela) => ipcRenderer.send(IPC.avisosTela, tela),
+    aoAbrir: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, destino: DestinoAviso): void => ouvinte(destino)
+      ipcRenderer.on(IPC.avisosAbrir, repassar)
+      return () => ipcRenderer.removeListener(IPC.avisosAbrir, repassar)
+    }
   },
   revisao: {
     ler: (terminalId) => ipcRenderer.invoke(IPC.revisaoLer, terminalId),

@@ -12,6 +12,10 @@ import { conexaoLocal, iniciarServidorLocal, pararServidorLocal } from './mcp'
 import { assertTrustedSender, isAppUrl } from './security'
 import { registrarPrevia } from './previa'
 import { registrarTerminal } from './terminal'
+import { iniciarAvisos } from './notificacoes'
+import { definirJanelaPrincipal, janelaPrincipal } from './janela'
+import { registrarAvisoFlutuante } from './avisoFlutuante'
+import { aplicarIdentidadeNaJanela, registrarIdentidade } from './identidade'
 import icone from '../../resources/icon.png?asset'
 
 const isDev = !app.isPackaged && Boolean(process.env.ELECTRON_RENDERER_URL)
@@ -39,7 +43,10 @@ function createWindow(): BrowserWindow {
     }
   })
 
+  aplicarIdentidadeNaJanela(win)
   win.once('ready-to-show', () => win.show())
+  definirJanelaPrincipal(win)
+  iniciarAvisos(win)
 
   // Links externos abrem no navegador do sistema, nunca dentro do app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -99,13 +106,14 @@ function registerIpc(): void {
   registrarPrevia()
   registrarIpcKanban()
   registrarAtualizacao()
+  registrarAvisoFlutuante()
 }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    const [win] = BrowserWindow.getAllWindows()
+    const win = janelaPrincipal()
     if (win) {
       if (win.isMinimized()) win.restore()
       win.focus()
@@ -113,7 +121,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   void app.whenReady().then(async () => {
-    if (process.platform === 'win32') app.setAppUserModelId('dev.bigorna.app')
+    registrarIdentidade()
 
     // Nenhuma permissão do navegador (câmera, microfone, notificações...) por padrão.
     // Exceção: escrever na área de transferência, para o Ctrl+C do terminal copiar.
@@ -140,7 +148,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow()
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      if (!janelaPrincipal()) createWindow()
     })
   })
 

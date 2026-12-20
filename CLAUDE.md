@@ -2,7 +2,7 @@
 
 App desktop para Windows que vira a base do dia de trabalho do dev: terminal com Claude Code, Kanban da sprint que a IA enxerga, agentes e uma trilha de evolução de júnior para pleno. Open source (MIT) e gratuito. Toda a interface e a documentação são em português do Brasil.
 
-Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro, perfis de conta, automações, checkpoints, revisão da tarefa, biblioteca de prompts, print colado no terminal, skins da bigorna por rank e temas. O que falta está em `docs/pendencias.md`.
+Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban local, MCP e hooks do Claude Code, abas por card, paleta, Contexto da IA (CLAUDE.md, regras e agentes), Evolução, modo foco, passagem de contexto por card, worktree e modo de permissão por projeto, painel de uso, preferências, diário de bordo, tela Segurança, MCPs, tema claro, perfis de conta, automações, checkpoints, revisão da tarefa, biblioteca de prompts, print colado no terminal, skins da bigorna por rank, temas e notificações. O que falta está em `docs/pendencias.md`.
 
 ## Stack
 
@@ -50,6 +50,7 @@ src/
     revisao.ts     revisão da tarefa por aba: base no início, aviso no fim, aprovar e desfazer
     prompts.ts     biblioteca de prompts (globais e por projeto), importar e exportar
     metricas.ts    métricas do Sprint (sprints, burndown, tempo por coluna) recalculadas dos eventos criado e movido
+    notificacoes.ts avisos (toast, rajada, contador na barra); avisoFlutuante.ts o pop-up; naoPerturbe.ts o estado do Windows
     automacoes.ts  bots: gatilhos (horário, abrir projeto, mover card), disparos com confirmação e limite por dia
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
@@ -134,6 +135,8 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - A CLI da aba sai da árvore de processos do pty (`processos.ts`, uma consulta CIM de ~600 ms), não do nome da aba. Como cada CLI recebe imagem fica em `shared/clisImagem.ts`; CLI sem jeito documentado ganha aviso, nunca falha calada.
 - Ranks e skins: faixas em `shared/ranks.ts`, cores em `styles/skins.css`. A comemoração compara com `bigorna.rank.visto` no localStorage; sem valor salvo ela só grava (quem atualiza já com XP não ganha festa).
 - Temas visuais: cores aplicadas como propriedades no `<html>` só no escuro; `aplicarAparencia` aplica antes de avisar o xterm. Tema novo precisa passar o contraste do teste. Ambientação em `AmbienteHero.tsx` e `styles/ambientes.css`, longe do texto do hero e parada com menos movimento.
+- Notificações: regras em `shared/notificacoes.ts`. O texto é só frase fixa, título do card e projeto; nunca o `message` dos hooks (pode trazer o comando). O renderer conta ao main a sessão na tela (`avisos.informarTela`) e manda as preferências (`avisos.configurar`). O `id` do toast vira o Tag no Windows: a rajada reusa o id para trocar o toast na central em vez de somar. Nome e ícone vêm de `identidade.ts`: registra `DisplayName` e `IconUri` do ID do app em `HKCU\Software\Classes\AppUserModelId` (sem isso o Windows mostra "Electron"), e o `npm run dev` usa outro ID (`dev.bigorna.app.dev`) para não contaminar o instalado.
+- Pop-up de avisos: segunda janela (transparente, `focusable: false`, `showInactive`). A janela principal sai de `janela.ts`, nunca de `getAllWindows()[0]`. O preload dele (`preload/aviso.ts`) importa só tipos: código comum entre dois preloads vira chunk, e preload em sandbox não carrega chunk. Ao testar: foto da tela precisa de `BitBlt` com `CAPTUREBLT` (janela em camadas), e `Page.captureScreenshot` trava com o pop-up escondido.
 - Testes: `npm test` (`node --test` com type stripping e `test/carregador.mjs`); banco em `:memory:` e repositórios git temporários.
 - Para testar, use uma instância separada: `npm run build` e depois `electron . --user-data-dir=<pasta temporária> --remote-debugging-port=9333`, dirigida por CDP. A instância do usuário pode estar rodando a própria sessão do Claude Code: nunca feche nem reinicie ela.
 

@@ -3,6 +3,7 @@ import { isAbsolute, relative } from 'node:path'
 import { PERFIL_PADRAO, type EstadoIa, type LimiteIa, type SessaoIa, type UsoIa } from '../shared/api'
 import { conversaFechou, registrarConversa } from './historico'
 import { comPerfil, registrarEventoExterno } from './kanban'
+import { motivoDoErro, motivoDoNotification } from '../shared/notificacoes'
 
 /**
  * Status das sessões do Claude Code abertas pela Bigorna, alimentado pelos
@@ -183,8 +184,18 @@ export function receberHook(terminalId: number, carga: unknown): void {
       mudarEstado(terminalId, 'trabalhando')
       if (cardId) registrarNoCard(cardId, dados)
       break
-    case 'Notification':
+    case 'Notification': {
       mudarEstado(terminalId, 'esperando')
+      // Só o tipo decide o texto: o `message` pode trazer o comando pedido.
+      const motivo = motivoDoNotification(dados.notification_type)
+      if (motivo) mudancasIa.emit('aviso', { terminalId, tipo: 'esperando', motivo })
+      break
+    }
+    case 'StopFailure':
+      // A resposta acabou por erro da API (no lugar do Stop).
+      anotarConversa(terminalId, dados)
+      mudarEstado(terminalId, 'terminou')
+      mudancasIa.emit('aviso', { terminalId, tipo: 'erro', motivo: motivoDoErro(dados.error) })
       break
     case 'Stop':
       anotarConversa(terminalId, dados)

@@ -109,6 +109,16 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Prints de worktree** só são limpos quando alguém cola ali de novo, ou quando a pasta é a de um projeto cadastrado.
 - [ ] **Ver o tema claro com cada tema sazonal**: no claro só a ambientação muda, por decisão; se quiserem cores sazonais no claro, cada tema precisa de um bloco de cores claro medido à parte.
 
+## Notificações (20/12/2026), branch `feat/notificacoes`
+
+- [x] **Avisos** de IA esperando (permissão ou pergunta), tarefa pronta (com "Abrir revisão" se mudou arquivos), card movido sem ser por você e erro (hook `StopFailure` e shell que fecha com código diferente de 0). Só fora de foco ou com o terminal da tarefa fora da tela; rajadas de 4 s viram um aviso; contador no ícone da barra de tarefas.
+- [x] **Pop-up da Bigorna** no canto de cima, no tema ativo, com som curto opcional; cala no Não Perturbe do Windows.
+- [x] **Configurações**: cada tipo, toast, pop-up, som, silenciar no modo foco e Silenciar por um tempo.
+- [ ] **Banner do toast no Windows**: no teste os toasts chegaram à central, mas o balão não apareceu na tela. Conferir com o app instalado e, se preciso, em Configurações do Windows → Notificações → Bigorna → Mostrar banners.
+- [ ] **Fim de tarefa e espera no Codex e no Gemini**: só o erro de saída do shell vale para eles; os eventos (`notify` do Codex, hooks do Gemini) ficam para a fase das outras CLIs.
+- [ ] **Som** testado só no código (WebAudio); não foi ouvido no teste automático.
+- [ ] **Não Perturbe do Windows 11**: o pop-up usa `SHQueryUserNotificationState` (só o estado 5 avisa). Conferir se o botão Não Perturbe do Windows 11 muda esse estado na sua máquina.
+
 ## Fase 3: agentes e automações
 
 - [x] **Automações** ao mudar de coluna (pacote 5), num horário e ao abrir um projeto (Oficina v2).

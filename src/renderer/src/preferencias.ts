@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 export const FONTES_TERMINAL = ['JetBrains Mono', 'Cascadia Code', 'Consolas'] as const
 import { ehIdRank, type EscolhaSkin } from '../../shared/ranks'
 import { ID_PADRAO } from '../../shared/temas'
+import { CONFIG_AVISOS_PADRAO, lerConfigAvisos, type ConfigAvisos } from '../../shared/notificacoes'
 import { TEMAS_VISUAIS, aplicarTemaVisual, temaDoMomento } from './temas'
 
 export type FonteTerminal = (typeof FONTES_TERMINAL)[number]
@@ -38,6 +39,8 @@ export interface Preferencias {
   temasAutomaticos: boolean
   /** Tema visual fixo; "padrao" deixa as datas decidirem (se os automáticos estiverem ligados). */
   temaVisual: string
+  /** Notificações: o main recebe uma cópia (sincronizarAvisos) e decide com ela. */
+  avisos: ConfigAvisos
 }
 
 export const LIMITES_PREFERENCIAS = {
@@ -59,7 +62,8 @@ const PADRAO: Preferencias = {
   revisaoAutomatica: true,
   skinBigorna: 'auto',
   temasAutomaticos: true,
-  temaVisual: ID_PADRAO
+  temaVisual: ID_PADRAO,
+  avisos: CONFIG_AVISOS_PADRAO
 }
 
 const CHAVE = 'bigorna:preferencias'
@@ -94,14 +98,21 @@ export function lerPreferencias(): Preferencias {
     revisaoAutomatica: typeof salvo.revisaoAutomatica === 'boolean' ? salvo.revisaoAutomatica : PADRAO.revisaoAutomatica,
     skinBigorna: salvo.skinBigorna === 'auto' || ehIdRank(salvo.skinBigorna) ? salvo.skinBigorna : PADRAO.skinBigorna,
     temasAutomaticos: typeof salvo.temasAutomaticos === 'boolean' ? salvo.temasAutomaticos : PADRAO.temasAutomaticos,
-    temaVisual: TEMAS_VISUAIS.some((t) => t.id === salvo.temaVisual) ? (salvo.temaVisual as string) : PADRAO.temaVisual
+    temaVisual: TEMAS_VISUAIS.some((t) => t.id === salvo.temaVisual) ? (salvo.temaVisual as string) : PADRAO.temaVisual,
+    avisos: lerConfigAvisos(salvo.avisos)
   }
 }
 
 export function salvarPreferencias(mudanca: Partial<Preferencias>): void {
   localStorage.setItem(CHAVE, JSON.stringify({ ...lerPreferencias(), ...mudanca }))
   if ('tema' in mudanca || 'mica' in mudanca || 'temasAutomaticos' in mudanca || 'temaVisual' in mudanca) aplicarAparencia()
+  if ('avisos' in mudanca) sincronizarAvisos()
   window.dispatchEvent(new Event(EVENTO))
+}
+
+/** Manda ao main as preferências de notificação (ao abrir e a cada mudança). */
+export function sincronizarAvisos(): void {
+  void window.bigorna?.avisos.configurar(lerPreferencias().avisos).catch(() => undefined)
 }
 
 /* ───────────── tema ───────────── */
@@ -125,14 +136,21 @@ export const micaLigada = (): boolean => micaAtiva
  * terminal já ler os tokens novos; depois pede ao main a barra de título
  * e a Mica combinando.
  */
-export function aplicarAparencia(): void {
-  const { tema, mica, temasAutomaticos, temaVisual } = lerPreferencias()
+/** Tema claro ou escuro e o tema visual nesta página (o pop-up de avisos usa sozinho). */
+export function aplicarTemaNaPagina(): 'escuro' | 'claro' {
+  const { tema, temasAutomaticos, temaVisual } = lerPreferencias()
   const efetivo = temaEfetivo(tema)
-  const raiz = document.documentElement
-  raiz.dataset.tema = efetivo
+  document.documentElement.dataset.tema = efetivo
   const visual = temaDoMomento({ automaticos: temasAutomaticos, fixo: temaVisual })
   aplicarTemaVisual(visual, efetivo === 'escuro')
   temaVisualAplicado = visual?.id ?? ID_PADRAO
+  return efetivo
+}
+
+export function aplicarAparencia(): void {
+  const { mica } = lerPreferencias()
+  const efetivo = aplicarTemaNaPagina()
+  const raiz = document.documentElement
   window.dispatchEvent(new Event(EVENTO_TEMA))
   void window.bigorna
     ?.aparencia({ tema: efetivo, mica })
