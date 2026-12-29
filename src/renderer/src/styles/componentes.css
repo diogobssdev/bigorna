@@ -6027,3 +6027,221 @@ h4 .contador {
   color: var(--cor-texto-secundario);
   font-size: var(--texto-base);
 }
+
+/* ───────────── Sprint por projeto ───────────── */
+
+.sprint-projetos {
+  margin-bottom: var(--espaco-4);
+}
+
+/* ───────────── Uso da IA ───────────── */
+
+.limite-renova {
+  grid-column: 1 / -1;
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+}
+
+.sidebar-uso {
+  display: grid;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3) 14px;
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.sidebar-uso:hover {
+  border-color: rgb(var(--brasa-rgb) / 40%);
+}
+
+.sidebar-uso-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sidebar-uso-topo small,
+.sidebar-uso-vazio {
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-mini);
+  font-weight: 400;
+}
+
+/* Na barra lateral a hora da renovação fica na Home: aqui falta altura. */
+.sidebar-uso .limite-renova {
+  display: none;
+}
+
+/* A barra lateral inteira cabe sem rolar: na janela padrão (800 px) e na mínima (600 px). */
+@media (max-height: 880px) {
+  .sidebar {
+    gap: var(--espaco-3);
+    padding-block: var(--espaco-4) var(--espaco-3);
+  }
+
+  .sidebar .nav-grupo .nav-item {
+    height: 36px;
+  }
+
+  .sidebar-rodape {
+    gap: var(--espaco-2);
+  }
+
+  .sidebar-ia,
+  .sidebar-uso {
+    gap: 6px;
+    padding-block: 10px;
+  }
+}
+
+@media (max-height: 740px) {
+  .sidebar-busca {
+    height: 32px;
+  }
+
+  .sidebar .nav-grupo .nav-item {
+    height: 28px;
+  }
+
+  .sidebar .nav-titulo,
+  .sidebar-ia-detalhe,
+  .sidebar-uso-topo {
+    display: none;
+  }
+
+  .sidebar-uso {
+    gap: 2px;
+    padding-block: 6px;
+  }
+
+  .sidebar-ia {
+    padding-block: 6px;
+  }
+}
+
+/* ───────────── Conta e ranking ───────────── */
+
+.boas-vindas {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--espaco-6);
+  background: var(--cor-fundo);
+}
+
+.boas-vindas-caixa,
+.ranking-convite {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-4);
+}
+
+.boas-vindas-caixa {
+  width: min(520px, 100%);
+}
+
+.boas-vindas-caixa .hero-titulo,
+.ranking-convite .hero-titulo {
+  margin: 0;
+  font-size: var(--texto-titulo);
+}
+
+.boas-vindas-caixa p,
+.ranking-convite p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--cor-texto-secundario);
+}
+
+.boas-vindas-caixa small,
+.form-ranking small {
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-pequeno);
+}
+
+.ranking-convite {
+  margin-bottom: var(--espaco-4);
+}
+
+.form-ranking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  width: min(520px, 100%);
+}
+
+.form-ranking label {
+  font-weight: 600;
+}
+
+.form-ranking .campo {
+  padding: var(--espaco-3);
+  font-size: var(--texto-base);
+}
+
+.form-ranking-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+  margin-top: var(--espaco-2);
+}
+
+.ranking {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ranking th,
+.ranking td {
+  padding: var(--espaco-3);
+  border-bottom: 1px solid var(--cor-linha);
+  text-align: left;
+}
+
+.ranking th {
+  color: var(--cor-texto-apagado);
+  font-size: var(--texto-pequeno);
+  font-weight: 500;
+}
+
+.ranking th:nth-child(n + 4),
+.ranking td:nth-child(n + 4) {
+  text-align: right;
+}
+
+.ranking td:first-child {
+  width: 96px;
+}
+
+.ranking tr[data-voce] td {
+  background: var(--cor-brasa-tenue);
+}
+
+.ranking-nome {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ranking-nome .chip {
+  margin-left: var(--espaco-2);
+}
+
+.ranking-conta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-4);
+}

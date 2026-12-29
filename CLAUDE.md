@@ -52,6 +52,7 @@ src/
     metricas.ts    métricas do Sprint (sprints, burndown, tempo por coluna) recalculadas dos eventos criado e movido
     notificacoes.ts avisos (toast, rajada, contador na barra); avisoFlutuante.ts o pop-up; naoPerturbe.ts o estado do Windows
     automacoes.ts  bots: gatilhos (horário, abrir projeto, mover card), disparos com confirmação e limite por dia
+    conta.ts       conta opcional e ranking (regras); nuvem.ts fala com o Supabase por fetch; contaIpc.ts liga ao Electron; contaServidor.ts tem URL e chave pública
     ipc.ts         handlers IPC do Kanban, projetos, IA, contexto e evolução
   preload/     ponte com contextBridge; só expõe funções de src/shared/api.ts
   shared/      tipos e nomes de canais IPC usados pelos dois lados
@@ -81,7 +82,8 @@ A Bigorna roda agentes que executam comandos na máquina de quem usa. Tudo come�
 - Servidores locais (MCP, receptor de hooks) ouvem só em `127.0.0.1` e exigem token gerado a cada início.
 - Segredos (tokens de Azure DevOps, Jira, MCPs) só via `safeStorage`. Nunca em texto puro, log ou SQLite sem criptografia.
 - A Bigorna nunca lê, guarda ou repassa credenciais do Claude. O login é do próprio Claude Code (`/login`).
-- Nenhuma telemetria sem opt-in explícito.
+- Nenhuma telemetria sem opt-in explícito. O ranking só publica nome, XP e número de cards, e só com `visivel` ligado pela pessoa.
+- O servidor do ranking é `supabase/ranking.sql`: tabela fechada, tudo por função `security definer`. No repositório só entra a chave publishable.
 
 ## Design
 
@@ -125,6 +127,9 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Shift+Enter no terminal só vira quebra de linha (ESC + CR) com o Claude Code ativo na aba (pelos hooks ou pelo modo `?2031h` que ele liga ao abrir, o que cobre o `claude` digitado à mão); no shell puro segue Enter, porque o ESC apaga a linha do PSReadLine. Arquivo solto no terminal cola o caminho (`webUtils.getPathForFile` no preload).
 - Projetos entram pelo + das abas de projeto no Terminal (Configurações só ajusta). Aba livre num projeto manda só o `projetoId` em `terminal.abrir`; pasta e modo de permissão saem do banco no main. Ctrl+Alt+←/→ troca de projeto (o terminal deixa a tecla passar).
 - Métricas: `metricas.ts` lê o destino do movimento no texto do evento ("Movido para X (de Y)", "Forjado (de Y)"). Mudou esse texto em `moverCard`, mude `lerMovimento` junto. Gráficos são SVG à mão (sem biblioteca), com cores por classe no CSS.
+- Sprint por projeto: `RecorteSprint` é 'todos', um id de projeto ou null (sem projeto). Projeto sem sprint próprio usa o geral (`projeto_id` nulo). `moverCard` ordena a coluna inteira: lista filtrada passa por `posicaoNaColuna` antes. A `FaixaProjetos` é a mesma do Terminal e cuida do Ctrl+Alt+←/→.
+- Uso da IA: a última leitura dos limites fica em `uso_contas` (por perfil). Janela que já renovou depois da leitura mostra "renovou", nunca 0%.
+- Conta: o refresh token vale uma vez (reusar derruba a sessão), por isso `acesso()` junta renovações simultâneas; só recusa do servidor desloga, falha de rede não. As boas-vindas aparecem só para banco recém-criado (marca `boas-vindas-conta` em `contadores`). Entrar, sair ou apagar a conta nunca toca no banco local.
 - Atalhos de tela (Ctrl+1..9) saem de `ITENS` em `Sidebar.tsx`; o terminal deixa passar os mesmos números em `ATALHOS_DO_APP`.
 - `navigator.clipboard.writeText` só funciona com gesto real do usuário. Ao testar por CDP, use `userGesture: true` no `Runtime.evaluate`.
 - Checkpoints: commit solto em `refs/bigorna/checkpoints/` feito num índice temporário (`GIT_INDEX_FILE`), com não rastreados e sem ignorados; nunca mexe em HEAD, branch, índice real nem stash. Voltar troca só os arquivos (apaga o que não existia, dentro da raiz) e grava antes um checkpoint "antes de voltar". `git stash create` não serve: ignora não rastreados e o commit some no gc. Base de sessão aberta não entra na limpeza.

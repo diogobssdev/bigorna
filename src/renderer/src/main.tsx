@@ -13,7 +13,7 @@ import './styles/componentes.css'
 import './styles/movimento.css'
 import './styles/skins.css'
 import './styles/ambientes.css'
-import { App } from './App'
+import { Raiz } from './Raiz'
 import { aplicarAparencia, sincronizarAvisos } from './preferencias'
 
 // Antes do primeiro desenho: sem piscar o tema escuro para quem usa o claro.
@@ -35,6 +35,6 @@ if (!root) throw new Error('Elemento #root não encontrado')
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <Raiz />
   </StrictMode>
 )

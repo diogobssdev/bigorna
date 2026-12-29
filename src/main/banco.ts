@@ -213,6 +213,16 @@ const MIGRACOES: string[] = [
     atualizado_em TEXT NOT NULL
   );
   CREATE INDEX prompts_por_projeto ON prompts(projeto_id);
+  `,
+  // Sprint por projeto (nulo = geral, onde ficam os que já existiam) e a
+  // última leitura dos limites de cada conta do Claude.
+  `
+  ALTER TABLE sprints ADD COLUMN projeto_id TEXT REFERENCES projetos(id) ON DELETE CASCADE;
+  CREATE TABLE uso_contas (
+    perfil TEXT PRIMARY KEY,
+    limites TEXT NOT NULL,
+    em TEXT NOT NULL
+  );
   `
 ]
 

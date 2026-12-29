@@ -52,6 +52,17 @@ interface Forjado extends Evidencia {
   comComentario: boolean
 }
 
+/** Só o total, sem montar a matriz: é o que vai para o ranking. */
+export function totalForjado(): { xp: number; cards: number } {
+  const linhas = banco()
+    .prepare("SELECT tamanho, count(*) AS n FROM cards WHERE coluna = 'Feito' AND concluido_em IS NOT NULL GROUP BY tamanho")
+    .all() as { tamanho: Tamanho; n: number }[]
+  return {
+    xp: linhas.reduce((soma, l) => soma + (XP_POR_TAMANHO[l.tamanho] ?? XP_POR_TAMANHO.M) * l.n, 0),
+    cards: linhas.reduce((soma, l) => soma + l.n, 0)
+  }
+}
+
 function lerStack(bruto: string): string[] {
   try {
     const lido: unknown = JSON.parse(bruto)

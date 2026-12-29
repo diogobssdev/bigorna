@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { isAbsolute, relative } from 'node:path'
-import { PERFIL_PADRAO, type EstadoIa, type LimiteIa, type SessaoIa, type UsoIa } from '../shared/api'
+import { PERFIL_PADRAO, type EstadoIa, type LimiteIa, type SessaoIa, type UsoDaConta, type UsoIa } from '../shared/api'
+import { banco } from './banco'
 import { conversaFechou, registrarConversa } from './historico'
 import { comPerfil, registrarEventoExterno } from './kanban'
 import { motivoDoErro, motivoDoNotification } from '../shared/notificacoes'
@@ -26,6 +27,28 @@ function avisar(): void {
 
 export function listarSessoes(): SessaoIa[] {
   return [...sessoes.values()].map((s) => ({ ...s, uso: usos.get(s.terminalId) ?? null }))
+}
+
+/** Guarda a leitura da conta. Antes da primeira resposta os limites não vêm: aí vale a anterior. */
+function guardarLimites(perfil: string, uso: UsoIa): void {
+  if (!uso.limite5h && !uso.limite7d) return
+  banco()
+    .prepare(
+      `INSERT INTO uso_contas (perfil, limites, em) VALUES (?, ?, ?)
+       ON CONFLICT(perfil) DO UPDATE SET limites = excluded.limites, em = excluded.em`
+    )
+    .run(perfil, JSON.stringify({ limite5h: uso.limite5h, limite7d: uso.limite7d }), uso.em)
+}
+
+/** Só contas que ainda existem na Bigorna, da leitura mais recente à mais antiga. */
+export function limitesPorConta(): UsoDaConta[] {
+  const linhas = banco()
+    .prepare('SELECT perfil, limites, em FROM uso_contas WHERE perfil = ? OR perfil IN (SELECT nome FROM perfis) ORDER BY em DESC')
+    .all(PERFIL_PADRAO) as { perfil: string; limites: string; em: string }[]
+  return linhas.map((l) => {
+    const { limite5h, limite7d } = JSON.parse(l.limites) as Pick<UsoDaConta, 'limite5h' | 'limite7d'>
+    return { perfil: l.perfil, limite5h, limite7d, em: l.em }
+  })
 }
 
 /** O custo estimado fica no card quando a sessão acaba, para comparar tarefas depois. */
@@ -113,14 +136,16 @@ export function receberUso(terminalId: number, carga: unknown): void {
   anotarConversa(terminalId, carga as Record<string, unknown>)
   const limites = campo(carga, 'rate_limits')
   const modelo = textoDe(campo(campo(carga, 'model'), 'display_name'), 60)
-  usos.set(terminalId, {
+  const uso: UsoIa = {
     modelo: modelo || null,
     contextoPct: numeroEntre(campo(campo(carga, 'context_window'), 'used_percentage'), 0, 100),
     custoUsd: numeroEntre(campo(campo(carga, 'cost'), 'total_cost_usd'), 0, 1e6),
     limite5h: limiteDe(campo(limites, 'five_hour')),
     limite7d: limiteDe(campo(limites, 'seven_day')),
     em: new Date().toISOString()
-  })
+  }
+  usos.set(terminalId, uso)
+  guardarLimites(perfis.get(terminalId) ?? PERFIL_PADRAO, uso)
   if (sessoes.has(terminalId)) avisar()
   else mudarEstado(terminalId, 'esperando')
 }

@@ -25,6 +25,7 @@ import {
   type Projeto,
   type ResumoEvolucao,
   type SessaoIa,
+  type UsoDaConta,
   type ConversaAntiga
 } from '../shared/api'
 import {
@@ -47,7 +48,7 @@ import { aoTerminarTarefa, aprovar, avisosRevisao, desfazer, lerRevisao, marcarI
 import { diaDeTrabalho } from './diario'
 import { evolucaoEmMarkdown, resumoEvolucao } from './evolucao'
 import { esquecerConversa, listarConversas } from './historico'
-import { listarSessoes, mudancasIa } from './ia'
+import { limitesPorConta, listarSessoes, mudancasIa } from './ia'
 import { avisarCardMovido, avisarDaAba, configurarAvisos, informarTela } from './notificacoes'
 import { abaDoAviso } from './terminal'
 import { lerConfigAvisos, type MotivoAviso, type TipoAviso } from '../shared/notificacoes'
@@ -75,7 +76,7 @@ import {
 import { assertTrustedSender } from './security'
 import { criarPerfil, listarPerfis, pastaPadraoDoPerfil, removerPerfil } from './perfis'
 import { removerWorktree } from './worktree'
-import { lerMetricas, novoSprint } from './metricas'
+import { lerMetricas, lerRecorte, novoSprint } from './metricas'
 
 /** Só copia os campos conhecidos: nada extra que venha do renderer passa adiante. */
 function objeto(valor: unknown): Record<string, unknown> {
@@ -150,10 +151,11 @@ export function registrarIpcKanban(): void {
   handle(IPC.kanbanRemoverWorktree, (id): Promise<void> => removerWorktree(idCard(id)))
   handle(IPC.kanbanRegistro, (): EventoComCard[] => registroRecente())
   handle(IPC.diarioDia, (data): Promise<DiaDeTrabalho> => diaDeTrabalho(data))
-  handle(IPC.metricasLer, (): MetricasSprint => lerMetricas())
-  handle(IPC.metricasNovoSprint, (novo): MetricasSprint => {
-    novoSprint(novo)
-    return lerMetricas()
+  handle(IPC.metricasLer, (recorte): MetricasSprint => lerMetricas(lerRecorte(recorte)))
+  handle(IPC.metricasNovoSprint, (novo, valor): MetricasSprint => {
+    const recorte = lerRecorte(valor)
+    novoSprint(novo, recorte)
+    return lerMetricas(recorte)
   })
 
   handle(IPC.projetosListar, (): Projeto[] => listarProjetos())
@@ -193,6 +195,7 @@ export function registrarIpcKanban(): void {
   handle(IPC.automacoesRecusar, (id): void => recusarDisparo(id))
 
   handle(IPC.iaListar, (): SessaoIa[] => listarSessoes())
+  handle(IPC.iaLimites, (): UsoDaConta[] => limitesPorConta())
   handle(IPC.historicoListar, (): ConversaAntiga[] => listarConversas())
   handle(IPC.historicoEsquecer, (id): void => esquecerConversa(id))
   handle(IPC.evolucaoResumo, (): ResumoEvolucao => resumoEvolucao())

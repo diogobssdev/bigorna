@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { IPC, type AbaDeDisparo, type BigornaApi, type DestinoAviso, type Desinscrever, type EstadoAtualizacao, type EstadoPrevia, type SessaoIa } from '../shared/api'
+import { IPC, type AbaDeDisparo, type BigornaApi, type DestinoAviso, type Desinscrever, type EstadoAtualizacao, type EstadoConta, type EstadoPrevia, type SessaoIa } from '../shared/api'
 
 /** Ouvinte sem argumentos: o objeto do evento nunca chega ao renderer. */
 function ouvir(canal: string, ouvinte: () => void): Desinscrever {
@@ -72,6 +72,7 @@ const api: BigornaApi = {
   },
   ia: {
     listar: () => ipcRenderer.invoke(IPC.iaListar),
+    limites: () => ipcRenderer.invoke(IPC.iaLimites),
     aoMudar: (ouvinte) => {
       const repassar = (_evento: IpcRendererEvent, sessoes: SessaoIa[]): void => ouvinte(sessoes)
       ipcRenderer.on(IPC.iaMudou, repassar)
@@ -107,8 +108,23 @@ const api: BigornaApi = {
     }
   },
   metricas: {
-    ler: () => ipcRenderer.invoke(IPC.metricasLer),
-    novoSprint: (novo) => ipcRenderer.invoke(IPC.metricasNovoSprint, novo)
+    ler: (recorte) => ipcRenderer.invoke(IPC.metricasLer, recorte),
+    novoSprint: (novo, recorte) => ipcRenderer.invoke(IPC.metricasNovoSprint, novo, recorte)
+  },
+  conta: {
+    ler: () => ipcRenderer.invoke(IPC.contaLer),
+    entrar: () => ipcRenderer.invoke(IPC.contaEntrar),
+    cancelar: () => ipcRenderer.invoke(IPC.contaCancelar),
+    sair: () => ipcRenderer.invoke(IPC.contaSair),
+    salvarPerfil: (nome, visivel) => ipcRenderer.invoke(IPC.contaSalvarPerfil, nome, visivel),
+    apagar: () => ipcRenderer.invoke(IPC.contaApagar),
+    concluirBoasVindas: () => ipcRenderer.invoke(IPC.contaConcluirBoasVindas),
+    ranking: () => ipcRenderer.invoke(IPC.contaRanking),
+    aoMudar: (ouvinte) => {
+      const repassar = (_evento: IpcRendererEvent, estado: EstadoConta): void => ouvinte(estado)
+      ipcRenderer.on(IPC.contaMudou, repassar)
+      return () => ipcRenderer.removeListener(IPC.contaMudou, repassar)
+    }
   },
   automacoes: {
     listar: () => ipcRenderer.invoke(IPC.automacoesListar),

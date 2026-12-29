@@ -119,6 +119,16 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [ ] **Som** testado só no código (WebAudio); não foi ouvido no teste automático.
 - [ ] **Não Perturbe do Windows 11**: o pop-up usa `SHQueryUserNotificationState` (só o estado 5 avisa). Conferir se o botão Não Perturbe do Windows 11 muda esse estado na sua máquina.
 
+## Sprint por projeto, uso e ranking (29/12/2026), branch `feat/sprint-uso-ranking`
+
+- [x] **Sprint por projeto**: abas como as do Terminal, card novo nasce no projeto da aba, métricas e ciclo próprios.
+- [x] **Uso da IA na barra lateral**: 5 horas e semana, guardado entre sessões.
+- [x] **Conta e ranking global** com GitHub, boas-vindas só para quem é novo e dados locais intactos.
+- [x] **Projeto no Supabase** criado, `ranking.sql` aplicado e `src/main/contaServidor.ts` preenchido.
+- [x] **GitHub ligado e e-mail desligado** no Supabase.
+- [x] **Login com o GitHub de verdade**: testado em 29/12/2026 numa instância separada com banco vazio (entrar, escolher o nome, aparecer no ranking).
+- [ ] **Funções pagas**: o README promete "gratuito, sem função paga". Rever o texto antes de cobrar por algo.
+
 ## Fase 3: agentes e automações
 
 - [x] **Automações** ao mudar de coluna (pacote 5), num horário e ao abrir um projeto (Oficina v2).

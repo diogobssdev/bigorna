@@ -7,14 +7,16 @@ import type {
   ConversaAntiga,
   Disparo,
   EstadoAtualizacao,
-  LimiteIa,
+  EstadoConta,
   LinhaDoTempo,
   MetricasSprint,
   NovoSprint,
   PerfilConta,
   Projeto,
+  RecorteSprint,
   ResumoEvolucao,
   SessaoIa,
+  UsoDaConta,
   UsoIa
 } from '../../shared/api'
 
@@ -71,14 +73,14 @@ export function useCard(id: string | null): { detalhe: CardDetalhe | null; recar
   return { detalhe, recarregar }
 }
 
-/** Métricas do Sprint: relidas quando um card muda (o MCP também avisa) e a cada hora, para o dia virar. */
-export function useMetricas(): { metricas: MetricasSprint | null; novoSprint: (novo: NovoSprint) => Promise<void> } {
+/** Métricas do Sprint de um projeto (ou de todos): relidas quando um card muda (o MCP também avisa) e a cada hora, para o dia virar. */
+export function useMetricas(recorte: RecorteSprint): { metricas: MetricasSprint | null; novoSprint: (novo: NovoSprint) => Promise<void> } {
   const [metricas, setMetricas] = useState<MetricasSprint | null>(null)
   useEffect(() => {
     let vivo = true
     const carregar = (): void => {
       window.bigorna.metricas
-        .ler()
+        .ler(recorte)
         .then((m) => vivo && setMetricas(m))
         .catch(() => undefined)
     }
@@ -90,10 +92,13 @@ export function useMetricas(): { metricas: MetricasSprint | null; novoSprint: (n
       parar()
       window.clearInterval(relogio)
     }
-  }, [])
-  const novoSprint = useCallback(async (novo: NovoSprint): Promise<void> => {
-    setMetricas(await window.bigorna.metricas.novoSprint(novo))
-  }, [])
+  }, [recorte])
+  const novoSprint = useCallback(
+    async (novo: NovoSprint): Promise<void> => {
+      setMetricas(await window.bigorna.metricas.novoSprint(novo, recorte))
+    },
+    [recorte]
+  )
   return { metricas, novoSprint }
 }
 
@@ -272,6 +277,50 @@ export function useSessoesIa(): SessaoIa[] {
   return sessoes
 }
 
+/** Limites por conta: relidos a cada notícia da IA e a cada minuto, para o "renovou" aparecer na hora. */
+export function useLimites(): UsoDaConta[] {
+  const [contas, setContas] = useState<UsoDaConta[]>([])
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      window.bigorna.ia
+        .limites()
+        .then((lidas) => vivo && setContas(lidas))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.ia.aoMudar(carregar)
+    const relogio = window.setInterval(carregar, 60_000)
+    return () => {
+      vivo = false
+      parar()
+      window.clearInterval(relogio)
+    }
+  }, [])
+  return contas
+}
+
+const SEM_CONTA: EstadoConta = { fase: 'indisponivel', nome: null, visivel: false, boasVindas: false, erro: null }
+
+/** Conta do ranking; null só enquanto a primeira leitura não chega. */
+export function useConta(): EstadoConta | null {
+  const [conta, setConta] = useState<EstadoConta | null>(null)
+  useEffect(() => {
+    let vivo = true
+    window.bigorna.conta
+      .ler()
+      .then((lida) => vivo && setConta(lida))
+      // Sem resposta, o app abre do mesmo jeito, só sem o ranking.
+      .catch(() => vivo && setConta(SEM_CONTA))
+    const parar = window.bigorna.conta.aoMudar((nova) => vivo && setConta(nova))
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return conta
+}
+
 export function useAtualizacao(): EstadoAtualizacao {
   const [estado, setEstado] = useState<EstadoAtualizacao>({ fase: 'parada' })
   useEffect(() => {
@@ -331,21 +380,6 @@ export function resumoUso(uso: UsoIa | null): string | null {
     partes.push(uso.custoUsd.toLocaleString('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }))
   }
   return partes.length ? partes.join(' · ') : null
-}
-
-/**
- * Os limites são da conta, e cada perfil é uma conta: por perfil, vale a
- * leitura mais recente entre as sessões dele.
- */
-export function limitesPorConta(sessoes: SessaoIa[]): { perfil: string; h5: LimiteIa | null; d7: LimiteIa | null }[] {
-  const porPerfil = new Map<string, UsoIa>()
-  for (const s of sessoes) {
-    const u = s.uso
-    if (!u || !(u.limite5h || u.limite7d)) continue
-    const atual = porPerfil.get(s.perfil)
-    if (!atual || u.em > atual.em) porPerfil.set(s.perfil, u)
-  }
-  return [...porPerfil].map(([perfil, u]) => ({ perfil, h5: u.limite5h, d7: u.limite7d }))
 }
 
 /** "renova às 14:30" ou "renova sex., 09:00". */
