@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { CriterioMatriz, EixoDaMatriz, EstadoCriterio, ResumoEvolucao } from '../../../shared/api'
 import { Icon } from '../components/Icon'
 import { TopBar } from '../components/TopBar'
-import { mensagemDeErro, quando } from '../dados'
+import { PainelRanking } from '../components/PainelRanking'
+import { mensagemDeErro, quando, useConta } from '../dados'
 import { Ilustracao } from '../components/Ilustracao'
 import { nivelDe } from '../evolucao'
 import { GraficoRadar } from '../components/GraficoRadar'
@@ -98,6 +99,11 @@ export function Evolucao({ onVerCard }: EvolucaoProps): React.JSX.Element {
   const [resumo, setResumo] = useState<ResumoEvolucao | null>(null)
   const [exportado, setExportado] = useState<{ ok: boolean; texto: string } | null>(null)
 
+  const contaRanking = useConta()
+  // Sem servidor nesta versão, a aba nem aparece.
+  const comRanking = contaRanking !== null && contaRanking.fase !== 'indisponivel'
+  const [vista, setVista] = useState<'minha' | 'ranking'>('minha')
+
   const exportar = (): void => {
     setExportado(null)
     window.bigorna.evolucao
@@ -131,9 +137,33 @@ export function Evolucao({ onVerCard }: EvolucaoProps): React.JSX.Element {
   const maiorStack = Math.max(1, ...resumo.porStack.map((s) => s.xp))
   const maiorSemana = Math.max(1, ...resumo.semanas)
 
+  const abas = comRanking && (
+    <div className="sprint-vistas" role="tablist" aria-label="Vista da evolução">
+      <button type="button" role="tab" aria-selected={vista === 'minha'} onClick={() => setVista('minha')}>
+        Minha evolução
+      </button>
+      <button type="button" role="tab" aria-selected={vista === 'ranking'} onClick={() => setVista('ranking')}>
+        Ranking
+      </button>
+    </div>
+  )
+
+  if (comRanking && vista === 'ranking') {
+    return (
+      <section className="tela">
+        <TopBar titulo="Evolução" subtitulo="Quem mais forjou na Bigorna, no mundo todo.">
+          {abas}
+        </TopBar>
+        <PainelRanking conta={contaRanking} xp={resumo.xpTotal} />
+      </section>
+    )
+  }
+
   return (
     <section className="tela">
-      <TopBar titulo="Evolução" subtitulo="Cada card forjado vira evidência do seu caminho. Tudo calculado só com os dados desta máquina." />
+      <TopBar titulo="Evolução" subtitulo="Cada card forjado vira evidência do seu caminho. Tudo calculado só com os dados desta máquina.">
+        {abas}
+      </TopBar>
 
       <div className="hero evolucao-hero">
         <div className="hero-brilho" aria-hidden="true" />

@@ -139,6 +139,7 @@ kbd {
 }
 
 .sidebar-busca {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;

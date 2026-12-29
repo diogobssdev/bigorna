@@ -5,8 +5,9 @@ import { Icon } from '../components/Icon'
 import { Ilustracao } from '../components/Ilustracao'
 import type { Tela } from '../components/Sidebar'
 import { TopBar } from '../components/TopBar'
-import { ROTULO_IA, estadoDoCard, limitesPorConta, quando, renovacao, resumoUso, useCards, useEvolucao, useSessoesIa } from '../dados'
+import { ROTULO_IA, estadoDoCard, quando, resumoUso, useCards, useEvolucao, useLimites, useSessoesIa } from '../dados'
 import { nivelDe } from '../evolucao'
+import { MedidorLimite } from '../components/UsoDaIa'
 import { ConquistaRank } from '../components/ConquistaRank'
 import { AmbienteHero } from '../components/AmbienteHero'
 import { temaDoMomento } from '../temas'
@@ -70,7 +71,7 @@ export function Home({ onVerCard, onComecar, onNavegar, onFoco }: HomeProps): Re
     return mapa
   }, [evolucao])
 
-  const contas = limitesPorConta(sessoes)
+  const contas = useLimites()
   const trabalhando = sessoes.filter((s) => s.estado === 'trabalhando').length
   const xp = evolucao?.xpTotal ?? 0
   const nivel = nivelDe(xp)
@@ -211,27 +212,14 @@ export function Home({ onVerCard, onComecar, onNavegar, onFoco }: HomeProps): Re
           )}
           {contas.length > 0 && (
             <div className="limites" aria-label="Limites da conta do Claude">
-              {contas.flatMap((limites) =>
-                (
-                  [
-                    [`Limite de 5 h${contas.length > 1 ? ` · ${limites.perfil}` : ''}`, limites.h5],
-                    [`Semana${contas.length > 1 ? ` · ${limites.perfil}` : ''}`, limites.d7]
-                  ] as const
-                ).map(([rotulo, limite]) =>
-                  limite ? (
-                    <div key={rotulo} className="limite">
-                      <span>{rotulo}</span>
-                      <span className="numero">
-                        {Math.round(limite.pct)}% {renovacao(limite.renovaEm) && `· ${renovacao(limite.renovaEm)}`}
-                      </span>
-                      <div className="medidor" aria-hidden="true">
-                        <span data-passou={limite.pct >= 80 || undefined} style={{ transform: `scaleX(${limite.pct / 100})` }} />
-                      </div>
-                    </div>
-                  ) : null
-                )
-              )}
-              <p className="dica">Da conta inteira, segundo o próprio Claude Code. Estimativa.</p>
+              {contas.flatMap((c) => {
+                const sufixo = contas.length > 1 ? ` · ${c.perfil}` : ''
+                return [
+                  <MedidorLimite key={`${c.perfil}-5h`} rotulo={`Limite de 5 h${sufixo}`} limite={c.limite5h} />,
+                  <MedidorLimite key={`${c.perfil}-7d`} rotulo={`Semana${sufixo}`} limite={c.limite7d} />
+                ]
+              })}
+              <p className="dica">{`Da conta inteira, segundo o próprio Claude Code. Lido ${quando(contas[0].em)}.`}</p>
             </div>
           )}
         </article>

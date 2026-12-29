@@ -4,6 +4,7 @@ import {
   DURACOES_SPRINT,
   LIMITES_SPRINT,
   PONTOS_TAMANHO,
+  TODOS_OS_PROJETOS,
   type Autor,
   type Card,
   type Coluna,
@@ -12,12 +13,13 @@ import {
   type NovoSprint,
   type OrigemCard,
   type PontoBurndown,
+  type RecorteSprint,
   type SemanaMetrica,
   type Sprint,
   type TempoNaColuna
 } from '../shared/api'
 import { banco, transacao } from './banco'
-import { ErroKanban, agora, listarCards } from './kanban'
+import { ErroKanban, agora, listarCards, projetoPorId } from './kanban'
 
 /**
  * Métricas do Sprint, recalculadas a cada leitura a partir do que já existe:
@@ -67,22 +69,41 @@ interface LinhaSprint {
   nome: string
   inicio: string
   fim: string
+  projeto_id: string | null
 }
+
+/** O recorte que chegou do renderer: "todos", um projeto que existe, ou null (sem projeto). */
+export function lerRecorte(valor: unknown): RecorteSprint {
+  if (valor === null || valor === TODOS_OS_PROJETOS) return valor
+  if (typeof valor === 'string' && projetoPorId(valor)) return valor
+  throw new ErroKanban('Projeto não encontrado')
+}
+
+/** Só um projeto tem ciclo próprio; "todos" e "sem projeto" usam o geral. */
+const projetoDoRecorte = (recorte: RecorteSprint): string | null => (recorte === TODOS_OS_PROJETOS ? null : recorte)
 
 function sprintPadrao(hoje: string): Sprint {
   const inicio = segunda(hoje)
-  return { id: 'padrao', nome: 'Sprint atual', inicio, fim: somarDias(inicio, 13) }
+  return { id: 'padrao', nome: 'Sprint atual', inicio, fim: somarDias(inicio, 13), projetoId: null }
 }
 
-export function sprintAtual(hoje = diaLocal(new Date())): Sprint {
+/** O último sprint do projeto; se ele nunca teve um, o geral. */
+export function sprintAtual(recorte: RecorteSprint, hoje = diaLocal(new Date())): Sprint {
   const linha = banco()
-    .prepare('SELECT id, nome, inicio, fim FROM sprints ORDER BY inicio DESC, criado_em DESC LIMIT 1')
-    .get() as LinhaSprint | undefined
-  return linha ?? sprintPadrao(hoje)
+    .prepare(
+      `SELECT id, nome, inicio, fim, projeto_id FROM sprints WHERE projeto_id IS ? OR projeto_id IS NULL
+       ORDER BY projeto_id IS NULL, inicio DESC, criado_em DESC LIMIT 1`
+    )
+    .get(projetoDoRecorte(recorte)) as LinhaSprint | undefined
+  if (!linha) return sprintPadrao(hoje)
+  return { id: linha.id, nome: linha.nome, inicio: linha.inicio, fim: linha.fim, projetoId: linha.projeto_id }
 }
 
-/** Começa um sprint hoje. Um sprint anterior ainda aberto termina ontem (ou some, se começou hoje). */
-export function novoSprint(entrada: unknown): Sprint {
+/**
+ * Começa um sprint hoje. Um anterior do mesmo projeto ainda aberto termina
+ * ontem (ou some, se começou hoje); os dos outros projetos não mudam.
+ */
+export function novoSprint(entrada: unknown, recorte: RecorteSprint): Sprint {
   if (typeof entrada !== 'object' || entrada === null) throw new ErroKanban('Dados inválidos')
   const { nome, duracaoDias } = entrada as Partial<NovoSprint>
   if (typeof duracaoDias !== 'number' || !(DURACOES_SPRINT as readonly number[]).includes(duracaoDias)) {
@@ -92,20 +113,22 @@ export function novoSprint(entrada: unknown): Sprint {
   const limpo = (nome ?? '').trim().slice(0, LIMITES_SPRINT.nome)
   const hoje = diaLocal(new Date())
   const ontem = somarDias(hoje, -1)
+  const projetoId = projetoDoRecorte(recorte)
 
   return transacao(() => {
-    const total = (banco().prepare('SELECT count(*) AS n FROM sprints').get() as { n: number }).n
-    banco().prepare('DELETE FROM sprints WHERE inicio >= ?').run(hoje)
-    banco().prepare('UPDATE sprints SET fim = ? WHERE fim >= ?').run(ontem, hoje)
+    const total = (banco().prepare('SELECT count(*) AS n FROM sprints WHERE projeto_id IS ?').get(projetoId) as { n: number }).n
+    banco().prepare('DELETE FROM sprints WHERE inicio >= ? AND projeto_id IS ?').run(hoje, projetoId)
+    banco().prepare('UPDATE sprints SET fim = ? WHERE fim >= ? AND projeto_id IS ?').run(ontem, hoje, projetoId)
     const sprint: Sprint = {
       id: randomUUID(),
       nome: limpo || `Sprint ${total + 1}`,
       inicio: hoje,
-      fim: somarDias(hoje, duracaoDias - 1)
+      fim: somarDias(hoje, duracaoDias - 1),
+      projetoId
     }
     banco()
-      .prepare('INSERT INTO sprints (id, nome, inicio, fim, criado_em) VALUES (?, ?, ?, ?, ?)')
-      .run(sprint.id, sprint.nome, sprint.inicio, sprint.fim, agora())
+      .prepare('INSERT INTO sprints (id, nome, inicio, fim, criado_em, projeto_id) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(sprint.id, sprint.nome, sprint.inicio, sprint.fim, agora(), projetoId)
     return sprint
   })
 }
@@ -145,7 +168,7 @@ function lerMovimento(texto: string): { de: Coluna; para: Coluna } | null {
   return ehColuna(para) && ehColuna(de) ? { de, para } : null
 }
 
-function historias(): Historia[] {
+function historias(recorte: RecorteSprint): Historia[] {
   const eventos = banco()
     .prepare("SELECT card_id, tipo, autor, texto, criado_em FROM eventos WHERE tipo IN ('criado', 'movido') ORDER BY id")
     .all() as unknown as LinhaEvento[]
@@ -156,7 +179,8 @@ function historias(): Historia[] {
     else porCard.set(e.card_id, [e])
   }
 
-  return listarCards().map((card) => {
+  const cards = listarCards().filter((c) => recorte === TODOS_OS_PROJETOS || c.projetoId === recorte)
+  return cards.map((card) => {
     const proprios = porCard.get(card.id) ?? []
     const criado = Date.parse(card.criadoEm)
     const movimentos = proprios
@@ -203,11 +227,11 @@ function medirPeriodo(lista: Historia[], inicioMs: number, fimMs: number, andame
   }
 }
 
-export function lerMetricas(): MetricasSprint {
+export function lerMetricas(recorte: RecorteSprint): MetricasSprint {
   const agoraMs = Date.now()
   const hoje = diaLocal(new Date(agoraMs))
-  const sprint = sprintAtual(hoje)
-  const lista = historias()
+  const sprint = sprintAtual(recorte, hoje)
+  const lista = historias(recorte)
 
   // Dias do sprint: os que ainda não chegaram ficam zerados (a tela os mostra apagados).
   const totalDias = Math.round((meiaNoite(sprint.fim).getTime() - meiaNoite(sprint.inicio).getTime()) / DIA_MS) + 1

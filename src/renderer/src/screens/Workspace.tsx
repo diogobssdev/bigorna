@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PainelPrevia } from '../components/PainelPrevia'
-import type { ConversaAntiga, EstadoIa, Projeto, SessaoIa } from '../../../shared/api'
+import type { ConversaAntiga, EstadoIa, SessaoIa } from '../../../shared/api'
+import { FaixaProjetos } from '../components/FaixaProjetos'
 import { HistoricoConversas } from '../components/HistoricoConversas'
 import { LinhaCheckpoints } from '../components/LinhaCheckpoints'
 import { PainelRevisao } from '../components/PainelRevisao'
@@ -151,26 +152,6 @@ export function Workspace({
       .catch((e: unknown) => setErro(mensagemDeErro(e)))
   }
 
-  // Ctrl+Alt+←/→ passam pelos projetos (o terminal deixa a tecla passar).
-  const irParaProjetoRef = useRef(irParaProjeto)
-  irParaProjetoRef.current = irParaProjeto
-  const faixaRef = useRef({ faixa, projetoAtual })
-  faixaRef.current = { faixa, projetoAtual }
-  useEffect(() => {
-    if (!ativo) return
-    const aoTeclar = (evento: KeyboardEvent): void => {
-      if (!evento.ctrlKey || !evento.altKey || (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight')) return
-      const { faixa: lista, projetoAtual: atual } = faixaRef.current
-      if (lista.length < 2) return
-      evento.preventDefault()
-      const posicao = Math.max(lista.indexOf(atual), 0)
-      const passo = evento.key === 'ArrowLeft' ? -1 : 1
-      irParaProjetoRef.current(lista[(posicao + passo + lista.length) % lista.length])
-    }
-    window.addEventListener('keydown', aoTeclar)
-    return () => window.removeEventListener('keydown', aoTeclar)
-  }, [ativo])
-
   // Biblioteca de prompts: os do projeto da aba e os globais.
   const prompts = usePrompts(projetoAtual)
   const [seletor, setSeletor] = useState<{ terminalId: number; inicial: Prompt | null } | null>(null)
@@ -218,14 +199,19 @@ export function Workspace({
           itens={faixa.map((id) => {
             const doProjeto = abas.filter((a) => projetoDaAba(a) === id)
             const estados = doProjeto.map((a) => estadoDaAba(a.chave))
+            const projeto = projetos.find((p) => p.id === id)
             return {
               id,
-              projeto: projetos.find((p) => p.id === id) ?? null,
-              terminais: doProjeto.length,
+              nome: projeto?.nome ?? 'Pasta pessoal',
+              icone: projeto ? 'pasta' : 'home',
+              dica: projeto?.pasta ?? 'Terminais na sua pasta de usuário',
+              contador: doProjeto.length,
+              rotuloContador: 'terminais abertos',
               estado: estados.includes('trabalhando') ? 'trabalhando' : estados.includes('esperando') ? 'esperando' : null
             }
           })}
           atual={projetoAtual}
+          ativo={ativo}
           onEscolher={irParaProjeto}
           onAdicionar={adicionarProjeto}
         />
@@ -381,63 +367,6 @@ export function Workspace({
         }}
       />
     </section>
-  )
-}
-
-interface ItemFaixa {
-  /** null = pasta pessoal (terminais fora de projeto). */
-  id: string | null
-  projeto: Projeto | null
-  terminais: number
-  estado: EstadoIa | null
-}
-
-interface FaixaProjetosProps {
-  itens: ItemFaixa[]
-  atual: string | null
-  onEscolher: (projetoId: string | null) => void
-  onAdicionar: () => void
-}
-
-/** Um projeto por aba, ao redor do terminal: trocar de projeto é trocar de pasta. */
-function FaixaProjetos({ itens, atual, onEscolher, onAdicionar }: FaixaProjetosProps): React.JSX.Element {
-  return (
-    <nav className="faixa-projetos" aria-label="Projetos">
-      <ul role="tablist" aria-label="Projetos">
-        {itens.map((item) => {
-          const nome = item.projeto?.nome ?? 'Pasta pessoal'
-          const ativo = item.id === atual
-          return (
-            <li key={item.id ?? 'pessoal'}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={ativo}
-                className="faixa-projeto"
-                data-ativo={ativo || undefined}
-                onClick={() => onEscolher(item.id)}
-                title={item.projeto ? `${item.projeto.pasta}\nCtrl+Alt+← e → trocam de projeto` : 'Terminais na sua pasta de usuário'}
-              >
-                <Icon nome={item.projeto ? 'pasta' : 'home'} tamanho={14} />
-                <span className="faixa-projeto-nome">{nome}</span>
-                {item.estado && (
-                  <span className="brasa-ponto" data-estado={item.estado} aria-label={ROTULO_IA[item.estado]} />
-                )}
-                {item.terminais > 0 && (
-                  <span className="faixa-projeto-contador" aria-label={`${item.terminais} terminais abertos`}>
-                    {item.terminais}
-                  </span>
-                )}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      <button type="button" className="faixa-projeto-novo" onClick={onAdicionar} aria-label="Adicionar projeto" title="Adicionar uma pasta de projeto">
-        <Icon nome="mais" tamanho={14} />
-        <span>Projeto</span>
-      </button>
-    </nav>
   )
 }
 

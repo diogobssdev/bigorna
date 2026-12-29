@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { COLUNAS, type Card, type Coluna } from '../../../shared/api'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { COLUNAS, TODOS_OS_PROJETOS, type Card, type Coluna, type RecorteSprint } from '../../../shared/api'
 import { CartaoCard } from '../components/CartaoCard'
+import { FaixaProjetos, type ItemFaixa } from '../components/FaixaProjetos'
 import { Faiscas } from '../components/Faiscas'
 import { usePreferencias } from '../preferencias'
 import { Icon } from '../components/Icon'
@@ -9,7 +10,9 @@ import { TopBar } from '../components/TopBar'
 import { estadoDoCard, mensagemDeErro, useCards, useMetricas, useProjetos, useSessoesIa } from '../dados'
 import { PainelMetricas } from '../components/PainelMetricas'
 import { ResumoSprint } from '../components/ResumoSprint'
+import { noRecorte, posicaoNaColuna } from '../sprint'
 
+const CHAVE_PROJETO = 'bigorna.sprint.projeto'
 const TIPO_ARRASTE = 'application/x-bigorna-card'
 
 interface SprintProps {
@@ -43,7 +46,7 @@ function indiceNaLista(lista: HTMLElement, y: number, arrastado: string | null):
 }
 
 export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): React.JSX.Element {
-  const cards = useCards()
+  const todosOsCards = useCards()
   const projetos = useProjetos()
   const sessoes = useSessoesIa()
   const preferencias = usePreferencias()
@@ -53,7 +56,33 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
   const [faisca, setFaisca] = useState<Faisca | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const contadorFaisca = useRef(0)
-  const { metricas, novoSprint } = useMetricas()
+  // Aba de projeto: lembra a última escolha. O vazio é "sem projeto" (null).
+  const [escolhido, setEscolhido] = useState<RecorteSprint>(() => {
+    const salvo = localStorage.getItem(CHAVE_PROJETO)
+    return salvo === null ? TODOS_OS_PROJETOS : salvo || null
+  })
+  const trocarProjeto = (novo: RecorteSprint): void => {
+    localStorage.setItem(CHAVE_PROJETO, novo ?? '')
+    setEscolhido(novo)
+    setCriandoEm(null)
+  }
+  // Projeto que saiu da Bigorna (ou lista ainda carregando): mostra todos.
+  const recorte: RecorteSprint =
+    escolhido === null || projetos.some((p) => p.id === escolhido) ? escolhido : TODOS_OS_PROJETOS
+  const projetoId = recorte === TODOS_OS_PROJETOS ? null : recorte
+  const cards = useMemo(() => todosOsCards?.filter((c) => noRecorte(c, recorte)) ?? null, [todosOsCards, recorte])
+
+  // Card aberto de fora (Home, paleta, aviso) que é de outro projeto: a aba acompanha, uma vez por card.
+  const conferido = useRef<string | null>(null)
+  useEffect(() => {
+    if (selecionado === conferido.current) return
+    const card = todosOsCards?.find((c) => c.id === selecionado)
+    if (selecionado && !card) return
+    conferido.current = selecionado
+    if (card && !noRecorte(card, recorte)) setEscolhido(card.projetoId)
+  }, [selecionado, todosOsCards, recorte])
+
+  const { metricas, novoSprint } = useMetricas(recorte)
   // Quadro ou Métricas: lembra a última escolha entre visitas à tela.
   const [vista, setVista] = useState<'quadro' | 'metricas'>(() =>
     localStorage.getItem('bigorna.sprint.vista') === 'metricas' ? 'metricas' : 'quadro'
@@ -80,7 +109,8 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
 
   const mover = async (card: Card, coluna: Coluna, indice: number, ponto?: { x: number; y: number }): Promise<void> => {
     try {
-      await window.bigorna.kanban.mover(card.id, coluna, indice)
+      const daColuna = (todosOsCards ?? []).filter((c) => c.coluna === coluna)
+      await window.bigorna.kanban.mover(card.id, coluna, posicaoNaColuna(daColuna, porColuna.get(coluna) ?? [], card.id, indice))
       if (coluna === 'Feito' && card.coluna !== 'Feito' && ponto) acenderFaisca(ponto.x, ponto.y)
     } catch (e) {
       setErro(mensagemDeErro(e))
@@ -104,7 +134,8 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
       onSelecionar(card.id)
       return
     }
-    if (!evento.altKey) return
+    // Ctrl+Alt+setas trocam de projeto.
+    if (!evento.altKey || evento.ctrlKey) return
     const lista = porColuna.get(card.coluna) ?? []
     const posicao = lista.findIndex((c) => c.id === card.id)
     const colunaAtual = COLUNAS.indexOf(card.coluna)
@@ -127,6 +158,33 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
       // O card remonta em outra coluna: devolve o foco para ele.
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card="${alvoFoco}"]`)?.focus())
     })
+  }
+
+  const itemDaFaixa = (id: RecorteSprint, nome: string, icone: ItemFaixa['icone'], dica: string): ItemFaixa => {
+    const abertos = (todosOsCards ?? []).filter((c) => c.coluna !== 'Feito' && noRecorte(c, id))
+    const estados = abertos.map((c) => estadoDoCard(sessoes, c.id))
+    return {
+      id,
+      nome,
+      icone,
+      dica,
+      contador: abertos.length,
+      rotuloContador: 'cards abertos',
+      estado: estados.includes('trabalhando') ? 'trabalhando' : estados.includes('esperando') ? 'esperando' : null
+    }
+  }
+  const temSemProjeto = recorte === null || (todosOsCards ?? []).some((c) => c.projetoId === null)
+  const faixa: ItemFaixa[] = [
+    itemDaFaixa(TODOS_OS_PROJETOS, 'Todos', 'sprint', 'Cards de todos os projetos'),
+    ...projetos.map((p) => itemDaFaixa(p.id, p.nome, 'pasta', p.pasta)),
+    ...(temSemProjeto ? [itemDaFaixa(null, 'Sem projeto', 'arquivo', 'Cards que não são de nenhum projeto')] : [])
+  ]
+  const adicionarProjeto = (): void => {
+    setErro(null)
+    window.bigorna.projetos
+      .adicionar()
+      .then((novo) => novo && trocarProjeto(novo.id))
+      .catch((e: unknown) => setErro(mensagemDeErro(e)))
   }
 
   const total = cards?.length ?? 0
@@ -152,6 +210,10 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
         </div>
       </TopBar>
 
+      <div className="sprint-projetos">
+        <FaixaProjetos itens={faixa} atual={recorte} ativo onEscolher={trocarProjeto} onAdicionar={adicionarProjeto} />
+      </div>
+
       {erro && (
         <p className="aviso" role="alert">
           {erro}
@@ -165,6 +227,7 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
         metricas ? (
           <PainelMetricas
             metricas={metricas}
+            deProjeto={projetoId !== null}
             onNovoSprint={novoSprint}
             onVerCard={(id) => {
               trocarVista('quadro')
@@ -246,6 +309,7 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
                     {criandoEm === coluna && (
                       <NovoCardRapido
                         coluna={coluna}
+                        projetoId={projetoId}
                         onFechar={() => setCriandoEm(null)}
                         onCriado={(id) => onSelecionar(id)}
                         onErro={setErro}
@@ -278,13 +342,15 @@ export function Sprint({ selecionado, onSelecionar, onComecar }: SprintProps): R
 
 interface NovoCardRapidoProps {
   coluna: Coluna
+  /** O card nasce no projeto da aba aberta. */
+  projetoId: string | null
   onFechar: () => void
   onCriado: (id: string) => void
   onErro: (mensagem: string) => void
 }
 
 /** Criar card sem modal: escreve o título, Enter cria, Esc desiste. */
-function NovoCardRapido({ coluna, onFechar, onCriado, onErro }: NovoCardRapidoProps): React.JSX.Element {
+function NovoCardRapido({ coluna, projetoId, onFechar, onCriado, onErro }: NovoCardRapidoProps): React.JSX.Element {
   const [titulo, setTitulo] = useState('')
   const [salvando, setSalvando] = useState(false)
 
@@ -292,7 +358,7 @@ function NovoCardRapido({ coluna, onFechar, onCriado, onErro }: NovoCardRapidoPr
     if (!titulo.trim() || salvando) return
     setSalvando(true)
     try {
-      const card = await window.bigorna.kanban.criar({ titulo, coluna })
+      const card = await window.bigorna.kanban.criar({ titulo, coluna, projetoId })
       onFechar()
       onCriado(card.id)
     } catch (e) {

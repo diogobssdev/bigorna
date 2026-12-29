@@ -1,8 +1,9 @@
-import { ROTULO_IA, quando, useEvolucao, useSessoesIa } from '../dados'
+import { ROTULO_IA, quando, useConta, useEvolucao, useLimites, useSessoesIa } from '../dados'
 import { nivelDe } from '../evolucao'
 import { Icon, type NomeIcone } from './Icon'
 import { Logo } from './Logo'
 import { EVENTO_PALETA } from './TopBar'
+import { UsoDaIa } from './UsoDaIa'
 import type { SessaoIa } from '../../../shared/api'
 
 export type Tela = 'home' | 'sprint' | 'workspace' | 'diario' | 'contexto' | 'evolucao' | 'automacoes' | 'seguranca' | 'config'
@@ -47,6 +48,8 @@ function resumoIa(sessoes: SessaoIa[]): ResumoIa {
 export function Sidebar({ atual, onNavegar, versao }: SidebarProps): React.JSX.Element {
   const sessoes = useSessoesIa()
   const evolucao = useEvolucao()
+  const contas = useLimites()
+  const nome = useConta()?.nome ?? null
   const ia = resumoIa(sessoes)
   const xp = evolucao?.xpTotal ?? 0
   const nivel = nivelDe(xp)
@@ -111,13 +114,15 @@ export function Sidebar({ atual, onNavegar, versao }: SidebarProps): React.JSX.E
           </span>
         </button>
 
+        <UsoDaIa contas={contas} onAbrir={() => onNavegar('home')} />
+
         <button type="button" className="sidebar-pessoa mv-rise mv-d9 nav-item" onClick={() => onNavegar('evolucao')} title="Ver sua evolução">
           <span className="sidebar-avatar" aria-hidden="true">
-            {nivel.nome.charAt(0)}
+            {(nome ?? nivel.nome).charAt(0).toUpperCase()}
           </span>
           <span className="sidebar-pessoa-texto">
-            <span className="sidebar-pessoa-nome">{nivel.nome}</span>
-            <span className="marca-sub">{`${xp} XP${nivel.proximo ? ` · faltam ${nivel.proximo.desde - xp}` : ''}`}</span>
+            <span className="sidebar-pessoa-nome">{nome ?? nivel.nome}</span>
+            <span className="marca-sub">{`${nome ? `${nivel.nome} · ` : ''}${xp} XP${nivel.proximo && !nome ? ` · faltam ${nivel.proximo.desde - xp}` : ''}`}</span>
           </span>
         </button>
       </div>

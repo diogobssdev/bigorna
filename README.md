@@ -85,6 +85,12 @@ A tela **Contexto da IA** (`Ctrl+5`) edita o que o Claude Code lê em cada proje
 - **Automações** (`Ctrl+7`): "quando um card for para Em revisão, rodar o revisor mentor". Cada regra pede sua confirmação (por padrão), tem limite por dia e deixa registro. O agente roda num Claude Code comum, no modo de permissão do projeto.
 - **Segurança** (`Ctrl+8`): o que está ligado, o modo de cada projeto, as ferramentas de cada subagente e o registro do que a IA fez em todos os cards.
 
+### Sprint por projeto, uso da IA e ranking
+
+- **Sprint por projeto**: uma aba por projeto em cima do quadro, além de Todos e Sem projeto. Cada projeto pode ter o próprio ciclo; sem um, vale o sprint geral.
+- **Uso da IA** na barra lateral: quanto já foi do limite de 5 horas e do semanal da conta do Claude, na última leitura do Claude Code.
+- **Ranking global** (Evolução → Ranking), opcional: entre com o GitHub e escolha se quer aparecer. Só saem da máquina o nome escolhido, o XP e o número de cards forjados. Como ligar o servidor: [docs/ranking.md](docs/ranking.md).
+
 ### Atalhos
 
 | Atalho | O que faz |
@@ -92,6 +98,7 @@ A tela **Contexto da IA** (`Ctrl+5`) edita o que o Claude Code lê em cada proje
 | `Ctrl+1` a `Ctrl+9` | Home, Sprint, Terminal, Diário, Contexto da IA, Evolução, Automações, Segurança, Configurações |
 | `Ctrl+K` | paleta: buscar card, começar card, criar card, navegar |
 | `Ctrl+Tab` | próxima aba de terminal |
+| `Ctrl+Alt+←` / `Ctrl+Alt+→` | troca de projeto no Terminal e na Sprint |
 | `Alt+←` / `Alt+→` | move o card focado de coluna |
 | `Ctrl+Shift+F` | modo foco |
 | `Ctrl+C` / `Ctrl+V` no terminal | copia a seleção (sem seleção, interrompe) / cola |

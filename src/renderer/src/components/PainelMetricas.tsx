@@ -10,6 +10,8 @@ import { NovoSprint } from './NovoSprint'
 
 interface PainelMetricasProps {
   metricas: MetricasSprint
+  /** A aba aberta é de um projeto (que pode ter o próprio sprint). */
+  deProjeto: boolean
   onNovoSprint: (novo: DadosNovoSprint) => Promise<void>
   onVerCard: (cardId: string) => void
 }
@@ -26,7 +28,7 @@ const AUTOR: Record<Autor, string> = { voce: 'Você', ia: 'IA', sistema: 'Bigorn
 const CARDS_VISIVEIS = 8
 
 /** A aba Métricas do Sprint: burndown, ritmo, tempo por coluna e quem criou cada card. */
-export function PainelMetricas({ metricas, onNovoSprint, onVerCard }: PainelMetricasProps): React.JSX.Element {
+export function PainelMetricas({ metricas, deProjeto, onNovoSprint, onVerCard }: PainelMetricasProps): React.JSX.Element {
   const [periodo, setPeriodo] = useState<'dia' | 'semana'>('dia')
   const [todos, setTodos] = useState(false)
   const { sprint, hoje, resumo } = metricas
@@ -67,6 +69,7 @@ export function PainelMetricas({ metricas, onNovoSprint, onVerCard }: PainelMetr
           <p className="hero-texto">
             {diaCurto(sprint.inicio)} → {diaCurto(sprint.fim)}
             {sprint.id === 'padrao' && ' · duas semanas a partir desta segunda, até você começar um sprint'}
+            {deProjeto && sprint.projetoId === null && sprint.id !== 'padrao' && ' · sprint geral, até este projeto ter o seu'}
           </p>
           <div className="medidor medidor-grande" aria-label={`${pct(queimado)} dos pontos forjados`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(queimado * 100)}>
             <span style={{ transform: `scaleX(${queimado})` }} />

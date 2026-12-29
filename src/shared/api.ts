@@ -583,8 +583,22 @@ export interface SessaoIa {
   perfil: string
 }
 
+/**
+ * Última leitura dos limites de uma conta. Fica guardada: o número continua
+ * à vista depois que a sessão fecha, com a hora em que foi lido.
+ */
+export interface UsoDaConta {
+  /** Nome do perfil de conta. */
+  perfil: string
+  limite5h: LimiteIa | null
+  limite7d: LimiteIa | null
+  em: string
+}
+
 export interface IaApi {
   listar: () => Promise<SessaoIa[]>
+  /** Limites por conta, da leitura mais recente à mais antiga. Muda junto com aoMudar. */
+  limites: () => Promise<UsoDaConta[]>
   aoMudar: (ouvinte: (sessoes: SessaoIa[]) => void) => Desinscrever
 }
 
@@ -786,6 +800,10 @@ export interface PreviaApi {
 /** Pontos do burndown por tamanho do card. */
 export const PONTOS_TAMANHO: Record<Tamanho, number> = { P: 1, M: 2, G: 3 }
 
+/** De quais cards é o quadro: todos, os de um projeto (id), ou os sem projeto (null). */
+export const TODOS_OS_PROJETOS = 'todos'
+export type RecorteSprint = string | null
+
 /** Durações que o "Novo sprint" oferece, em dias. */
 export const DURACOES_SPRINT = [7, 14, 21, 28] as const
 
@@ -796,6 +814,8 @@ export interface Sprint {
   /** Dias locais, AAAA-MM-DD; o fim conta. */
   inicio: string
   fim: string
+  /** De qual projeto é o ciclo; null é o geral, que vale para quem não tem um próprio. */
+  projetoId: string | null
 }
 
 export interface NovoSprint {
@@ -865,8 +885,56 @@ export interface MetricasSprint {
 export const LIMITES_SPRINT = { nome: 60 } as const
 
 export interface MetricasApi {
-  ler: () => Promise<MetricasSprint>
-  novoSprint: (novo: NovoSprint) => Promise<MetricasSprint>
+  ler: (recorte: RecorteSprint) => Promise<MetricasSprint>
+  /** Num projeto, o sprint é só dele; nos outros recortes, é o geral. */
+  novoSprint: (novo: NovoSprint, recorte: RecorteSprint) => Promise<MetricasSprint>
+}
+
+/* ───────────────────────── Conta e ranking ───────────────────────── */
+
+/**
+ * indisponivel: esta versão saiu sem servidor configurado. fora: sem login.
+ * entrando: esperando o navegador. dentro: com login.
+ */
+export type FaseConta = 'indisponivel' | 'fora' | 'entrando' | 'dentro'
+
+export interface EstadoConta {
+  fase: FaseConta
+  /** Nome no ranking; null antes de carregar ou sem login. */
+  nome: string | null
+  /** Só com true o nome e o XP vão para o ranking. */
+  visivel: boolean
+  /** Primeira abertura da Bigorna: mostrar a tela de boas-vindas com o login. */
+  boasVindas: boolean
+  /** Última falha ao falar com o servidor, em texto para a tela. */
+  erro: string | null
+}
+
+export interface LinhaRanking {
+  posicao: number
+  nome: string
+  xp: number
+  cards: number
+  voce: boolean
+}
+
+export const LIMITES_CONTA = { nomeMin: 2, nomeMax: 30 } as const
+
+export interface ContaApi {
+  ler: () => Promise<EstadoConta>
+  /** Abre o GitHub no navegador do sistema e espera a volta. */
+  entrar: () => Promise<void>
+  cancelar: () => Promise<void>
+  /** Tira o login desta máquina. Cards, projetos e XP locais ficam como estão. */
+  sair: () => Promise<void>
+  salvarPerfil: (nome: string, visivel: boolean) => Promise<void>
+  /** Apaga a conta e a linha do ranking no servidor. Os dados locais ficam. */
+  apagar: () => Promise<void>
+  /** Fecha a tela de boas-vindas para sempre. */
+  concluirBoasVindas: () => Promise<void>
+  /** Os 100 primeiros e, se estiver fora deles, a sua linha. */
+  ranking: () => Promise<LinhaRanking[]>
+  aoMudar: (ouvinte: (estado: EstadoConta) => void) => Desinscrever
 }
 
 /* ───────────────────────── Terminal ───────────────────────── */
@@ -994,6 +1062,7 @@ export interface BigornaApi {
   prompts: PromptsApi
   imagens: ImagensApi
   avisos: AvisosApi
+  conta: ContaApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -1041,10 +1110,19 @@ export const IPC = {
   projetosRemover: 'projetos:remover',
   projetosConfigurar: 'projetos:configurar',
   iaListar: 'ia:listar',
+  iaLimites: 'ia:limites',
   evolucaoResumo: 'evolucao:resumo',
   evolucaoExportar: 'evolucao:exportar',
   metricasLer: 'metricas:ler',
   metricasNovoSprint: 'metricas:novo-sprint',
+  contaLer: 'conta:ler',
+  contaEntrar: 'conta:entrar',
+  contaCancelar: 'conta:cancelar',
+  contaSair: 'conta:sair',
+  contaSalvarPerfil: 'conta:salvar-perfil',
+  contaApagar: 'conta:apagar',
+  contaConcluirBoasVindas: 'conta:concluir-boas-vindas',
+  contaRanking: 'conta:ranking',
   previaAbrir: 'previa:abrir',
   previaPosicionar: 'previa:posicionar',
   previaRecarregar: 'previa:recarregar',
@@ -1085,6 +1163,7 @@ export const IPC = {
   kanbanMudou: 'kanban:mudou',
   projetosMudou: 'projetos:mudou',
   iaMudou: 'ia:mudou',
+  contaMudou: 'conta:mudou',
   historicoMudou: 'historico:mudou',
   atualizacaoMudou: 'atualizacao:mudou',
   avisosAbrir: 'avisos:abrir',

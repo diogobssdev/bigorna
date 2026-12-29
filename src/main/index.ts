@@ -5,6 +5,8 @@ import { app, BrowserWindow, ipcMain, nativeTheme, session, shell } from 'electr
 import { IPC, type AppInfo, type ServidorLocalInfo } from '../shared/api'
 import { registrarAtualizacao } from './atualizacao'
 import { abrirBanco, fecharBanco } from './banco'
+import { marcarBoasVindas } from './conta'
+import { registrarConta, servidorDaConta } from './contaIpc'
 import { registrarIpcKanban } from './ipc'
 import { semearBoasVindas } from './kanban'
 import { semearPromptsIniciais } from './prompts'
@@ -105,6 +107,7 @@ function registerIpc(): void {
   registrarTerminal()
   registrarPrevia()
   registrarIpcKanban()
+  registrarConta()
   registrarAtualizacao()
   registrarAvisoFlutuante()
 }
@@ -133,7 +136,11 @@ if (!app.requestSingleInstanceLock()) {
 
     // O Kanban mora num SQLite na pasta de dados do app, só nesta máquina.
     const { novo } = abrirBanco(join(app.getPath('userData'), 'bigorna.db'))
-    if (novo) semearBoasVindas()
+    if (novo) {
+      semearBoasVindas()
+      // Só quem é novo vê a tela de conta ao abrir; quem já usava entra direto.
+      if (servidorDaConta()) marcarBoasVindas()
+    }
     semearPromptsIniciais()
 
     // Sobe antes da janela: o primeiro terminal já nasce com o endereço do MCP.
