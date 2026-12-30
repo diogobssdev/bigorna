@@ -39,6 +39,8 @@ export interface Preferencias {
   temasAutomaticos: boolean
   /** Tema visual fixo; "padrao" deixa as datas decidirem (se os automáticos estiverem ligados). */
   temaVisual: string
+  /** Oficina 3D viva atrás das telas. Desligada (ou sem WebGL), a Home volta ao desenho de sempre. */
+  oficina3d: boolean
   /** Notificações: o main recebe uma cópia (sincronizarAvisos) e decide com ela. */
   avisos: ConfigAvisos
 }
@@ -63,6 +65,7 @@ const PADRAO: Preferencias = {
   skinBigorna: 'auto',
   temasAutomaticos: true,
   temaVisual: ID_PADRAO,
+  oficina3d: true,
   avisos: CONFIG_AVISOS_PADRAO
 }
 
@@ -99,6 +102,7 @@ export function lerPreferencias(): Preferencias {
     skinBigorna: salvo.skinBigorna === 'auto' || ehIdRank(salvo.skinBigorna) ? salvo.skinBigorna : PADRAO.skinBigorna,
     temasAutomaticos: typeof salvo.temasAutomaticos === 'boolean' ? salvo.temasAutomaticos : PADRAO.temasAutomaticos,
     temaVisual: TEMAS_VISUAIS.some((t) => t.id === salvo.temaVisual) ? (salvo.temaVisual as string) : PADRAO.temaVisual,
+    oficina3d: typeof salvo.oficina3d === 'boolean' ? salvo.oficina3d : PADRAO.oficina3d,
     avisos: lerConfigAvisos(salvo.avisos)
   }
 }

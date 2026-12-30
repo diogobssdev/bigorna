@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AvisoAtualizacao } from './components/AvisoAtualizacao'
 import { AvisosAutomacao } from './components/AvisosAutomacao'
+import { OficinaViva } from './components/OficinaViva'
 import { ModoFoco, iniciarFoco, type EstadoFoco } from './components/ModoFoco'
 import { Paleta } from './components/Paleta'
 import { ITENS, Sidebar, type Tela } from './components/Sidebar'
@@ -37,7 +38,7 @@ export function App(): React.JSX.Element {
   const [abaContexto, setAbaContexto] = useState<'prompts' | null>(null)
   const [foco, setFoco] = useState<EstadoFoco | null>(null)
   const proximaChave = useRef(2)
-  const { procurarAtualizacao } = usePreferencias()
+  const { procurarAtualizacao, oficina3d } = usePreferencias()
   const atualizacao = useAtualizacao()
   // "Depois" vale até o app fechar: aí a versão já entra sozinha.
   const [atualizacaoAdiada, setAtualizacaoAdiada] = useState<string | null>(null)
@@ -171,7 +172,8 @@ export function App(): React.JSX.Element {
   }, [abas, abaAtiva, alternarFoco])
 
   return (
-    <div className="app" data-foco={foco ? '' : undefined}>
+    <div className="app" data-foco={foco ? '' : undefined} data-tela={tela}>
+      {oficina3d && <OficinaViva tela={tela} semBarra={foco !== null} onAbrir={setTela} />}
       {!foco && <Sidebar atual={tela} onNavegar={setTela} versao={versao} />}
       {/* A key reinicia a animação de entrada a cada troca de tela. */}
       <main className="conteudo" key={tela} hidden={tela === 'workspace'}>

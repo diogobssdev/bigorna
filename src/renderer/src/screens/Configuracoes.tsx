@@ -225,6 +225,14 @@ export function Configuracoes({ onIrParaTerminal }: ConfiguracoesProps): React.J
             <input type="checkbox" checked={preferencias.mica} onChange={(e) => salvarPreferencias({ mica: e.target.checked })} />
             <span>Material Mica</span>
           </label>
+          <label className="config-marcar">
+            <input
+              type="checkbox"
+              checked={preferencias.oficina3d}
+              onChange={(e) => salvarPreferencias({ oficina3d: e.target.checked })}
+            />
+            <span>Oficina 3D atrás das telas</span>
+          </label>
           <EscolhaTemaVisual />
           <EscolhaSkin />
           <label className="config-marcar">
