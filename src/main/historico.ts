@@ -63,8 +63,8 @@ export function registrarConversa(r: Registro): void {
   } else {
     db.prepare(
       `UPDATE conversas SET atualizada_em = ?, custo_usd = COALESCE(?, custo_usd),
-       titulo = CASE WHEN titulo = '' THEN ? ELSE titulo END WHERE id = ?`
-    ).run(instante, r.custoUsd ?? null, titulo, id)
+       card_id = COALESCE(?, card_id), titulo = CASE WHEN titulo = '' THEN ? ELSE titulo END WHERE id = ?`
+    ).run(instante, r.custoUsd ?? null, r.cardId, titulo, id)
   }
   avisar()
 }
@@ -118,6 +118,14 @@ export function lerConversa(valor: unknown): { id: string; cardId: string | null
     : undefined
   if (!linha) throw new ErroKanban('Conversa não encontrada no histórico')
   return { id: linha.id, cardId: linha.card_id, perfilId: linha.perfil_id, pasta: linha.pasta }
+}
+
+/** Card em que uma conversa já conhecida estava, para quem retoma sem passar pelo app. */
+export function lerConversaDoCard(valor: unknown): string | null {
+  const id = idDeConversa(valor)
+  if (!id) return null
+  const linha = banco().prepare('SELECT card_id FROM conversas WHERE id = ?').get(id) as { card_id: string | null } | undefined
+  return linha?.card_id ?? null
 }
 
 export function esquecerConversa(valor: unknown): void {

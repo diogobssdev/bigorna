@@ -16,6 +16,8 @@ export const mudancasIa = new EventEmitter()
 
 /** Terminal → card e perfil de conta, registrados pelo main ao abrir cada shell. */
 const terminais = new Map<number, string | null>()
+/** Card com que a aba abriu: é para ele que ela volta quando a conversa acaba. */
+const cardsDeOrigem = new Map<number, string | null>()
 const perfis = new Map<number, string>()
 const perfilIds = new Map<number, string | null>()
 const sessoes = new Map<number, Omit<SessaoIa, 'uso'>>()
@@ -65,8 +67,19 @@ function registrarUsoFinal(terminalId: number): void {
 
 export function registrarTerminalIa(terminalId: number, cardId: string | null, perfil: string, perfilId: string | null): void {
   terminais.set(terminalId, cardId)
+  cardsDeOrigem.set(terminalId, cardId)
   perfis.set(terminalId, perfil)
   perfilIds.set(terminalId, perfilId)
+}
+
+/** A aba passou a trabalhar em outro card: eventos, avisos e evals seguem nele. */
+export function trocarCardDoTerminal(terminalId: number, cardId: string | null): void {
+  if (!terminais.has(terminalId) || terminais.get(terminalId) === cardId) return
+  terminais.set(terminalId, cardId)
+  const sessao = sessoes.get(terminalId)
+  if (!sessao) return
+  sessoes.set(terminalId, { ...sessao, cardId })
+  avisar()
 }
 
 /** Guarda a conversa no histórico, para retomar depois com --resume. */
@@ -82,6 +95,12 @@ function anotarConversa(terminalId: number, carga: Record<string, unknown>, pedi
   })
 }
 
+/** Card e perfil da aba, para o eval da resposta. null = a aba já fechou. */
+export function dadosDoTerminal(terminalId: number): { cardId: string | null; perfilId: string | null } | null {
+  if (!terminais.has(terminalId)) return null
+  return { cardId: terminais.get(terminalId) ?? null, perfilId: perfilIds.get(terminalId) ?? null }
+}
+
 /** Nome do perfil do terminal, para marcar os eventos que vierem dele. */
 export function perfilDoTerminal(terminalId: number): string | null {
   return perfis.get(terminalId) ?? null
@@ -91,6 +110,7 @@ export function perfilDoTerminal(terminalId: number): string | null {
 export function esquecerTerminalIa(terminalId: number): void {
   comPerfil(perfilDoTerminal(terminalId), () => registrarUsoFinal(terminalId))
   terminais.delete(terminalId)
+  cardsDeOrigem.delete(terminalId)
   perfis.delete(terminalId)
   perfilIds.delete(terminalId)
   conversaFechou(terminalId)
@@ -205,6 +225,9 @@ export function receberHook(terminalId: number, carga: unknown): void {
     case 'PreToolUse':
       mudarEstado(terminalId, 'trabalhando')
       break
+    case 'PostToolUseFailure':
+      mudarEstado(terminalId, 'trabalhando')
+      break
     case 'PostToolUse':
       mudarEstado(terminalId, 'trabalhando')
       if (cardId) registrarNoCard(cardId, dados)
@@ -234,6 +257,8 @@ export function receberHook(terminalId: number, carga: unknown): void {
       registrarUsoFinal(terminalId)
       if (sessoes.delete(terminalId)) avisar()
       if (cardId) registrarEventoExterno(cardId, 'sessao', 'sistema', 'Sessão do Claude Code encerrada')
+      // Conversa nova (ou /clear) é tarefa nova: não herda o card da anterior.
+      trocarCardDoTerminal(terminalId, cardsDeOrigem.get(terminalId) ?? null)
       break
     default:
       break

@@ -291,6 +291,11 @@ export function lerContexto(projetoId: unknown): ContextoProjeto {
   }
 }
 
+/** Um arquivo de contexto do projeto (vazio se não existe). */
+export function lerArquivoContexto(projetoId: unknown, caminho: (typeof PRINCIPAIS)[number]): ArquivoContexto {
+  return ler(projetoOuErro(projetoId), caminho)
+}
+
 export function salvarContexto(projetoId: unknown, caminho: unknown, conteudo: unknown): void {
   const projeto = projetoOuErro(projetoId)
   const permitido = caminhoPermitido(caminho)

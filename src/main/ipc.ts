@@ -1,3 +1,5 @@
+import type { ConfigEvals, EvalDetalhe, EvalResumo, Licao } from '../shared/evals'
+import { configEvals, configurarEvals, lerEval, listarEvals, listarLicoes, reavaliarEval, removerLicao, revisarEval } from './evals'
 import { BrowserWindow, app, dialog, ipcMain, webContents } from 'electron'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -306,6 +308,15 @@ export function registrarIpcKanban(): void {
     return escolha.filePath
   })
 
+  handle(IPC.evalsListar, (): EvalResumo[] => listarEvals())
+  handle(IPC.evalsLer, (id): EvalDetalhe | null => lerEval(id))
+  handle(IPC.evalsLicoes, (): Licao[] => listarLicoes())
+  handle(IPC.evalsConfig, (): ConfigEvals => configEvals())
+  handle(IPC.evalsConfigurar, (config): ConfigEvals => configurarEvals(config))
+  handle(IPC.evalsRevisar, (id, parecer): void => revisarEval(id, parecer))
+  handle(IPC.evalsReavaliar, (id): void => reavaliarEval(id))
+  handle(IPC.evalsRemoverLicao, (id): void => removerLicao(id))
+
   handle(IPC.contextoLer, (projetoId): ContextoProjeto => lerContexto(projetoId))
   handle(IPC.contextoSalvar, (projetoId, caminho, conteudo): void => salvarContexto(projetoId, caminho, conteudo))
 
@@ -315,6 +326,7 @@ export function registrarIpcKanban(): void {
   mudancas.on('automacoes', () => paraTodas(IPC.automacoesMudou))
   mudancas.on('historico', () => paraTodas(IPC.historicoMudou))
   mudancas.on('checkpoints', () => paraTodas(IPC.checkpointsMudou))
+  mudancas.on('evals', () => paraTodas(IPC.evalsMudou))
   mudancas.on('prompts', () => paraTodas(IPC.promptsMudou))
   // Disparo de agente aprovado: a janela abre uma aba nova do card para ele.
   mudancas.on('automacao-abrir', (aba: AbaDeDisparo) => paraTodas(IPC.automacoesAbrirTerminal, aba))

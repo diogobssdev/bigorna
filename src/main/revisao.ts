@@ -72,6 +72,17 @@ export function registrarTarefaDaAba(terminalId: number, dados: { dono: number; 
   abas.set(terminalId, { ...dados, projetoId, base: null, jaAprovou: false, preparando: null })
 }
 
+/** A aba mudou de card: aprovar e desfazer passam a mexer no novo. */
+export function trocarCardDaTarefa(terminalId: number, cardId: string): void {
+  const aba = abas.get(terminalId)
+  if (aba) aba.cardId = cardId
+}
+
+/** Projeto da aba, já resolvido pelo card ou pela pasta. */
+export function projetoDaAba(terminalId: number): string | null {
+  return abas.get(terminalId)?.projetoId ?? null
+}
+
 export function esquecerTarefaDaAba(terminalId: number): void {
   const aba = abas.get(terminalId)
   if (aba?.base) liberarCheckpoint(aba.base)

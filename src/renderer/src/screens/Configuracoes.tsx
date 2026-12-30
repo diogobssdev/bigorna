@@ -113,7 +113,7 @@ export function Configuracoes({ onIrParaTerminal }: ConfiguracoesProps): React.J
                       </select>
                     </label>
                   </div>
-                  <p className="dica" data-atencao={p.modoPermissao === 'acceptEdits' || undefined}>
+                  <p className="dica" data-atencao={p.modoPermissao === 'acceptEdits' || p.modoPermissao === 'auto' || undefined}>
                     {MODOS[p.modoPermissao].dica}
                     {p.worktree && ` Cada card abre em ${p.nome}.worktrees, numa branch bigorna/<card>.`}
                   </p>

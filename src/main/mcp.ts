@@ -8,8 +8,11 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
 import { COLUNAS, FERRAMENTAS_PRE_LIBERADAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
-import { perfilDoTerminal, receberHook, receberUso } from './ia'
-import { garantirBase } from './revisao'
+import { assumirCard, cardDoPedido } from './cardDaAba'
+import { receberHookEvals } from './evals'
+import { dadosDoTerminal, perfilDoTerminal, receberHook, receberUso } from './ia'
+import { garantirBase, projetoDaAba } from './revisao'
+import { gravarSquad, type ArquivosSquad } from './squad'
 import {
   ErroKanban,
   comPerfil,
@@ -40,7 +43,7 @@ const CAMINHO_USO = '/uso'
 /** Pedidos MCP e cargas de hook são JSON pequenos; nada aqui precisa passar disso. */
 const LIMITE_CORPO = 1024 * 1024
 
-export interface ConexaoLocal {
+export interface ConexaoLocal extends ArquivosSquad {
   url: string
   urlHooks: string
   token: string
@@ -133,13 +136,14 @@ function contextoEmTexto(detalhe: CardDetalhe): string {
 
 const esquemaId = z.string().describe('Id do card, por exemplo CARD-12')
 
-function criarServidorMcp(): McpServer {
+function criarServidorMcp(terminal: number | null): McpServer {
   const mcp = new McpServer(
     { name: 'bigorna', version: app.getVersion() },
     {
       instructions:
         'Kanban da Bigorna, o app onde o dev organiza a sprint. Leia o card antes de trabalhar nele, ' +
         'registre o progresso em marcos importantes e mova para "Em revisão" quando terminar. ' +
+        'Toda tarefa tem card: o pedido numa aba sem card já abre um, e tarefa nova na mesma conversa pede criar_card com comecar. ' +
         'Ao parar de trabalhar num card, deixe a passagem de contexto em dia com atualizar_passagem. ' +
         'Só o dev move cards para "Feito".'
     }
@@ -222,7 +226,7 @@ function criarServidorMcp(): McpServer {
     'mover_card',
     {
       title: 'Mover card',
-      description: 'Move o card para outra coluna. A IA pode usar "A fazer", "Em progresso" e "Em revisão"; "Feito" é só do dev.',
+      description: 'Move o card para outra coluna. "Em progresso" também liga esta aba a ele. A IA pode usar "A fazer", "Em progresso" e "Em revisão"; "Feito" é só do dev.',
       inputSchema: { id: esquemaId, coluna: z.enum(COLUNAS) },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
     },
@@ -232,6 +236,7 @@ function criarServidorMcp(): McpServer {
           throw new ErroKanban('Só o dev move cards para "Feito". Mova para "Em revisão" e avise que terminou.')
         }
         moverCard(idCard(id), coluna, Number.MAX_SAFE_INTEGER, 'ia')
+        if (coluna === 'Em progresso' && terminal !== null) assumirCard(terminal, idCard(id))
         return `${id} agora está em "${coluna}".`
       })
   )
@@ -300,20 +305,47 @@ function criarServidorMcp(): McpServer {
     'criar_card',
     {
       title: 'Criar card',
-      description: 'Cria um card novo em "A fazer". Use quando o dev pedir ou quando achar trabalho que merece card próprio.',
+      description:
+        'Cria um card novo no projeto desta aba. Com comecar: true ele já nasce em "Em progresso" e a aba passa a trabalhar nele: ' +
+        'use quando o dev pedir uma tarefa diferente da do card atual. Sem isso fica em "A fazer", para trabalho que você achou e não vai fazer agora.',
       inputSchema: {
         titulo: z.string().min(1),
         descricao: z.string().optional(),
         criterios: z.string().optional().describe('Critérios de aceite, um por linha'),
         stack: z.array(z.string()).optional(),
-        tamanho: z.enum(['P', 'M', 'G']).optional()
+        tamanho: z.enum(['P', 'M', 'G']).optional(),
+        comecar: z.boolean().optional().describe('true quando o trabalho começa agora')
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
     },
-    (entrada) =>
+    ({ comecar, ...entrada }) =>
       executar(() => {
-        const card = criarCard({ ...entrada, coluna: 'A fazer' }, 'ia')
-        return `Card ${card.id} criado em "A fazer".`
+        const coluna = comecar ? 'Em progresso' : 'A fazer'
+        const card = criarCard({ ...entrada, coluna, projetoId: terminal === null ? null : projetoDaAba(terminal) }, 'ia')
+        if (comecar && terminal !== null) assumirCard(terminal, card.id)
+        return `Card ${card.id} criado em "${coluna}".`
+      })
+  )
+
+  mcp.registerTool(
+    'editar_card',
+    {
+      title: 'Editar card',
+      description: 'Troca título, descrição, critérios, stack ou tamanho do card. Só muda os campos enviados.',
+      inputSchema: {
+        id: esquemaId,
+        titulo: z.string().min(1).optional(),
+        descricao: z.string().optional(),
+        criterios: z.string().optional().describe('Critérios de aceite, um por linha'),
+        stack: z.array(z.string()).optional(),
+        tamanho: z.enum(['P', 'M', 'G']).optional()
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    },
+    ({ id, ...edicao }) =>
+      executar(() => {
+        editarCard(idCard(id), edicao, 'ia')
+        return `${id} atualizado.`
       })
   )
 
@@ -350,6 +382,16 @@ function lerCorpo(req: IncomingMessage): Promise<string> {
   })
 }
 
+/** Erro ao abrir o card nunca pode segurar o pedido da pessoa. */
+function cardSemFalhar(terminal: number, corpo: unknown): string | null {
+  try {
+    return cardDoPedido(terminal, corpo)
+  } catch (erro) {
+    console.error('Card do pedido não aberto', erro)
+    return null
+  }
+}
+
 async function atender(req: IncomingMessage, res: ServerResponse, porta: number, token: string): Promise<void> {
   // Host fixo barra DNS rebinding: um site que aponte um domínio para 127.0.0.1
   // chega aqui com o Host dele, não com o nosso.
@@ -381,23 +423,30 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
   const perfil = Number.isInteger(terminal) ? perfilDoTerminal(terminal) : null
 
   if (url.pathname === CAMINHO_HOOKS || url.pathname === CAMINHO_USO) {
+    let resposta: object = {}
     if (Number.isInteger(terminal)) {
+      const evento = typeof corpo === 'object' && corpo !== null ? (corpo as Record<string, unknown>).hook_event_name : undefined
+      const pedidoNovo = url.pathname === CAMINHO_HOOKS && evento === 'UserPromptSubmit'
+      // Antes de tudo: histórico, checkpoint e eval deste pedido já saem com o card certo.
+      const aviso = pedidoNovo ? comPerfil(perfil, () => cardSemFalhar(terminal, corpo)) : null
+      if (aviso) resposta = { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: aviso } }
       const receber = url.pathname === CAMINHO_HOOKS ? receberHook : receberUso
       comPerfil(perfil, () => receber(terminal, corpo))
+      if (url.pathname === CAMINHO_HOOKS) receberHookEvals(terminal, corpo)
       // O Claude Code espera a resposta do hook antes de seguir: o checkpoint
       // do início da tarefa sai antes de a IA mexer em qualquer arquivo. O
       // teto fica abaixo do timeout do hook (5 s) para nunca travar a sessão.
-      const evento = typeof corpo === 'object' && corpo !== null ? (corpo as Record<string, unknown>).hook_event_name : undefined
-      if (url.pathname === CAMINHO_HOOKS && evento === 'UserPromptSubmit') {
+      if (pedidoNovo) {
         await Promise.race([garantirBase(terminal), new Promise((ok) => setTimeout(ok, 4000))])
       }
+      if (url.pathname === CAMINHO_USO) resposta = { card: dadosDoTerminal(terminal)?.cardId ?? null }
     }
-    // Resposta vazia: a Bigorna só observa, nunca decide pelo dev.
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
+    // Só informa (o card da aba): a Bigorna nunca aprova nem nega pelo dev.
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(resposta))
     return
   }
 
-  const mcp = criarServidorMcp()
+  const mcp = criarServidorMcp(Number.isInteger(terminal) ? terminal : null)
   const transporte = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
   res.on('close', () => {
     void transporte.close()
@@ -417,6 +466,7 @@ const EVENTOS_DE_HOOK = [
   'UserPromptSubmit',
   'PreToolUse',
   'PostToolUse',
+  'PostToolUseFailure',
   'Notification',
   'Stop',
   'StopFailure',
@@ -436,23 +486,27 @@ process.stdin.on('end', async () => {
   let d = {}
   try { d = JSON.parse(entrada) } catch {}
   const pct = (v) => (typeof v === 'number' ? Math.round(v) + '%' : null)
-  const partes = ['Bigorna', process.env.BIGORNA_CARD_ID, d.model && d.model.display_name]
+  const partes = [d.model && d.model.display_name]
   const ctx = pct(d.context_window && d.context_window.used_percentage)
   if (ctx) partes.push('contexto ' + ctx)
   const h5 = pct(d.rate_limits && d.rate_limits.five_hour && d.rate_limits.five_hour.used_percentage)
   if (h5) partes.push('5h ' + h5)
-  console.log(partes.filter(Boolean).join(' · '))
+  // O card da aba muda no meio da sessão: quem sabe o atual é o app.
+  const mostrar = (card) => console.log(['Bigorna', card, ...partes].filter(Boolean).join(' · '))
   const { BIGORNA_MCP_URL: url, BIGORNA_MCP_TOKEN: token, BIGORNA_TERMINAL_ID: terminal } = process.env
-  if (!url || !token || !terminal) return
+  if (!url || !token || !terminal) return mostrar(process.env.BIGORNA_CARD_ID)
+  let card = process.env.BIGORNA_CARD_ID
   const corpo = { session_id: d.session_id, cwd: d.cwd, model: d.model, context_window: d.context_window, cost: d.cost, rate_limits: d.rate_limits }
   try {
-    await fetch(url.replace(/\\/mcp$/, '/uso'), {
+    const r = await fetch(url.replace(/\\/mcp$/, '/uso'), {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'X-Bigorna-Terminal': terminal },
       body: JSON.stringify(corpo),
       signal: AbortSignal.timeout(1500)
     })
+    if (r.ok) card = (await r.json()).card
   } catch {}
+  mostrar(card)
 })
 `
 
@@ -470,7 +524,7 @@ function temNode(): boolean {
  * A URL dos hooks vai literal porque o Claude Code não expande variável nela;
  * a porta não é segredo.
  */
-function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings: string } {
+function gravarConfigs(urlHooks: string): ArquivosSquad & { arquivoMcp: string; arquivoSettings: string } {
   const pasta = join(app.getPath('userData'), 'claude')
   mkdirSync(pasta, { recursive: true })
 
@@ -512,7 +566,7 @@ function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings:
   }
   writeFileSync(arquivoSettings, JSON.stringify(settings, null, 2) + '\n', 'utf8')
 
-  return { arquivoMcp, arquivoSettings }
+  return { arquivoMcp, arquivoSettings, ...gravarSquad(pasta, app.getVersion()) }
 }
 
 function statusLine(pasta: string): { statusLine?: { type: 'command'; command: string } } {

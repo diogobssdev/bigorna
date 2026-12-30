@@ -3,10 +3,11 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { app, ipcMain, webContents, type IpcMainEvent, type WebContents } from 'electron'
 import { spawn, type IPty } from 'node-pty'
-import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, type PerfilConta, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
+import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, MODO_PADRAO, type PerfilConta, type SessaoTerminal, type TamanhoTerminal } from '../shared/api'
 import { consumirPedido } from './automacoes'
+import { esquecerTurnos } from './evals'
 import { lerConversa } from './historico'
-import { esquecerTerminalIa, registrarTerminalIa } from './ia'
+import { dadosDoTerminal, esquecerTerminalIa, registrarTerminalIa } from './ia'
 import {
   ErroKanban,
   comPerfil,
@@ -21,6 +22,7 @@ import {
 import { nomeDoPerfil, perfilPorId } from './perfis'
 import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
+import { esquecerCardDaAba, pedidoVemDeBot } from './cardDaAba'
 import { garantirWorktree } from './worktree'
 import { esquecerTarefaDaAba, garantirBase, registrarTarefaDaAba } from './revisao'
 import { avisarDaAba } from './notificacoes'
@@ -128,15 +130,19 @@ function comandoClaude(sessao: Sessao, pedido?: string): string {
   if (!local) return 'claude\r'
   const partes = [
     'claude',
-    // Sempre explícito, para nunca herdar um modo automático do usuário. O
-    // padrão pede antes de editar e rodar comando; o projeto pode escolher
-    // outro modo da lista fechada, e só cards dele usam.
+    // Sempre explícito, para não depender da configuração do usuário. O padrão
+    // é o automático; o projeto pode escolher outro modo da lista fechada, e só
+    // cards dele usam.
     '--permission-mode',
     modoDaSessao(sessao),
     '--mcp-config',
     citar(local.arquivoMcp, sessao.shell.tipo),
     '--settings',
-    citar(local.arquivoSettings, sessao.shell.tipo)
+    citar(local.arquivoSettings, sessao.shell.tipo),
+    '--plugin-dir',
+    citar(local.pastaPlugin, sessao.shell.tipo),
+    '--append-system-prompt-file',
+    citar(local.arquivoInstrucoes, sessao.shell.tipo)
   ]
   // Retomar volta à conversa como ela estava: sem pedido novo. O id foi
   // conferido (UUID) ao ler o histórico, então não carrega nada para o shell.
@@ -171,9 +177,11 @@ function argsComClaude(shell: Shell, modo: string): string[] {
     "  $passa = $args -contains '--settings' -or ($args | Where-Object { $_ -in '-v', '--version', '-h', '--help' }) -or",
     "    ($args.Count -gt 0 -and -not \"$($args[0])\".StartsWith('-') -and \"$($args[0])\" -notmatch '\\s')",
     '  if ($passa) { & $real.Source @args; return }',
-    // Quem digita --permission-mode escolheu; senão vale o do projeto, nunca um automático herdado.
+    // Quem digita --permission-mode escolheu; senão vale o do projeto.
     `  $modo = if ($args -contains '--permission-mode') { @() } else { @('--permission-mode', ${c(modo)}) }`,
-    `  & $real.Source @modo --mcp-config ${c(local.arquivoMcp)} --settings ${c(local.arquivoSettings)} @args`,
+    // Um texto de sistema próprio na linha de comando vale no lugar do da Bigorna.
+    `  $squad = if ($args -match '^--append-system-prompt') { @() } else { @('--append-system-prompt-file', ${c(local.arquivoInstrucoes)}) }`,
+    `  & $real.Source @modo --mcp-config ${c(local.arquivoMcp)} --settings ${c(local.arquivoSettings)} --plugin-dir ${c(local.pastaPlugin)} @squad @args`,
     '}'
   ].join('\n')
   return [...shell.args, '-NoExit', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]
@@ -187,7 +195,7 @@ function modoDaSessao(sessao: Sessao): string {
 function modoDe(cardId: string | null, projetoId: string | null): string {
   const projeto = cardId ? projetoDoCard(cardId) : projetoId ? projetoPorId(projetoId) : null
   const modo = projeto?.modoPermissao
-  return modo && (MODOS_PERMISSAO as readonly string[]).includes(modo) ? modo : 'default'
+  return modo && (MODOS_PERMISSAO as readonly string[]).includes(modo) ? modo : MODO_PADRAO
 }
 
 function promptDoCard(cardId: string): string {
@@ -251,6 +259,8 @@ function encerrar(id: number): void {
   sessoes.delete(id)
   esquecerTerminalIa(id)
   esquecerTarefaDaAba(id)
+  esquecerTurnos(id)
+  esquecerCardDaAba(id)
   if (sessao.agendado) clearTimeout(sessao.agendado)
   try {
     sessao.pty.kill()
@@ -343,6 +353,8 @@ function abrir(
     sessoes.delete(id)
     esquecerTerminalIa(id)
     esquecerTarefaDaAba(id)
+    esquecerTurnos(id)
+    esquecerCardDaAba(id)
     enviar(sessao.dono, IPC.terminalSaiu, id, exitCode)
   })
 
@@ -354,7 +366,8 @@ function abrir(
 export function abaDoAviso(id: number): { terminalId: number; cardId: string | null; projetoId: string | null } | null {
   const sessao = sessoes.get(id)
   if (!sessao) return null
-  return { terminalId: id, cardId: sessao.cardId, projetoId: sessao.cardId ? (projetoDoCard(sessao.cardId)?.id ?? null) : sessao.projetoId }
+  const cardId = dadosDoTerminal(id)?.cardId ?? sessao.cardId
+  return { terminalId: id, cardId, projetoId: (cardId ? projetoDoCard(cardId)?.id : null) ?? sessao.projetoId }
 }
 
 export function dadosDaAba(id: unknown, dono: number): { pasta: string; pid: number; deProjeto: boolean } | null {
@@ -445,6 +458,7 @@ export function registrarTerminal(): void {
         return
       }
       pedido = aprovado.texto
+      pedidoVemDeBot(id as number)
     }
     sessao.pty.write(comandoClaude(sessao, pedido))
     const cardId = sessao.cardId

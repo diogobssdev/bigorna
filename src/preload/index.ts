@@ -154,6 +154,17 @@ const api: BigornaApi = {
     soltar: (terminalId, caminho) => ipcRenderer.invoke(IPC.imagensSoltar, terminalId, caminho),
     descartar: (terminalId, caminho) => ipcRenderer.invoke(IPC.imagensDescartar, terminalId, caminho)
   },
+  evals: {
+    listar: () => ipcRenderer.invoke(IPC.evalsListar),
+    ler: (id) => ipcRenderer.invoke(IPC.evalsLer, id),
+    licoes: () => ipcRenderer.invoke(IPC.evalsLicoes),
+    config: () => ipcRenderer.invoke(IPC.evalsConfig),
+    configurar: (config) => ipcRenderer.invoke(IPC.evalsConfigurar, config),
+    revisar: (id, parecer) => ipcRenderer.invoke(IPC.evalsRevisar, id, parecer),
+    reavaliar: (id) => ipcRenderer.invoke(IPC.evalsReavaliar, id),
+    removerLicao: (id) => ipcRenderer.invoke(IPC.evalsRemoverLicao, id),
+    aoMudar: (ouvinte) => ouvir(IPC.evalsMudou, ouvinte)
+  },
   prompts: {
     listar: (projetoId) => ipcRenderer.invoke(IPC.promptsListar, projetoId),
     criar: (novo) => ipcRenderer.invoke(IPC.promptsCriar, novo),

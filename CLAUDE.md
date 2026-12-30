@@ -49,6 +49,9 @@ src/
     evolucao.ts    XP e evidências a partir dos cards forjados
     checkpoints.ts checkpoints por projeto (banco) e voltar; o git deles em checkpointsGit.ts
     revisao.ts     revisão da tarefa por aba: base no início, aviso no fim, aprovar e desfazer
+    cardDaAba.ts   todo pedido no Claude Code tem card: abre, liga a aba a ele e avisa a IA
+    evals.ts       nota de cada resposta da IA (turno montado pelos hooks, fila, lições no CLAUDE.md); juizEvals.ts roda o juiz
+    squad.ts       grava a skill nativa ai-squad (textos em squad/) como plugin das sessões
     prompts.ts     biblioteca de prompts (globais e por projeto), importar e exportar
     metricas.ts    métricas do Sprint (sprints, burndown, tempo por coluna) recalculadas dos eventos criado e movido
     notificacoes.ts avisos (toast, rajada, contador na barra); avisoFlutuante.ts o pop-up; naoPerturbe.ts o estado do Windows
@@ -115,7 +118,10 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - Updaters de `setState` não podem ter efeito colateral (o StrictMode chama duas vezes). Gere ids fora do updater.
 - Claude Code: `--mcp-config` expande `${VAR}` na URL e nos headers; hooks HTTP só expandem `$VAR` nos headers listados em `allowedEnvVars`, e a URL do hook não é expandida (vai literal no arquivo).
 - O hook `SessionStart` por HTTP não chega; o evento de sessão é registrado quando o botão abre o Claude.
-- Sessões abertas pela Bigorna sempre passam `--permission-mode` explícito (o do projeto: `default`, `plan` ou `acceptEdits`), para nunca herdar um modo automático do usuário. Não oferecer modos que pulam a pergunta de comando.
+- Sessões abertas pela Bigorna sempre passam `--permission-mode` explícito (o do projeto; o padrão é `auto`, decisão do dono em 30/12/2026). Não oferecer modos que desligam a conferência (`bypassPermissions`, `dontAsk`).
+- Skill nativa: `src/main/squad/*.md` entra no build por `?raw` e vai para `userData/claude/plugin` a cada início; as sessões usam `--plugin-dir` e `--append-system-prompt-file`. Nada é instalado no `~/.claude`. Ela é pública: nenhum nome, sistema ou caminho de empresa ali.
+- Card por pedido: o hook `UserPromptSubmit` passa por `cardDoPedido` antes de tudo e devolve o card à IA em `additionalContext`. O main só abre card quando a aba não tem um (ou ele já está em Feito); se é tarefa nova na mesma conversa, quem decide é a IA, com `criar_card` e `comecar: true`. O card atual da aba está em `ia.ts` (`dadosDoTerminal`), não no `cardId` com que ela abriu nem em `BIGORNA_CARD_ID`. Bot, laudo de subagente e resposta curta ("sim") não abrem card.
+- Evals: o juiz é `claude -p --model haiku --safe-mode` sem ferramentas, numa pasta vazia, com o turno pela entrada padrão. O turno vem dos hooks (nunca da transcrição do Claude) e passa por `mascarar` antes do banco. Reprovar exige trecho literal; lição passa por `recusaDaLicao` e por um segundo juiz antes do CLAUDE.md. Regras em `shared/evals.ts`, guia em `docs/evals.md`. Regex da máscara precisa de teto nos quantificadores (roda no main).
 - O PowerShell da Bigorna abre com uma função `claude` (`argsComClaude` em `terminal.ts`, via `-NoExit -EncodedCommand`), que põe no `claude` digitado à mão as mesmas opções do botão. Subcomando (palavra solta), `--version`/`--help` e comando que já traz `--settings` passam direto.
 - A status line da Bigorna (precisa de `node` no PATH) substitui a do usuário nas sessões abertas pelo app. Ela roda logo no início da sessão, então também marca a sessão como aberta.
 - MCPs: no `.claude/settings.local.json` a Bigorna só muda `enabledMcpjsonServers`, `disabledMcpjsonServers` e `enableAllProjectMcpServers`; o main recusa mudança em qualquer outra chave. Do `~/.claude.json` saem só nome, tipo e alvo dos servidores (URL sem query), nunca env, headers ou dados da conta.

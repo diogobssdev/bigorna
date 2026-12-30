@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { ConfigEvals, EvalResumo, Licao } from '../../shared/evals'
 import type { Prompt } from '../../shared/prompts'
 import type {
   Automacao,
@@ -141,6 +142,26 @@ export function usePrompts(projetoId: string | null): Prompt[] | null {
     }
   }, [projetoId])
   return prompts
+}
+
+/** Evals, lições e ajustes; relidos quando o juiz termina ou uma lição muda. null = lendo. */
+export function useEvals(): { evals: EvalResumo[]; licoes: Licao[]; config: ConfigEvals } | null {
+  const [estado, setEstado] = useState<{ evals: EvalResumo[]; licoes: Licao[]; config: ConfigEvals } | null>(null)
+  useEffect(() => {
+    let vivo = true
+    const carregar = (): void => {
+      Promise.all([window.bigorna.evals.listar(), window.bigorna.evals.licoes(), window.bigorna.evals.config()])
+        .then(([evals, licoes, config]) => vivo && setEstado({ evals, licoes, config }))
+        .catch(() => undefined)
+    }
+    carregar()
+    const parar = window.bigorna.evals.aoMudar(carregar)
+    return () => {
+      vivo = false
+      parar()
+    }
+  }, [])
+  return estado
 }
 
 export function usePerfis(): PerfilConta[] {
