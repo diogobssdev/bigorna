@@ -13,6 +13,7 @@ Fase atual: **1 (MVP) pronta**, com partes das fases 2, 3 e 6 adiantadas: Kanban
 - Terminal: `@xterm/xterm` + `@xterm/addon-fit` no renderer, `node-pty` no main (N-API, já vem compilado para Windows; não precisa de electron-rebuild)
 - MCP: `@modelcontextprotocol/sdk` (HTTP sem estado) + `zod` para os esquemas das ferramentas
 - Banco: `node:sqlite` (`DatabaseSync`, embutido no Node do Electron; sem módulo nativo), migrações por `PRAGMA user_version` em `src/main/banco.ts`
+- Oficina 3D: `three`, só no renderer, empacotado num chunk próprio carregado por `import()` (nunca de CDN)
 - Arrastar e soltar nativo do HTML (sem dnd-kit); estado com hooks do React (sem Zustand)
 
 ## Comandos
@@ -64,6 +65,7 @@ src/
     src/diario.ts    resumo do dia e rascunho da daily (puro)
     src/mcps.ts      servidores do .mcp.json, liga e desliga, edição cirúrgica do JSON (puro)
     src/contexto.ts  avaliação do CLAUDE.md, diff e formato dos agentes (puro, sem IPC)
+    src/oficina/     oficina 3D atrás das telas: motor.ts (laço e API), cenario, bras, objetos, enfeites (por tema)
     src/temas/       um JSON por tema visual (guia em docs/temas.md); regras em shared/temas.ts
     src/styles/      tokens.css, global.css e componentes.css
 ```
@@ -140,6 +142,7 @@ O visual é prioridade: o app precisa ser bonito e confortável para um dia inte
 - A CLI da aba sai da árvore de processos do pty (`processos.ts`, uma consulta CIM de ~600 ms), não do nome da aba. Como cada CLI recebe imagem fica em `shared/clisImagem.ts`; CLI sem jeito documentado ganha aviso, nunca falha calada.
 - Ranks e skins: faixas em `shared/ranks.ts`, cores em `styles/skins.css`. A comemoração compara com `bigorna.rank.visto` no localStorage; sem valor salvo ela só grava (quem atualiza já com XP não ganha festa).
 - Temas visuais: cores aplicadas como propriedades no `<html>` só no escuro; `aplicarAparencia` aplica antes de avisar o xterm. Tema novo precisa passar o contraste do teste. Ambientação em `AmbienteHero.tsx` e `styles/ambientes.css`, longe do texto do hero e parada com menos movimento.
+- Oficina 3D: `OficinaViva.tsx` liga os dados reais à cena (IA trabalhando martela, esperando acena, digitar no terminal alimenta a fornalha). Ela é só um incremento: nada pode depender dela. Sem WebGL ou com a preferência `oficina3d` desligada, o `<html>` fica sem `data-oficina` e a Home volta ao hero antigo. Clicar num objeto abre a tela dele e não tem rótulo (é surpresa). O CSS dela precisa de `[data-tela='home']` ao mexer em `.hero`, que Evolução, Segurança e Métricas também usam. Luz nova por tema recompila os shaders e trava: mude só a cor. Medir quadros no Electron, não no navegador embutido. Não mudar o visual do Brás sem pedido.
 - Notificações: regras em `shared/notificacoes.ts`. O texto é só frase fixa, título do card e projeto; nunca o `message` dos hooks (pode trazer o comando). O renderer conta ao main a sessão na tela (`avisos.informarTela`) e manda as preferências (`avisos.configurar`). O `id` do toast vira o Tag no Windows: a rajada reusa o id para trocar o toast na central em vez de somar. Nome e ícone vêm de `identidade.ts`: registra `DisplayName` e `IconUri` do ID do app em `HKCU\Software\Classes\AppUserModelId` (sem isso o Windows mostra "Electron"), e o `npm run dev` usa outro ID (`dev.bigorna.app.dev`) para não contaminar o instalado.
 - Pop-up de avisos: segunda janela (transparente, `focusable: false`, `showInactive`). A janela principal sai de `janela.ts`, nunca de `getAllWindows()[0]`. O preload dele (`preload/aviso.ts`) importa só tipos: código comum entre dois preloads vira chunk, e preload em sandbox não carrega chunk. Ao testar: foto da tela precisa de `BitBlt` com `CAPTUREBLT` (janela em camadas), e `Page.captureScreenshot` trava com o pop-up escondido.
 - Testes: `npm test` (`node --test` com type stripping e `test/carregador.mjs`); banco em `:memory:` e repositórios git temporários.

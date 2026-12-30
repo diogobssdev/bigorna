@@ -1,0 +1,80 @@
+/*
+ * Oficina 3D atrás do app. O html ganha data-oficina quando a cena está no ar;
+ * sem isso nada aqui vale e a interface fica como sempre foi. As telas não
+ * mudam de tamanho: só o fundo delas fica translúcido.
+ */
+:root {
+  --vidro-barra: 62%;
+  --vidro-tela: 87%;
+  --vidro-painel: 88%;
+  --veu-fim: 30%;
+}
+
+/* No tema claro a cena escura atrás roubaria o contraste do texto. */
+:root[data-tema='claro'] {
+  --vidro-barra: 92%;
+  --vidro-tela: 92%;
+  --vidro-painel: 95%;
+  --veu-fim: 44%;
+}
+
+.oficina-viva {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.oficina-viva canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+html[data-oficina] .sidebar {
+  background: color-mix(in srgb, var(--cor-lateral) var(--vidro-barra), transparent);
+}
+
+html[data-oficina] .conteudo {
+  background: color-mix(in srgb, var(--cor-fundo) var(--vidro-tela), transparent);
+}
+
+/* Home: a oficina é o hero. Um véu atrás do texto segura o contraste. */
+html[data-oficina] .app[data-tela='home'] .conteudo {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--cor-fundo) 92%, transparent),
+    color-mix(in srgb, var(--cor-fundo) 78%, transparent) var(--veu-fim),
+    transparent calc(var(--veu-fim) + 28%)
+  );
+}
+
+html[data-oficina] .app[data-tela='home'] .hero {
+  align-items: flex-end;
+  min-height: max(380px, calc(100vh - 420px));
+  padding: var(--espaco-6) 0;
+  overflow: visible;
+  border-color: transparent;
+  background: none;
+}
+
+html[data-oficina] .app[data-tela='home'] .hero-corpo {
+  flex: 0 1 400px;
+}
+
+/* A bigorna, as faíscas e a ambientação agora são da cena. */
+html[data-oficina] .app[data-tela='home'] .hero > :not(.hero-corpo) {
+  display: none;
+}
+
+html[data-oficina] .app[data-tela='home'] :is(.painel, .cartao, .botao-fantasma, .botao-contorno) {
+  background: color-mix(in srgb, var(--cor-superficie) var(--vidro-painel), transparent);
+}
+
+/* Título solto não fica em cima da cena quando a Home rola. */
+html[data-oficina] .app[data-tela='home'] .tela > section {
+  padding: 22px;
+  border: 1px solid var(--cor-borda-suave);
+  border-radius: var(--raio-painel);
+  background: color-mix(in srgb, var(--cor-superficie-funda) var(--vidro-painel), transparent);
+}
