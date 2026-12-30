@@ -134,6 +134,9 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [x] **Evals da IA**: nota por resposta, painel na Segurança, parecer da pessoa e lições no CLAUDE.md. Testado com o Claude Code real.
 - [x] **ai-squad nativo** em toda sessão, como plugin.
 - [x] **Modo automático** como padrão; projetos em "Pedir sempre" passam a ele na atualização.
+- [x] **Card por pedido**: todo pedido no Claude Code abre ou continua um card. Testado com o Claude Code real.
+- [ ] **Card por pedido no Codex e no Gemini**: sem hooks, a Bigorna não vê o pedido deles.
+- [ ] **Revisão com duas tarefas na mesma aba**: sem aprovar a primeira, o diff das duas aparece junto e a aprovação vai para o card atual.
 - [ ] **Worktree por card**: a lição vai para o CLAUDE.md da pasta do projeto; o worktree só a vê depois do commit.
 - [ ] **Codex e Gemini**: sem os hooks do Claude Code, as respostas deles não são avaliadas.
 - [ ] **Calibrar o juiz**: juntar pareceres da pessoa e conferir a concordância antes de confiar na taxa.

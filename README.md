@@ -83,6 +83,7 @@ A tela **Contexto da IA** (`Ctrl+5`) edita o que o Claude Code lê em cada proje
 - **Diário de bordo** (`Ctrl+4`): os cards mexidos e os seus commits do dia, e um rascunho da daily para copiar. Nada sai da máquina sem você colar.
 - **Perfis de conta** (Configurações): uma conta do Claude Code por perfil, cada uma com a própria pasta (`CLAUDE_CONFIG_DIR`). Você escolhe o perfil no card, e a troca abre uma sessão nova que continua pela passagem de contexto. A Bigorna nunca vê o login.
 - **Automações** (`Ctrl+7`): "quando um card for para Em revisão, rodar o revisor mentor". Cada regra pede sua confirmação (por padrão), tem limite por dia e deixa registro. O agente roda num Claude Code comum, no modo de permissão do projeto.
+- **Card por pedido**: o que você pede ao Claude Code no terminal vira card sozinho, em "Em progresso" e no projeto da aba, e a IA o mantém em dia até "Em revisão".
 - **ai-squad**: skill nativa em toda sessão. O processo cresce com o risco da tarefa, e quem implementa nunca aprova o próprio trabalho.
 - **Evals da IA** (em Segurança): um Claude Haiku separado confere cada resposta e, quando reprova, a lição validada entra no CLAUDE.md do projeto. Veja [docs/evals.md](docs/evals.md).
 - **Segurança** (`Ctrl+8`): o que está ligado, o modo de cada projeto, as ferramentas de cada subagente e o registro do que a IA fez em todos os cards.

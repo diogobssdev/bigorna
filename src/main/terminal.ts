@@ -7,7 +7,7 @@ import { IPC, LIMITES_TERMINAL, MODOS_PERMISSAO, MODO_PADRAO, type PerfilConta, 
 import { consumirPedido } from './automacoes'
 import { esquecerTurnos } from './evals'
 import { lerConversa } from './historico'
-import { esquecerTerminalIa, registrarTerminalIa } from './ia'
+import { dadosDoTerminal, esquecerTerminalIa, registrarTerminalIa } from './ia'
 import {
   ErroKanban,
   comPerfil,
@@ -22,6 +22,7 @@ import {
 import { nomeDoPerfil, perfilPorId } from './perfis'
 import { conexaoLocal } from './mcp'
 import { assertTrustedSender } from './security'
+import { esquecerCardDaAba, pedidoVemDeBot } from './cardDaAba'
 import { garantirWorktree } from './worktree'
 import { esquecerTarefaDaAba, garantirBase, registrarTarefaDaAba } from './revisao'
 import { avisarDaAba } from './notificacoes'
@@ -259,6 +260,7 @@ function encerrar(id: number): void {
   esquecerTerminalIa(id)
   esquecerTarefaDaAba(id)
   esquecerTurnos(id)
+  esquecerCardDaAba(id)
   if (sessao.agendado) clearTimeout(sessao.agendado)
   try {
     sessao.pty.kill()
@@ -352,6 +354,7 @@ function abrir(
     esquecerTerminalIa(id)
     esquecerTarefaDaAba(id)
     esquecerTurnos(id)
+    esquecerCardDaAba(id)
     enviar(sessao.dono, IPC.terminalSaiu, id, exitCode)
   })
 
@@ -363,7 +366,8 @@ function abrir(
 export function abaDoAviso(id: number): { terminalId: number; cardId: string | null; projetoId: string | null } | null {
   const sessao = sessoes.get(id)
   if (!sessao) return null
-  return { terminalId: id, cardId: sessao.cardId, projetoId: sessao.cardId ? (projetoDoCard(sessao.cardId)?.id ?? null) : sessao.projetoId }
+  const cardId = dadosDoTerminal(id)?.cardId ?? sessao.cardId
+  return { terminalId: id, cardId, projetoId: (cardId ? projetoDoCard(cardId)?.id : null) ?? sessao.projetoId }
 }
 
 export function dadosDaAba(id: unknown, dono: number): { pasta: string; pid: number; deProjeto: boolean } | null {
@@ -454,6 +458,7 @@ export function registrarTerminal(): void {
         return
       }
       pedido = aprovado.texto
+      pedidoVemDeBot(id as number)
     }
     sessao.pty.write(comandoClaude(sessao, pedido))
     const cardId = sessao.cardId

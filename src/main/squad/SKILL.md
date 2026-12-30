@@ -34,7 +34,7 @@ A trilha sobe se o diff crescer, tocar algo sensível ou voltar reprovado. Nunca
 
 ## 3. Entender e fazer
 
-1. Se a sessão tem um card, leia com `contexto_do_card` do MCP `bigorna` e mova para "Em progresso". Sem card, não crie um só para cumprir o processo.
+1. Se a sessão tem um card, leia com `contexto_do_card` do MCP `bigorna` e mova para "Em progresso". A Bigorna abre um para cada pedido novo e avisa qual é: troque o título cru por um curto com `editar_card` e ponha os critérios. Tarefa diferente na mesma conversa ganha outro card, com `criar_card` e `comecar: true`, antes de mexer em arquivo. Vale em toda trilha, inclusive na direta.
 2. Leia o `CLAUDE.md` do projeto. Onde ele divergir desta skill, vale ele, menos nas regras de ouro.
 3. Liste os critérios de aceite, cada um com a forma de medir. Na simples, basta um ou dois, só para você.
 4. Falta uma regra de negócio, um limite ou um prazo que muda o resultado? Pergunte com 2 ou 3 opções e a sua recomendação. O que dá para descobrir no código, descubra.
@@ -59,7 +59,7 @@ MEDIUM e LOW não reprovam: resolva se for barato, senão conte no fim.
 
 ## 5. Entregar
 
-Com card, registre o progresso, atualize a passagem com `atualizar_passagem` e mova para "Em revisão". "Feito" é só da pessoa.
+No card, registre o progresso, atualize a passagem com `atualizar_passagem` e mova para "Em revisão". "Feito" é só da pessoa.
 
 Termine dizendo o que mudou, como foi conferido e o que ficou sem verificar. Na direta e na simples, isso cabe em poucas linhas.
 

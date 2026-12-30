@@ -116,7 +116,12 @@ export function Workspace({
   }
   const estadoDaAba = (chave: number): EstadoIa | null => sessaoDaAba(chave)?.estado ?? null
 
+  // O card em que a aba trabalha agora: um pedido pode ter aberto outro. A aba em si
+  // (pasta, projeto, sessão) continua a de quando abriu.
+  const cardDaAba = (aba: Aba): string | null => sessaoDaAba(aba.chave)?.cardId ?? aba.cardId
+
   const ativa = abas.find((a) => a.chave === abaAtiva) ?? null
+  const cardAtivo = ativa ? cardDaAba(ativa) : null
 
   // De que projeto é cada aba: o do card, o escolhido ao abrir, ou nenhum.
   // Projeto removido com aba aberta cai na pasta pessoal.
@@ -225,7 +230,8 @@ export function Workspace({
         )}
         <div className="workspace-abas" role="tablist" aria-label="Terminais deste projeto">
           {abasVisiveis.map((aba) => {
-            const card = aba.cardId ? cards?.find((c) => c.id === aba.cardId) : undefined
+            const idDoCard = cardDaAba(aba)
+            const card = idDoCard ? cards?.find((c) => c.id === idDoCard) : undefined
             const estado = estadoDaAba(aba.chave)
             const perfil = aba.perfilId ? perfis.find((p) => p.id === aba.perfilId)?.nome : undefined
             return (
@@ -316,8 +322,8 @@ export function Workspace({
         </div>
       )}
 
-      <div className="workspace-corpo" data-com-card={Boolean(ativa?.cardId) || undefined} data-com-previa={(previa && abas.length > 0) || undefined}>
-        {ativa?.cardId && <ResumoCard cardId={ativa.cardId} estado={estadoDaAba(ativa.chave)} onVerCard={onVerCard} />}
+      <div className="workspace-corpo" data-com-card={Boolean(cardAtivo) || undefined} data-com-previa={(previa && abas.length > 0) || undefined}>
+        {ativa && cardAtivo && <ResumoCard cardId={cardAtivo} estado={estadoDaAba(ativa.chave)} onVerCard={onVerCard} />}
         <div className="workspace-terminais">
           {abas.map((aba) => (
             <div key={aba.chave} className="workspace-terminal" hidden={aba.chave !== abaAtiva}>
