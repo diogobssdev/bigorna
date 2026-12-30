@@ -82,6 +82,12 @@ function anotarConversa(terminalId: number, carga: Record<string, unknown>, pedi
   })
 }
 
+/** Card e perfil da aba, para o eval da resposta. null = a aba já fechou. */
+export function dadosDoTerminal(terminalId: number): { cardId: string | null; perfilId: string | null } | null {
+  if (!terminais.has(terminalId)) return null
+  return { cardId: terminais.get(terminalId) ?? null, perfilId: perfilIds.get(terminalId) ?? null }
+}
+
 /** Nome do perfil do terminal, para marcar os eventos que vierem dele. */
 export function perfilDoTerminal(terminalId: number): string | null {
   return perfis.get(terminalId) ?? null
@@ -203,6 +209,9 @@ export function receberHook(terminalId: number, carga: unknown): void {
       mudarEstado(terminalId, 'trabalhando')
       break
     case 'PreToolUse':
+      mudarEstado(terminalId, 'trabalhando')
+      break
+    case 'PostToolUseFailure':
       mudarEstado(terminalId, 'trabalhando')
       break
     case 'PostToolUse':

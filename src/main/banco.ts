@@ -223,6 +223,40 @@ const MIGRACOES: string[] = [
     limites TEXT NOT NULL,
     em TEXT NOT NULL
   );
+  `,
+  // Evals: a nota de cada resposta da IA, dada por um juiz separado, e as
+  // lições que saíram delas. O modo automático vira o padrão: quem tinha o
+  // antigo padrão ('default') passa a ele; quem escolheu outro continua.
+  `
+  UPDATE projetos SET modo_permissao = 'auto' WHERE modo_permissao = 'default';
+  CREATE TABLE evals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    projeto_id TEXT REFERENCES projetos(id) ON DELETE SET NULL,
+    card_id TEXT,
+    perfil_id TEXT,
+    estado TEXT NOT NULL,
+    turno TEXT NOT NULL,
+    criterios TEXT NOT NULL DEFAULT '[]',
+    resumo TEXT NOT NULL DEFAULT '',
+    erro TEXT,
+    licao_id INTEGER,
+    licao_nota TEXT,
+    custo_usd REAL NOT NULL DEFAULT 0,
+    duracao_ms INTEGER NOT NULL DEFAULT 0,
+    versoes TEXT NOT NULL DEFAULT '{}',
+    humano TEXT,
+    criado_em TEXT NOT NULL
+  );
+  CREATE INDEX evals_por_data ON evals(criado_em);
+  CREATE TABLE licoes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    projeto_id TEXT NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+    criterio TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    estado TEXT NOT NULL,
+    reincidencias INTEGER NOT NULL DEFAULT 0,
+    criado_em TEXT NOT NULL
+  );
   `
 ]
 

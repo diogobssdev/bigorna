@@ -7,6 +7,7 @@ import {
   LIMITES_CHECKPOINT,
   LIMITE_REGISTRO,
   MODOS_PERMISSAO,
+  MODO_PADRAO,
   TAMANHOS,
   type ConfigProjeto,
   type Autor,
@@ -476,8 +477,8 @@ export function adicionarProjeto(pasta: string): Projeto {
   if (existente) return projetoPorId(existente.id) as Projeto
   const id = `p${Date.now().toString(36)}`
   banco()
-    .prepare('INSERT INTO projetos (id, nome, pasta, criado_em) VALUES (?, ?, ?, ?)')
-    .run(id, basename(pasta) || pasta, pasta, agora())
+    .prepare('INSERT INTO projetos (id, nome, pasta, modo_permissao, criado_em) VALUES (?, ?, ?, ?, ?)')
+    .run(id, basename(pasta) || pasta, pasta, MODO_PADRAO, agora())
   avisarProjetos()
   return projetoPorId(id) as Projeto
 }

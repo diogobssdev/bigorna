@@ -8,8 +8,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
 import { COLUNAS, FERRAMENTAS_PRE_LIBERADAS, LIMITES_CARD, type CardDetalhe } from '../shared/api'
+import { receberHookEvals } from './evals'
 import { perfilDoTerminal, receberHook, receberUso } from './ia'
 import { garantirBase } from './revisao'
+import { gravarSquad, type ArquivosSquad } from './squad'
 import {
   ErroKanban,
   comPerfil,
@@ -40,7 +42,7 @@ const CAMINHO_USO = '/uso'
 /** Pedidos MCP e cargas de hook são JSON pequenos; nada aqui precisa passar disso. */
 const LIMITE_CORPO = 1024 * 1024
 
-export interface ConexaoLocal {
+export interface ConexaoLocal extends ArquivosSquad {
   url: string
   urlHooks: string
   token: string
@@ -384,6 +386,7 @@ async function atender(req: IncomingMessage, res: ServerResponse, porta: number,
     if (Number.isInteger(terminal)) {
       const receber = url.pathname === CAMINHO_HOOKS ? receberHook : receberUso
       comPerfil(perfil, () => receber(terminal, corpo))
+      if (url.pathname === CAMINHO_HOOKS) receberHookEvals(terminal, corpo)
       // O Claude Code espera a resposta do hook antes de seguir: o checkpoint
       // do início da tarefa sai antes de a IA mexer em qualquer arquivo. O
       // teto fica abaixo do timeout do hook (5 s) para nunca travar a sessão.
@@ -417,6 +420,7 @@ const EVENTOS_DE_HOOK = [
   'UserPromptSubmit',
   'PreToolUse',
   'PostToolUse',
+  'PostToolUseFailure',
   'Notification',
   'Stop',
   'StopFailure',
@@ -470,7 +474,7 @@ function temNode(): boolean {
  * A URL dos hooks vai literal porque o Claude Code não expande variável nela;
  * a porta não é segredo.
  */
-function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings: string } {
+function gravarConfigs(urlHooks: string): ArquivosSquad & { arquivoMcp: string; arquivoSettings: string } {
   const pasta = join(app.getPath('userData'), 'claude')
   mkdirSync(pasta, { recursive: true })
 
@@ -512,7 +516,7 @@ function gravarConfigs(urlHooks: string): { arquivoMcp: string; arquivoSettings:
   }
   writeFileSync(arquivoSettings, JSON.stringify(settings, null, 2) + '\n', 'utf8')
 
-  return { arquivoMcp, arquivoSettings }
+  return { arquivoMcp, arquivoSettings, ...gravarSquad(pasta, app.getVersion()) }
 }
 
 function statusLine(pasta: string): { statusLine?: { type: 'command'; command: string } } {

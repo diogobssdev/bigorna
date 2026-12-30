@@ -1,0 +1,5 @@
+/** Arquivo embutido como texto pelo Vite. */
+declare module '*?raw' {
+  const conteudo: string
+  export default conteudo
+}

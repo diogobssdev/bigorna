@@ -70,7 +70,7 @@ O app instalado e o `npm run dev` usam a mesma pasta de dados (`%APPDATA%\bigorn
 4. O Claude Code lê o card, move para *Em progresso*, cria subtarefas, registra progresso e entrega em *Em revisão*. Comandos rodados e arquivos editados aparecem na linha do tempo do card.
 5. Você revisa e move para *Feito*. Só você forja um card: a IA não consegue mover para *Feito*.
 
-Por trás disso há um servidor MCP local (só em `127.0.0.1`, com token novo a cada início) e hooks HTTP do Claude Code, que mostram se a IA está trabalhando, esperando você ou terminou. A Bigorna não altera a configuração do seu Claude Code: tudo vai por `--mcp-config` e `--settings` só nas sessões que ela abre, e no modo de permissão padrão.
+Por trás disso há um servidor MCP local (só em `127.0.0.1`, com token novo a cada início) e hooks HTTP do Claude Code, que mostram se a IA está trabalhando, esperando você ou terminou. A Bigorna não altera a configuração do seu Claude Code: tudo vai por `--mcp-config` e `--settings` só nas sessões que ela abre. O modo de permissão padrão é o automático do Claude Code, em que um classificador barra o que parece perigoso; cada projeto pode escolher outro em Configurações.
 
 ### Contexto da IA
 
@@ -83,6 +83,8 @@ A tela **Contexto da IA** (`Ctrl+5`) edita o que o Claude Code lê em cada proje
 - **Diário de bordo** (`Ctrl+4`): os cards mexidos e os seus commits do dia, e um rascunho da daily para copiar. Nada sai da máquina sem você colar.
 - **Perfis de conta** (Configurações): uma conta do Claude Code por perfil, cada uma com a própria pasta (`CLAUDE_CONFIG_DIR`). Você escolhe o perfil no card, e a troca abre uma sessão nova que continua pela passagem de contexto. A Bigorna nunca vê o login.
 - **Automações** (`Ctrl+7`): "quando um card for para Em revisão, rodar o revisor mentor". Cada regra pede sua confirmação (por padrão), tem limite por dia e deixa registro. O agente roda num Claude Code comum, no modo de permissão do projeto.
+- **ai-squad**: skill nativa em toda sessão. O processo cresce com o risco da tarefa, e quem implementa nunca aprova o próprio trabalho.
+- **Evals da IA** (em Segurança): um Claude Haiku separado confere cada resposta e, quando reprova, a lição validada entra no CLAUDE.md do projeto. Veja [docs/evals.md](docs/evals.md).
 - **Segurança** (`Ctrl+8`): o que está ligado, o modo de cada projeto, as ferramentas de cada subagente e o registro do que a IA fez em todos os cards.
 
 ### Sprint por projeto, uso da IA e ranking

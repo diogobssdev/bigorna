@@ -72,6 +72,11 @@ export function registrarTarefaDaAba(terminalId: number, dados: { dono: number; 
   abas.set(terminalId, { ...dados, projetoId, base: null, jaAprovou: false, preparando: null })
 }
 
+/** Projeto da aba, já resolvido pelo card ou pela pasta. */
+export function projetoDaAba(terminalId: number): string | null {
+  return abas.get(terminalId)?.projetoId ?? null
+}
+
 export function esquecerTarefaDaAba(terminalId: number): void {
   const aba = abas.get(terminalId)
   if (aba?.base) liberarCheckpoint(aba.base)

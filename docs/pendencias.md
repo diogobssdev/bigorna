@@ -129,6 +129,15 @@ O que ficou de fora do trabalho autônomo de 14/12/2026 (branch `feat/mcp-local`
 - [x] **Login com o GitHub de verdade**: testado em 29/12/2026 numa instância separada com banco vazio (entrar, escolher o nome, aparecer no ranking).
 - [ ] **Funções pagas**: o README promete "gratuito, sem função paga". Rever o texto antes de cobrar por algo.
 
+## Evals, ai-squad e modo automático (30/12/2026), branch `feat/evals-e-squad`
+
+- [x] **Evals da IA**: nota por resposta, painel na Segurança, parecer da pessoa e lições no CLAUDE.md. Testado com o Claude Code real.
+- [x] **ai-squad nativo** em toda sessão, como plugin.
+- [x] **Modo automático** como padrão; projetos em "Pedir sempre" passam a ele na atualização.
+- [ ] **Worktree por card**: a lição vai para o CLAUDE.md da pasta do projeto; o worktree só a vê depois do commit.
+- [ ] **Codex e Gemini**: sem os hooks do Claude Code, as respostas deles não são avaliadas.
+- [ ] **Calibrar o juiz**: juntar pareceres da pessoa e conferir a concordância antes de confiar na taxa.
+
 ## Fase 3: agentes e automações
 
 - [x] **Automações** ao mudar de coluna (pacote 5), num horário e ao abrir um projeto (Oficina v2).

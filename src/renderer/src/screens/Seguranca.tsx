@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FERRAMENTAS_PRE_LIBERADAS, type EventoComCard, type ServidorLocalInfo } from '../../../shared/api'
+import { CartaoEvals } from '../components/CartaoEvals'
 import { Icon, type NomeIcone } from '../components/Icon'
 import { Ilustracao } from '../components/Ilustracao'
 import { ItemRegistro } from '../components/ItemRegistro'
@@ -306,6 +307,8 @@ export function Seguranca({ onVerCard, onNavegar }: SegurancaProps): React.JSX.E
         </section>
       )}
 
+      <CartaoEvals />
+
       <article className="painel seguranca-linha">
         <header className="painel-cabecalho">
           <h3>Linha do tempo</h3>
@@ -402,8 +405,8 @@ export function Seguranca({ onVerCard, onNavegar }: SegurancaProps): React.JSX.E
             <li data-ok>
               <strong>Ferramentas da Bigorna sem pergunta</strong>
               <span>
-                Só leitura: {FERRAMENTAS_PRE_LIBERADAS.join(', ')}. Mover, comentar e criar cards pedem a sua aprovação. Os hooks só
-                observam.
+                Só leitura: {FERRAMENTAS_PRE_LIBERADAS.join(', ')}. As outras seguem o modo do projeto: no Automático, quem decide é o
+                classificador do Claude Code; nos demais, você aprova. Os hooks só observam.
               </span>
             </li>
             <li data-ok>

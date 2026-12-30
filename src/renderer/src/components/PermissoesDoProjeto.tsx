@@ -16,7 +16,7 @@ interface PermissoesDoProjetoProps {
 
 /** Modo do projeto e, para cada subagente, as ferramentas que ele recebe. */
 export function PermissoesDoProjeto({ projeto, agentes }: PermissoesDoProjetoProps): React.JSX.Element {
-  const solto = projeto.modoPermissao === 'acceptEdits'
+  const solto = projeto.modoPermissao === 'acceptEdits' || projeto.modoPermissao === 'auto'
   return (
     <li className="permissoes-projeto" data-atencao={solto || undefined}>
       <div className="seguranca-projeto-cabecalho">

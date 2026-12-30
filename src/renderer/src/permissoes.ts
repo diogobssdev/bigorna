@@ -2,6 +2,10 @@ import type { ModoPermissao } from '../../shared/api'
 
 /** Como cada modo de permissão aparece para quem usa. */
 export const MODOS: Record<ModoPermissao, { rotulo: string; dica: string }> = {
+  auto: {
+    rotulo: 'Automático',
+    dica: 'Trabalha sem perguntar a cada passo. Um classificador do Claude Code barra o que parece perigoso. Revise o diff antes de commitar.'
+  },
   default: { rotulo: 'Pedir sempre', dica: 'Pede antes de editar arquivos e de rodar comandos. O mais seguro.' },
   plan: { rotulo: 'Planejar antes', dica: 'Só lê e propõe um plano; nada muda até você aprovar.' },
   acceptEdits: {

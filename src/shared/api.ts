@@ -1,4 +1,5 @@
 import type { ArquivoDiff } from './diff'
+import type { EvalsApi } from './evals'
 import type { NovoPrompt, Prompt } from './prompts'
 import type { CliDaAba } from './clisImagem'
 import type { ConfigAvisos, TipoAviso } from './notificacoes'
@@ -8,6 +9,7 @@ import type { ConfigAvisos, TipoAviso } from './notificacoes'
  * Tudo que o renderer pode pedir ao main passa por aqui. Adicionar um canal
  * novo exige: tipo aqui, handler validado no main e exposição no preload.
  */
+
 export interface AppInfo {
   name: string
   version: string
@@ -184,12 +186,15 @@ export const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/
 /* ───────────────────────── Projetos ───────────────────────── */
 
 /**
- * Modos de permissão que a Bigorna oferece. De propósito, nenhum que pule
- * perguntas de comando (bypassPermissions, auto, dontAsk): quem quiser isso
- * liga no próprio Claude Code, sabendo o que faz.
+ * Modos de permissão que a Bigorna oferece. No automático, um classificador do
+ * próprio Claude Code barra o que parece perigoso em vez de perguntar a cada
+ * passo. De propósito, nenhum que desligue a conferência (bypassPermissions,
+ * dontAsk): quem quiser isso liga no próprio Claude Code, sabendo o que faz.
  */
-export const MODOS_PERMISSAO = ['default', 'plan', 'acceptEdits'] as const
+export const MODOS_PERMISSAO = ['auto', 'default', 'plan', 'acceptEdits'] as const
 export type ModoPermissao = (typeof MODOS_PERMISSAO)[number]
+/** Com que modo abre um projeto novo e a aba sem projeto. */
+export const MODO_PADRAO: ModoPermissao = 'auto'
 
 /** Pasta de código onde o Claude Code abre quando o card é deste projeto. */
 export interface Projeto {
@@ -1063,6 +1068,7 @@ export interface BigornaApi {
   imagens: ImagensApi
   avisos: AvisosApi
   conta: ContaApi
+  evals: EvalsApi
 }
 
 /** Nomes dos canais de IPC permitidos. Nenhum outro é exposto. */
@@ -1147,6 +1153,14 @@ export const IPC = {
   avisosConfigurar: 'avisos:configurar',
   avisosTela: 'avisos:tela',
   avisoAgir: 'aviso:agir',
+  evalsListar: 'evals:listar',
+  evalsLer: 'evals:ler',
+  evalsLicoes: 'evals:licoes',
+  evalsConfig: 'evals:config',
+  evalsConfigurar: 'evals:configurar',
+  evalsRevisar: 'evals:revisar',
+  evalsReavaliar: 'evals:reavaliar',
+  evalsRemoverLicao: 'evals:remover-licao',
   promptsListar: 'prompts:listar',
   promptsCriar: 'prompts:criar',
   promptsEditar: 'prompts:editar',
@@ -1157,6 +1171,7 @@ export const IPC = {
   // main → renderer
   checkpointsMudou: 'checkpoints:mudou',
   revisaoPronta: 'revisao:pronta',
+  evalsMudou: 'evals:mudou',
   promptsMudou: 'prompts:mudou',
   terminalDados: 'terminal:dados',
   terminalSaiu: 'terminal:saiu',

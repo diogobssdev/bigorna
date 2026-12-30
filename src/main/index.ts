@@ -7,6 +7,7 @@ import { registrarAtualizacao } from './atualizacao'
 import { abrirBanco, fecharBanco } from './banco'
 import { marcarBoasVindas } from './conta'
 import { registrarConta, servidorDaConta } from './contaIpc'
+import { iniciarEvals, pararEvals } from './evals'
 import { registrarIpcKanban } from './ipc'
 import { semearBoasVindas } from './kanban'
 import { semearPromptsIniciais } from './prompts'
@@ -142,6 +143,7 @@ if (!app.requestSingleInstanceLock()) {
       if (servidorDaConta()) marcarBoasVindas()
     }
     semearPromptsIniciais()
+    iniciarEvals(join(app.getPath('userData'), 'juiz'))
 
     // Sobe antes da janela: o primeiro terminal já nasce com o endereço do MCP.
     // Se falhar, o app abre do mesmo jeito e o Claude Code roda sem o Kanban.
@@ -165,6 +167,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('will-quit', () => {
+    pararEvals()
     pararServidorLocal()
     fecharBanco()
   })
